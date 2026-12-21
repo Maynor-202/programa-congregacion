@@ -6,8 +6,8 @@ body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial
 .brand img{border-radius:10px}
 .brand h1{font-size:19px;margin:0;line-height:1.15}
 .brand p{margin:0;font-size:13px;opacity:.85}
-.tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:61px;z-index:9}
-.tab{flex:1;background:none;border:0;padding:13px 6px;font-size:15px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:61px;z-index:9}
+.tab{flex:1 0 auto;background:none;border:0;padding:13px 6px;font-size:15px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
 .tab.active{color:var(--teal);font-weight:700;border-bottom-color:var(--teal)}
 main{max-width:900px;margin:0 auto;padding:16px}
 .panel{display:none}
@@ -102,3 +102,31 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font
 .pub-name.marked{color:var(--red)}
 .pub-controls{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .pub-controls select{flex:1;min-width:140px;padding:8px 10px;font-size:14px}
+
+/* Mes 4 semanas y responsabilidades */
+.month-sheet,.role-sheet{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px}
+.month-sheet h2,.role-sheet h2{text-align:center;margin:4px 0 2px;color:var(--teal-dark);font-size:24px}
+.month-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.week-box{border:1px solid #cfdde2;border-radius:12px;padding:12px;break-inside:avoid}
+.week-box h3{margin:0 0 8px;color:var(--teal);font-size:16px}
+.week-box .sec{margin-top:9px}
+.week-box .sec h4{margin:0 0 3px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--teal-dark)}
+.week-box .line,.role-sheet .line{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted #ddd;font-size:13px}
+.week-box .who,.role-sheet .who{font-weight:600;text-align:right}
+.rep{color:var(--red)!important}
+.unassigned{color:#b26a00;font-weight:600}
+.role-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.role-task{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.role-task-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.role-task .done{opacity:.55;text-decoration:line-through}
+@media(max-width:760px){.month-grid{grid-template-columns:1fr}.role-grid{grid-template-columns:1fr 1fr}.role-task-grid{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body.print-month #tab-mes,body.print-role #tab-responsabilidades{display:block!important}
+  body.print-month #tab-vista,body.print-role #tab-vista{display:none!important}
+  .month-sheet,.role-sheet{border:0;padding:0}
+  .month-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .week-box .line{font-size:11px;padding:2px 0}
+  .week-box h3{font-size:14px}.month-sheet h2{font-size:20px}
+  .role-grid{grid-template-columns:repeat(4,1fr)}
+}

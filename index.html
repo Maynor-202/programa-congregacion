@@ -26,6 +26,8 @@
 <nav class="tabs" role="tablist">
   <button class="tab active" data-tab="programa" type="button">Programa</button>
   <button class="tab" data-tab="publicadores" type="button">Publicadores</button>
+  <button class="tab" data-tab="mes" type="button">Mes · 4 semanas</button>
+  <button class="tab" data-tab="responsabilidades" type="button">Responsabilidades</button>
   <button class="tab" data-tab="vista" type="button">Vista previa</button>
 </nav>
 
@@ -37,8 +39,17 @@
         <span>Programa</span>
         <select id="programSelect"></select>
       </label>
+      <label class="field">
+        <span>Plantilla de programa</span>
+        <select id="templateSelect">
+          <option value="vida">Vida y Ministerio (entre semana)</option>
+          <option value="finde">Fin de semana (discurso + Atalaya)</option>
+          <option value="tecnicas">Tareas técnicas</option>
+        </select>
+      </label>
       <div class="row wrap">
-        <button id="btnNewProgram" class="btn" type="button">＋ Nuevo</button>
+        <button id="btnNewProgram" class="btn" type="button">＋ Nuevo con plantilla</button>
+        <button id="btnApplyTemplate" class="btn" type="button">Aplicar plantilla a este programa</button>
         <button id="btnDuplicate" class="btn" type="button">Duplicar</button>
         <button id="btnDeleteProgram" class="btn btn-danger" type="button">Borrar</button>
       </div>
@@ -143,6 +154,52 @@
         <input id="backupFile" type="file" accept=".json,application/json" hidden>
       </div>
     </div>
+  </section>
+
+  <!-- MES 4 SEMANAS -->
+  <section id="tab-mes" class="panel">
+    <div class="card no-print">
+      <h2>Mes · 4 semanas por página</h2>
+      <p class="hint">Elige el lunes de la primera semana de la Guía de actividades. Se generan esa semana y las 3 siguientes, cada una de lunes a domingo.</p>
+      <div class="grid2">
+        <label class="field"><span>Lunes de la primera semana</span><input id="monthStart" type="date"></label>
+        <label class="field"><span>Plantilla</span>
+          <select id="monthTemplate">
+            <option value="vida">Vida y Ministerio</option>
+            <option value="finde">Fin de semana</option>
+            <option value="tecnicas">Tareas técnicas</option>
+          </select>
+        </label>
+      </div>
+      <div class="row wrap">
+        <button id="btnCreateMonth" class="btn btn-primary" type="button">Crear / completar las 4 semanas</button>
+        <button id="btnPrintMonth" class="btn" type="button">Imprimir página / PDF</button>
+        <button id="btnPngMonth" class="btn" type="button">Descargar PNG</button>
+      </div>
+      <p class="hint">Toca «Editar» en una semana para asignar personas. Los repetidos salen en rojo.</p>
+    </div>
+    <div id="monthPreview"></div>
+  </section>
+
+  <!-- RESPONSABILIDADES -->
+  <section id="tab-responsabilidades" class="panel">
+    <div class="card no-print">
+      <h2>Programas por responsabilidad</h2>
+      <label class="field"><span>Responsabilidad</span>
+        <select id="roleSelect">
+          <option value="coordinador">Coordinador del cuerpo de ancianos</option>
+          <option value="secretario">Secretario</option>
+          <option value="servicio">Superintendente de servicio</option>
+        </select>
+      </label>
+      <p class="hint" id="roleHint"></p>
+      <div class="row wrap">
+        <button id="btnAddRoleTask" class="btn btn-primary" type="button">＋ Agregar tarea</button>
+        <button id="btnPrintRole" class="btn" type="button">Imprimir / PDF</button>
+      </div>
+    </div>
+    <div class="card no-print"><h2>Tareas y asignados</h2><div id="roleTasks"></div></div>
+    <div id="rolePreview"></div>
   </section>
 
   <!-- VISTA PREVIA -->

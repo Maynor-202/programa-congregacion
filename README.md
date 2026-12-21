@@ -27,3 +27,9 @@ Subir esta carpeta tal cual a un repositorio nuevo de GitHub y conectarlo a Verc
 - A quien ya tenía datos en su teléfono se le agregan solo los que falten, sin duplicar (por nombre normalizado) y sin borrar programas, asignaciones ni publicadores propios. Si borra a alguien precargado, no vuelve a aparecer.
 - Congregación inicial: Pueblo Nuevo (solo si el campo estaba vacío).
 - Tarjeta «Copia de seguridad» en Publicadores: Guardar copia (.json) y Restaurar copia con confirmación.
+
+## Mes de 4 semanas, plantillas y responsabilidades (2026-12-20)
+- Pestaña «Mes · 4 semanas»: se elige el lunes de la primera semana de la Guía de actividades y la plantilla; crea/completa 4 semanas consecutivas (lunes a domingo) sin duplicar, en una página imprimible/PDF (horizontal) y PNG. Cada semana se puede editar; repetidos en rojo.
+- Plantillas: Vida y Ministerio (presidente, apertura, Tesoros, Seamos mejores maestros, Vida cristiana con conductor y lector del Estudio, conclusión), Fin de semana (presidente, discurso público con tema/discursante/hospitalidad, conductor y lector de La Atalaya, anuncios) y Tareas técnicas (acomodadores, micrófonos, audio/video, plataforma, limpieza, recepción). «Nuevo con plantilla» crea un programa; «Aplicar plantilla» reemplaza las partes del actual con confirmación.
+- Pestaña «Responsabilidades»: Coordinador, Secretario y Superintendente de servicio, cada uno con tareas editables asignables a los miembros, semana 1-4 o mensual, marca de hecho y vista imprimible de 4 semanas.
+- Migración sin perder datos: programas, asignaciones, 121 miembros y copia de seguridad se conservan; las responsabilidades se siembran solo si no existían. Caché `programa-congregacion-v4`.

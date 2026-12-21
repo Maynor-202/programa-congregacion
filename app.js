@@ -1,7 +1,8 @@
 'use strict';
 
 const STORE_KEY = 'programaCongregacion_v1';
-const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Cierre'];
+const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
+const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
 const DEFAULT_CATEGORIES = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Hermanas', 'Jóvenes'];
 
 
@@ -164,27 +165,109 @@ function ensureSeedMembers(st) {
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-function defaultParts() {
-  const p = (section, title, minutes, category) => ({ id: uid(), section, title, minutes, category: category || 'Todos', personId: '', assistantId: '' });
+function part(section, title, minutes, category) {
+  return { id: uid(), section, title, minutes: minutes || 0, category: category || 'Todos', personId: '', assistantId: '' };
+}
+function templateParts(template) {
+  if (template === 'finde') return [
+    part('Apertura', 'Presidente', 0, 'Ancianos'),
+    part('Apertura', 'Canción y oración', 5),
+    part('Discurso público', 'Tema del discurso público', 30),
+    part('Discurso público', 'Discursante y congregación', 0),
+    part('Discurso público', 'Hospitalidad', 0),
+    part('Estudio de La Atalaya', 'Canción intermedia', 5),
+    part('Estudio de La Atalaya', 'Conductor de La Atalaya', 60, 'Ancianos'),
+    part('Estudio de La Atalaya', 'Lector de La Atalaya', 0),
+    part('Cierre', 'Anuncios', 0, 'Ancianos'),
+    part('Cierre', 'Canción y oración final', 5)
+  ];
+  if (template === 'tecnicas') return [
+    part('Tareas técnicas', 'Acomodadores — entrada', 0),
+    part('Tareas técnicas', 'Acomodadores — auditorio', 0),
+    part('Tareas técnicas', 'Micrófono 1', 0),
+    part('Tareas técnicas', 'Micrófono 2', 0),
+    part('Tareas técnicas', 'Audio y video', 0),
+    part('Tareas técnicas', 'Plataforma', 0),
+    part('Tareas técnicas', 'Limpieza del Salón (grupo)', 0),
+    part('Tareas técnicas', 'Limpieza de baños', 0),
+    part('Tareas técnicas', 'Recepción / literatura', 0)
+  ];
   return [
-    p('Apertura', 'Canción y oración', 5),
-    p('Apertura', 'Palabras de introducción', 1, 'Ancianos'),
-    p('Tesoros de la Biblia', 'Discurso de Tesoros', 10, 'Ancianos'),
-    p('Tesoros de la Biblia', 'Busquemos perlas escondidas', 10),
-    p('Tesoros de la Biblia', 'Lectura de la Biblia', 4),
-    p('Seamos mejores maestros', 'Primera conversación', 3),
-    p('Seamos mejores maestros', 'Revisita', 4),
-    p('Seamos mejores maestros', 'Curso bíblico', 5),
-    p('Nuestra vida cristiana', 'Canción', 5),
-    p('Nuestra vida cristiana', 'Parte de vida cristiana', 15),
-    p('Nuestra vida cristiana', 'Estudio bíblico de la congregación', 30),
-    p('Cierre', 'Palabras de conclusión', 3, 'Ancianos'),
-    p('Cierre', 'Canción y oración', 5)
+    part('Apertura', 'Presidente', 0, 'Ancianos'),
+    part('Apertura', 'Canción y oración', 5),
+    part('Apertura', 'Palabras de introducción', 1, 'Ancianos'),
+    part('Tesoros de la Biblia', 'Discurso de Tesoros', 10, 'Ancianos'),
+    part('Tesoros de la Biblia', 'Busquemos perlas escondidas', 10),
+    part('Tesoros de la Biblia', 'Lectura de la Biblia', 4),
+    part('Seamos mejores maestros', 'Primera conversación', 3),
+    part('Seamos mejores maestros', 'Revisita', 4),
+    part('Seamos mejores maestros', 'Curso bíblico', 5),
+    part('Nuestra vida cristiana', 'Canción', 5),
+    part('Nuestra vida cristiana', 'Parte de vida cristiana', 15),
+    part('Nuestra vida cristiana', 'Estudio bíblico de la congregación — conductor', 30, 'Ancianos'),
+    part('Nuestra vida cristiana', 'Estudio bíblico de la congregación — lector', 0),
+    part('Cierre', 'Palabras de conclusión', 3, 'Ancianos'),
+    part('Cierre', 'Canción y oración', 5)
   ];
 }
+function defaultParts() { return templateParts('vida'); }
 
-function newProgram(title) {
-  return { id: uid(), title: title || 'Programa de la semana', date: '', congregation: 'Pueblo Nuevo', parts: defaultParts() };
+function newProgram(title, template, weekStart) {
+  template = TEMPLATES[template] ? template : 'vida';
+  return { id: uid(), title: title || 'Programa de la semana', date: weekStart || '', weekStart: weekStart || '', template, congregation: 'Pueblo Nuevo', parts: templateParts(template) };
+}
+
+/* Responsabilidades: listas propias, editables y asignables. semana: 0=mensual, 1-4. */
+const ROLE_INFO = {
+  coordinador: { name: 'Coordinador del cuerpo de ancianos', hint: 'Supervisa acomodadores, coordinador de discursos públicos, audio y video, presidentes del discurso público, lectores de La Atalaya y anuncios.' },
+  secretario: { name: 'Secretario', hint: 'Archivos, informes de servicio, tarjetas de publicador e informe mensual de la congregación.' },
+  servicio: { name: 'Superintendente de servicio', hint: 'Reuniones para el servicio del campo, grupos de predicación, territorios y publicaciones.' }
+};
+function roleTask(title, detail, week) { return { id: uid(), title, detail: detail || '', week: week || 0, personId: '', done: false }; }
+function defaultResponsibilities() {
+  return {
+    coordinador: [
+      roleTask('Presidentes del discurso público', 'Programa de las 4 semanas', 0),
+      roleTask('Lectores de La Atalaya', 'Programa de las 4 semanas', 0),
+      roleTask('Coordinador de discursos públicos', 'Discursantes visitantes y hospitalidad', 0),
+      roleTask('Acomodadores', 'Supervisar el programa semanal', 1),
+      roleTask('Audio y video', 'Supervisar el programa semanal', 2),
+      roleTask('Anuncios', 'Revisar y preparar anuncios', 3),
+      roleTask('Programa completo al tablero', 'Publicar las 4 semanas', 4)
+    ],
+    secretario: [
+      roleTask('Recordar informes de servicio', 'Avisar a los grupos de predicación', 1),
+      roleTask('Recoger informes de los grupos', 'Revisar que no falte ninguno', 2),
+      roleTask('Tarjetas de publicador', 'Actualizar registros', 3),
+      roleTask('Informe mensual de la congregación', 'Preparar y enviar', 4),
+      roleTask('Archivos y correspondencia', 'Guardar cartas y documentos', 0)
+    ],
+    servicio: [
+      roleTask('Reuniones para el servicio del campo', 'Horarios y conductores por grupo', 0),
+      roleTask('Salida al servicio — Grupo 1 y 2', '', 1),
+      roleTask('Salida al servicio — Grupo 3 y 4', '', 2),
+      roleTask('Salida al servicio — Grupo 5 y 6', '', 3),
+      roleTask('Salida al servicio — Grupo 7', '', 4),
+      roleTask('Territorios', 'Asignación y registro de territorios', 0),
+      roleTask('Publicaciones', 'Pedidos y existencias', 0)
+    ]
+  };
+}
+function ensureState(st) {
+  if (!Array.isArray(st.categories) || !st.categories.length) st.categories = DEFAULT_CATEGORIES.slice();
+  if (!Array.isArray(st.publishers)) st.publishers = [];
+  if (!['clasico','bloques','moderno','ilustrado'].includes(st.style)) st.style = 'clasico';
+  (st.programs || []).forEach((pr) => {
+    if (!TEMPLATES[pr.template]) pr.template = 'vida';
+    if (!Array.isArray(pr.parts)) pr.parts = templateParts(pr.template);
+    if (pr.weekStart === undefined) pr.weekStart = '';
+  });
+  if (!st.responsibilities || typeof st.responsibilities !== 'object') st.responsibilities = defaultResponsibilities();
+  Object.keys(ROLE_INFO).forEach((k) => { if (!Array.isArray(st.responsibilities[k])) st.responsibilities[k] = []; });
+  if (!st.monthStart) st.monthStart = '';
+  if (!TEMPLATES[st.monthTemplate]) st.monthTemplate = 'vida';
+  if (!ROLE_INFO[st.currentRole]) st.currentRole = 'coordinador';
+  return st;
 }
 
 let state = load();
@@ -194,13 +277,15 @@ function load() {
     if (raw) {
       const s = JSON.parse(raw);
       if (s && Array.isArray(s.programs) && s.programs.length) {
-        if (ensureSeedMembers(s)) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {} }
+        const seeded = ensureSeedMembers(s);
+        ensureState(s);
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {}
         return s;
       }
     }
   } catch (e) { /* datos dañados: empezar de nuevo */ }
   const prog = newProgram();
-  const fresh = { programs: [prog], publishers: [], categories: DEFAULT_CATEGORIES.slice(), currentProgramId: prog.id, style: 'clasico' };
+  const fresh = ensureState({ programs: [prog], publishers: [], categories: DEFAULT_CATEGORIES.slice(), currentProgramId: prog.id, style: 'clasico' });
   ensureSeedMembers(fresh);
   return fresh;
 }
@@ -278,6 +363,7 @@ function renderProgramFields() {
   $('programTitle').value = prog.title || '';
   $('programDate').value = prog.date || '';
   $('programCong').value = prog.congregation || '';
+  if ($('templateSelect')) $('templateSelect').value = prog.template || 'vida';
   renderProgramSelect();
   renderParts();
 }
@@ -329,7 +415,7 @@ function previewHTML() {
     return h;
   };
   let body = '';
-  SECTIONS.forEach((sec) => {
+  orderedSections(prog).forEach((sec) => {
     const parts = prog.parts.filter((p) => p.section === sec);
     if (!parts.length) return;
     body += '<div class="sec"><h3>' + esc(sec) + '</h3>' + parts.map((part) =>
@@ -337,7 +423,7 @@ function previewHTML() {
       '<span class="who">' + who(part) + '</span></div>').join('') + '</div>';
   });
   const head = (prog.congregation ? '<div class="cong">' + esc(prog.congregation) + '</div>' : '') +
-    '<h2>Vida y Ministerio</h2><p class="week">' + esc(prog.title || '') + (weekLabel(prog) ? ' · ' + esc(weekLabel(prog)) : '') + '</p>';
+    '<h2>' + esc(TEMPLATES[prog.template] || 'Vida y Ministerio') + '</h2><p class="week">' + esc(prog.title || '') + (weekLabel(prog) ? ' · ' + esc(weekLabel(prog)) : '') + '</p>';
   if (state.style === 'ilustrado') {
     return '<div class="sheet ilustrado"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
   }
@@ -350,7 +436,141 @@ function renderPreview() {
   renderWarnings();
 }
 
-function renderAll() { renderProgramFields(); renderPublishers(); renderPreview(); }
+function renderAll() { renderProgramFields(); renderPublishers(); renderPreview(); renderMonth(); renderRoles(); }
+
+
+function orderedSections(prog) {
+  const present = [];
+  prog.parts.forEach((p) => { if (!present.includes(p.section)) present.push(p.section); });
+  return SECTIONS.filter((x) => present.includes(x)).concat(present.filter((x) => !SECTIONS.includes(x)));
+}
+function parseDate(v) { const d = new Date((v || '') + 'T12:00:00'); return isNaN(d) ? null : d; }
+function fmtDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function mondayOf(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); const diff = (x.getDay() + 6) % 7; return addDays(x, -diff); }
+function weekRangeLabel(start) {
+  const end = addDays(start, 6);
+  const f = (d, opts) => d.toLocaleDateString('es', opts);
+  if (start.getMonth() === end.getMonth()) return 'Semana del ' + start.getDate() + ' al ' + end.getDate() + ' de ' + f(end, { month: 'long', year: 'numeric' });
+  return 'Semana del ' + start.getDate() + ' de ' + f(start, { month: 'long' }) + ' al ' + end.getDate() + ' de ' + f(end, { month: 'long', year: 'numeric' });
+}
+function monthWeeks() {
+  const start = parseDate(state.monthStart) || mondayOf(new Date());
+  return [0, 1, 2, 3].map((i) => addDays(mondayOf(start), i * 7));
+}
+function programForWeek(start, template) {
+  const key = fmtDate(start);
+  return state.programs.find((p) => p.template === template && p.weekStart === key) ||
+    state.programs.find((p) => p.template === template && p.date && fmtDate(mondayOf(parseDate(p.date))) === key);
+}
+function createMonth() {
+  let created = 0;
+  monthWeeks().forEach((start) => {
+    let prog = programForWeek(start, state.monthTemplate);
+    if (!prog) {
+      prog = newProgram(weekRangeLabel(start), state.monthTemplate, fmtDate(start));
+      prog.congregation = program().congregation || 'Pueblo Nuevo';
+      state.programs.push(prog); created++;
+    } else {
+      prog.weekStart = fmtDate(start);
+      if (!prog.date) prog.date = fmtDate(start);
+    }
+  });
+  save(); renderAll();
+  alert(created ? 'Se crearon ' + created + ' semana(s). Ya tienes las 4 semanas de la página.' : 'Las 4 semanas ya existían; no se duplicó nada.');
+}
+function whoHTML(prog, part) {
+  const repeated = repeatedIds(prog);
+  if (!part.personId) return '<span class="unassigned">Sin asignar</span>';
+  let h = '<span' + (repeated.has(part.personId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.personId)) + '</span>';
+  if (part.assistantId) h += ' con <span' + (repeated.has(part.assistantId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.assistantId)) + '</span>';
+  return h;
+}
+function renderMonth() {
+  const startEl = $('monthStart'), tplEl = $('monthTemplate');
+  if (!startEl) return;
+  if (!state.monthStart) state.monthStart = fmtDate(mondayOf(new Date()));
+  startEl.value = state.monthStart; tplEl.value = state.monthTemplate;
+  const weeks = monthWeeks();
+  $('monthPreview').innerHTML = '<div class="month-sheet"><div class="sheet cong" style="text-align:center;color:#666;text-transform:uppercase;font-size:13px">' + esc(program().congregation || 'Pueblo Nuevo') + '</div>' +
+    '<h2>' + esc(TEMPLATES[state.monthTemplate]) + ' · 4 semanas</h2>' +
+    '<p style="text-align:center;color:#666;margin:0">' + esc(weekRangeLabel(weeks[0])) + ' — ' + esc(weekRangeLabel(weeks[3])) + '</p>' +
+    '<div class="month-grid">' + weeks.map((start) => {
+      const prog = programForWeek(start, state.monthTemplate);
+      if (!prog) return '<div class="week-box"><h3>' + esc(weekRangeLabel(start)) + '</h3><p class="empty">Semana sin crear. Toca «Crear / completar las 4 semanas».</p></div>';
+      const body = orderedSections(prog).map((sec) =>
+        '<div class="sec"><h4>' + esc(sec) + '</h4>' + prog.parts.filter((x) => x.section === sec).map((part) =>
+          '<div class="line"><span>' + esc(part.title) + (part.minutes ? ' (' + esc(part.minutes) + ' min.)' : '') + '</span><span class="who">' + whoHTML(prog, part) + '</span></div>').join('') + '</div>').join('');
+      return '<div class="week-box"><h3>' + esc(weekRangeLabel(start)) + '</h3>' + body +
+        '<p class="no-print" style="margin:10px 0 0"><button class="btn" type="button" data-edit-program="' + prog.id + '">Editar esta semana</button></p></div>';
+    }).join('') + '</div></div>';
+}
+function downloadMonthPNG() {
+  const weeks = monthWeeks();
+  const scale = 2, W = 1600, colW = 380, pad = 30;
+  const cols = weeks.map((start) => {
+    const prog = programForWeek(start, state.monthTemplate);
+    const lines = [weekRangeLabel(start)];
+    if (!prog) lines.push('Sin crear');
+    else orderedSections(prog).forEach((sec) => {
+      lines.push(sec.toUpperCase());
+      prog.parts.filter((x) => x.section === sec).forEach((part) => {
+        lines.push(part.title + ': ' + (part.personId ? publisherName(part.personId) : 'Sin asignar') + (part.assistantId ? ' con ' + publisherName(part.assistantId) : ''));
+      });
+    });
+    return lines;
+  });
+  const H = 150 + Math.max.apply(null, cols.map((c) => c.length)) * 26 + 40;
+  const canvas = document.createElement('canvas'); canvas.width = W * scale; canvas.height = H * scale;
+  const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#08424f'; ctx.textAlign = 'center'; ctx.font = 'bold 34px Arial';
+  ctx.fillText(TEMPLATES[state.monthTemplate] + ' · 4 semanas', W / 2, 58);
+  ctx.font = '19px Arial'; ctx.fillStyle = '#666';
+  ctx.fillText((program().congregation || 'Pueblo Nuevo') + ' · ' + weekRangeLabel(weeks[0]), W / 2, 92);
+  ctx.textAlign = 'left';
+  cols.forEach((lines, ci) => {
+    const x = pad + ci * (colW + 12); let y = 140;
+    ctx.strokeStyle = '#cfdde2'; ctx.strokeRect(x - 8, 112, colW, H - 140);
+    lines.forEach((line, i) => {
+      ctx.fillStyle = i === 0 ? '#0b5a6b' : (line === line.toUpperCase() && line.length > 3 ? '#08424f' : '#1a1a1a');
+      ctx.font = (i === 0 || (line === line.toUpperCase() && line.length > 3) ? 'bold ' : '') + '16px Arial';
+      let text = line; while (ctx.measureText(text).width > colW - 16 && text.length > 4) text = text.slice(0, -2);
+      if (text !== line) text += '…';
+      ctx.fillText(text, x, y); y += 26;
+    });
+  });
+  const a = document.createElement('a'); a.download = 'programa-4-semanas.png'; a.href = canvas.toDataURL('image/png'); a.click();
+}
+
+/* ---------- Responsabilidades ---------- */
+function renderRoles(previewOnly) {
+  const sel = $('roleSelect'); if (!sel) return;
+  sel.value = state.currentRole;
+  $('roleHint').textContent = ROLE_INFO[state.currentRole].hint;
+  const tasks = state.responsibilities[state.currentRole];
+  if (!previewOnly) $('roleTasks').innerHTML = tasks.length ? tasks.map((t) =>
+    '<div class="role-task" data-task="' + t.id + '">' +
+      '<div class="role-task-grid">' +
+        '<input data-rfield="title" type="text" value="' + esc(t.title) + '" placeholder="Tarea" aria-label="Tarea">' +
+        '<input data-rfield="detail" type="text" value="' + esc(t.detail) + '" placeholder="Detalle" aria-label="Detalle">' +
+        '<select data-rfield="week" aria-label="Semana">' +
+          '<option value="0"' + (!t.week ? ' selected' : '') + '>Mensual / continuo</option>' +
+          [1,2,3,4].map((w) => '<option value="' + w + '"' + (Number(t.week) === w ? ' selected' : '') + '>Semana ' + w + '</option>').join('') +
+        '</select>' +
+        '<select data-rfield="personId" aria-label="Asignado">' + personOptions(t.personId, 'Todos') + '</select>' +
+      '</div>' +
+      '<div class="row wrap" style="margin-top:8px"><label><input data-rfield="done" type="checkbox"' + (t.done ? ' checked' : '') + ' style="width:auto"> Hecho</label>' +
+      '<button class="icon-btn" type="button" data-del-task="' + t.id + '">Borrar tarea</button></div>' +
+    '</div>').join('') : '<p class="empty">No hay tareas. Agrega la primera.</p>';
+  const weeks = monthWeeks();
+  const box = (title, list) => '<div class="week-box"><h3>' + esc(title) + '</h3>' +
+    (list.length ? list.map((t) => '<div class="line"><span class="' + (t.done ? 'done' : '') + '">' + esc(t.title) + (t.detail ? ' — ' + esc(t.detail) : '') + '</span><span class="who">' + (t.personId ? esc(publisherName(t.personId)) : '<span class="unassigned">Sin asignar</span>') + '</span></div>').join('') : '<p class="empty">Sin tareas</p>') + '</div>';
+  $('rolePreview').innerHTML = '<div class="role-sheet"><h2>' + esc(ROLE_INFO[state.currentRole].name) + '</h2>' +
+    '<p style="text-align:center;color:#666;margin:0">4 semanas · ' + esc(weekRangeLabel(weeks[0])) + '</p>' +
+    '<div class="role-grid">' + [1,2,3,4].map((w) => box('Semana ' + w + ' · ' + weeks[w-1].getDate() + '/' + (weeks[w-1].getMonth()+1), tasks.filter((t) => Number(t.week) === w))).join('') + '</div>' +
+    '<div style="margin-top:12px">' + box('Mensual / continuo', tasks.filter((t) => !Number(t.week))) + '</div></div>';
+}
 
 /* ---------- Asignación automática ---------- */
 function autoAssign() {
@@ -388,7 +608,7 @@ function downloadPNG() {
   const repeated = repeatedIds(prog);
   const scale = 3, W = 900, pad = 56;
   const lines = [];
-  SECTIONS.forEach((sec) => {
+  orderedSections(prog).forEach((sec) => {
     const parts = prog.parts.filter((p) => p.section === sec);
     if (!parts.length) return;
     lines.push({ type: 'sec', text: sec.toUpperCase() });
@@ -418,7 +638,7 @@ function downloadPNG() {
   ctx.textAlign = 'center';
   let y = 58;
   if (prog.congregation) { ctx.font = '600 19px Arial'; ctx.fillText(prog.congregation.toUpperCase(), W / 2, y); y += 14; }
-  ctx.font = 'bold 40px Arial'; ctx.fillText('Vida y Ministerio', W / 2, y + 34);
+  ctx.font = 'bold 40px Arial'; ctx.fillText(TEMPLATES[prog.template] || 'Vida y Ministerio', W / 2, y + 34);
   ctx.font = '21px Arial';
   ctx.fillStyle = state.style === 'ilustrado' ? 'rgba(255,255,255,.9)' : '#666666';
   ctx.fillText((prog.title || '') + (weekLabel(prog) ? ' · ' + weekLabel(prog) : ''), W / 2, y + 72);
@@ -469,6 +689,8 @@ document.querySelectorAll('.tab').forEach((tab) => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tab.dataset.tab));
     if (tab.dataset.tab === 'vista') renderPreview();
+    if (tab.dataset.tab === 'mes') renderMonth();
+    if (tab.dataset.tab === 'responsabilidades') renderRoles();
   });
 });
 
@@ -478,9 +700,15 @@ $('programDate').addEventListener('change', (e) => { program().date = e.target.v
 $('programCong').addEventListener('input', (e) => { program().congregation = e.target.value; save(); renderPreview(); });
 
 $('btnNewProgram').addEventListener('click', () => {
-  const p = newProgram();
+  const p = newProgram('Programa de la semana', $('templateSelect').value);
   p.congregation = program().congregation || '';
   state.programs.push(p); state.currentProgramId = p.id; save(); renderAll();
+});
+$('btnApplyTemplate').addEventListener('click', () => {
+  const tpl = $('templateSelect').value;
+  if (!confirm('Se reemplazan las partes de este programa por la plantilla «' + TEMPLATES[tpl] + '» y se pierden las asignaciones de estas partes. ¿Continuar?')) return;
+  program().template = tpl; program().parts = templateParts(tpl);
+  save(); renderAll();
 });
 $('btnDuplicate').addEventListener('click', () => {
   const copy = JSON.parse(JSON.stringify(program()));
@@ -540,6 +768,7 @@ $('publisherList').addEventListener('click', (e) => {
     if (part.personId === btn.dataset.delPub) part.personId = '';
     if (part.assistantId === btn.dataset.delPub) part.assistantId = '';
   }));
+  Object.values(state.responsibilities).forEach((list) => list.forEach((t) => { if (t.personId === btn.dataset.delPub) t.personId = ''; }));
   save(); renderPublishers(); renderParts(); renderPreview();
 });
 $('publisherList').addEventListener('change', (e) => {
@@ -606,13 +835,17 @@ $('backupFile').addEventListener('change', (e) => {
     }
     const pubs = Array.isArray(datos.publishers) ? datos.publishers.length : 0;
     if (!confirm('La copia trae ' + datos.programs.length + ' programa(s) y ' + pubs + ' publicador(es). Al restaurarla se reemplaza lo que hay ahora en este teléfono. ¿Continuar?')) return;
-    state = {
+    state = ensureState({
       programs: datos.programs,
       publishers: Array.isArray(datos.publishers) ? datos.publishers : [],
       categories: Array.isArray(datos.categories) && datos.categories.length ? datos.categories : DEFAULT_CATEGORIES.slice(),
       currentProgramId: datos.programs.some((p) => p.id === datos.currentProgramId) ? datos.currentProgramId : datos.programs[0].id,
-      style: ['clasico', 'bloques', 'moderno', 'ilustrado'].includes(datos.style) ? datos.style : 'clasico'
-    };
+      style: ['clasico', 'bloques', 'moderno', 'ilustrado'].includes(datos.style) ? datos.style : 'clasico',
+      responsibilities: datos.responsibilities,
+      monthStart: datos.monthStart || '',
+      monthTemplate: datos.monthTemplate || 'vida',
+      currentRole: datos.currentRole || 'coordinador'
+    });
     if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
     ensureSeedMembers(state);
     save(); renderAll();
@@ -620,7 +853,41 @@ $('backupFile').addEventListener('change', (e) => {
   }).catch(() => alert('No se pudo leer ese archivo.'));
 });
 
-$('btnPrint').addEventListener('click', () => window.print());
+
+$('monthStart').addEventListener('change', (e) => { if (e.target.value) state.monthStart = fmtDate(mondayOf(parseDate(e.target.value))); save(); renderMonth(); renderRoles(); });
+$('monthTemplate').addEventListener('change', (e) => { state.monthTemplate = e.target.value; save(); renderMonth(); });
+$('btnCreateMonth').addEventListener('click', createMonth);
+$('btnPngMonth').addEventListener('click', downloadMonthPNG);
+$('monthPreview').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-edit-program]'); if (!btn) return;
+  state.currentProgramId = btn.dataset.editProgram; save(); renderAll();
+  document.querySelector('[data-tab="programa"]').click();
+});
+$('roleSelect').addEventListener('change', (e) => { state.currentRole = e.target.value; save(); renderRoles(); });
+$('btnAddRoleTask').addEventListener('click', () => { state.responsibilities[state.currentRole].push(roleTask('Nueva tarea', '', 0)); save(); renderRoles(); });
+$('roleTasks').addEventListener('input', (e) => {
+  const wrap = e.target.closest('[data-task]'); if (!wrap) return;
+  const t = state.responsibilities[state.currentRole].find((x) => x.id === wrap.dataset.task); if (!t) return;
+  const f = e.target.dataset.rfield;
+  t[f] = f === 'week' ? Number(e.target.value) : (f === 'done' ? e.target.checked : e.target.value);
+  save(); renderRoles(f === 'title' || f === 'detail');
+});
+$('roleTasks').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-del-task]'); if (!btn) return;
+  if (!confirm('¿Borrar esta tarea?')) return;
+  state.responsibilities[state.currentRole] = state.responsibilities[state.currentRole].filter((t) => t.id !== btn.dataset.delTask);
+  save(); renderRoles();
+});
+function printMode(mode) {
+  document.body.classList.remove('print-month', 'print-role');
+  if (mode) document.body.classList.add(mode);
+  window.print();
+  setTimeout(() => document.body.classList.remove('print-month', 'print-role'), 500);
+}
+$('btnPrintMonth').addEventListener('click', () => printMode('print-month'));
+$('btnPrintRole').addEventListener('click', () => printMode('print-role'));
+
+$('btnPrint').addEventListener('click', () => printMode(''));
 $('btnPng').addEventListener('click', downloadPNG);
 $('btnOfficial').addEventListener('click', () => window.open(officialUrl(), '_blank', 'noopener'));
 
