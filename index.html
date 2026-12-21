@@ -52,14 +52,41 @@
 
   <!-- PROGRAMA: página de cada reunión -->
   <section id="tab-programa" class="panel">
+    <div class="segmented no-print" role="tablist" aria-label="Tipo de reunión">
+      <button id="segEntre" type="button">Entre Semana</button>
+      <button id="segFinde" type="button">Fin de Semana</button>
+    </div>
     <h2 id="pageTitle" class="page-title no-print">Reunión entre semana — Vida y Ministerio</h2>
-    <div class="actionbar no-print">
-      <button id="btnPrintSheet" class="btn btn-primary" type="button">🖨 Descargar PDF</button>
-      <button id="btnPngSheet" class="btn" type="button">📷 Tomar foto</button>
-      <button id="btnSlips" class="btn" type="button">Hojas de asignación</button>
-      <button id="btnRotate" class="btn" type="button">🔄 Rotar tareas</button>
-      <button id="btnAuto2" class="btn" type="button">Asignar en automático</button>
-      <button id="btnLoadGuide" class="btn" type="button">⬇ Cargar desde la guía</button>
+    <div class="toolbar no-print" aria-label="Herramientas del programa">
+      <label class="tool tool-week"><span>📅 Semana</span><select id="programSelect" aria-label="Selector de semana"></select></label>
+      <button id="btnConfig" class="tool tool-gray" type="button"><span>⚙️</span>Configuración</button>
+      <button id="btnView" class="tool tool-darkgray" type="button"><span>👁️</span>Ajustar Vista</button>
+      <button id="btnHours" class="tool tool-orange-dark" type="button"><span>🕒</span>CONF. HORAS</button>
+      <button id="btnNews" class="tool tool-pink" type="button"><span>✨</span>Próximas Novedades</button>
+      <button id="btnRegister" class="tool tool-blue" type="button"><span>👥</span>Registrar</button>
+      <button id="btnRotate" class="tool tool-red" type="button"><span>🔄</span>Rotar Asignación</button>
+      <button id="btnHistory" class="tool tool-turquoise" type="button"><span>🗂️</span>Historial</button>
+      <button id="btnPrintSheet" class="tool tool-pdf" type="button"><span>🖨️</span>Descargar PDF</button>
+      <div class="tool tool-photo">
+        <button id="btnPngSheet" type="button"><span>📷</span>Tomar Foto</button>
+        <select id="photoScope" aria-label="Alcance de la foto">
+          <option value="actual">Vista actual</option>
+          <option value="semana1">Semana 1</option>
+          <option value="semana2">Semana 2</option>
+          <option value="ambas">Ambas semanas</option>
+        </select>
+      </div>
+      <button id="btnSlips" class="tool tool-darkgray" type="button"><span>📄</span>HOJA DE ASIGNACIÓN</button>
+      <button id="btnLoadGuide" class="tool tool-yellow" type="button"><span>⬇️</span>CARGAR GUÍA</button>
+      <button id="btnDesign" class="tool tool-lilac" type="button"><span>🎨</span>DISEÑO DE HOJA</button>
+      <button id="btnExport" class="tool tool-green" type="button"><span>⬆️</span>Exportar Datos</button>
+      <button id="btnImport" class="tool tool-indigo" type="button"><span>⬇️</span>Importar Datos</button>
+      <button id="btnExit" class="tool tool-gray" type="button"><span>🚪</span>Salir</button>
+    </div>
+    <div id="newsBox" class="card no-print" hidden>
+      <h2>Próximas novedades</h2>
+      <p class="hint">La semana se carga sola desde la Guía de actividades oficial. Desde Inicio puedes generar la semana, abrir cada reunión en su página y ver el mes de 4 semanas.</p>
+      <button id="btnNewsClose" class="btn" type="button">Cerrar</button>
     </div>
     <div id="guideStatus" class="guide-status no-print" hidden></div>
     <div class="card no-print weekbar">
@@ -70,7 +97,6 @@
         </div>
         <span class="hint">Marca las dos para ver 2 semanas, una debajo de otra. Para 4 semanas usa la pestaña «Mes».</span>
       </div>
-      <label class="field" style="margin:10px 0 0"><span>Semana (programa)</span><select id="programSelect"></select></label>
       <div id="repeatWarning" class="warning" hidden></div>
     </div>
     <div id="mainSheet"></div>
@@ -91,7 +117,7 @@
         <label class="field"><span>Hora de inicio</span><input id="programStart" type="time"></label>
       </div>
       <div class="row wrap">
-        <button id="btnNewProgram" class="btn" type="button">＋ Nuevo con plantilla</button>
+        <button id="btnNewProgram" class="btn" type="button">Nuevo con plantilla</button>
         <button id="btnApplyTemplate" class="btn" type="button">Aplicar plantilla a este programa</button>
         <button id="btnDuplicate" class="btn" type="button">Duplicar</button>
         <button id="btnDeleteProgram" class="btn btn-danger" type="button">Borrar</button>
@@ -100,16 +126,16 @@
       </div>
       <div class="card-head" style="margin-top:16px">
         <h2>Partes de la reunión</h2>
-        <button id="btnAddPart" class="btn btn-primary" type="button">＋ Agregar parte</button>
+        <button id="btnAddPart" class="btn btn-primary" type="button">Agregar parte</button>
       </div>
       <p class="hint">En la lectura y en Seamos mejores maestros puedes asignar también la Sala Auxiliar.</p>
       <div id="partsList"></div>
-      <div class="card-head" style="margin-top:16px"><h2>Tareas</h2><button id="btnAddTask" class="btn" type="button">＋ Tarea</button></div>
+      <div class="card-head" style="margin-top:16px"><h2>Tareas</h2><button id="btnAddTask" class="btn" type="button">Tarea</button></div>
       <div id="tasksList"></div>
-      <div class="card-head" style="margin-top:16px"><h2>Limpieza</h2><button id="btnAddClean" class="btn" type="button">＋ Limpieza</button></div>
+      <div class="card-head" style="margin-top:16px"><h2>Limpieza</h2><button id="btnAddClean" class="btn" type="button">Limpieza</button></div>
       <div id="cleanList"></div>
     </details>
-    <details class="card no-print">
+    <details class="card no-print" id="viewBox">
       <summary><strong>⚙️ Ajustar vista y horas</strong></summary>
       <div class="grid2" style="margin-top:12px">
         <label class="check"><input id="optAux" type="checkbox" checked> Mostrar Sala Auxiliar</label>
@@ -254,7 +280,7 @@
       </label>
       <p class="hint" id="roleHint"></p>
       <div class="row wrap">
-        <button id="btnAddRoleTask" class="btn btn-primary" type="button">＋ Agregar tarea</button>
+        <button id="btnAddRoleTask" class="btn btn-primary" type="button">Agregar tarea</button>
         <button id="btnPrintRole" class="btn" type="button">Imprimir / PDF</button>
       </div>
     </div>

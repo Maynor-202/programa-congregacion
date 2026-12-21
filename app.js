@@ -7,7 +7,7 @@ const SECTION_BAR = {
   'Tesoros de la Biblia': 'bar-tesoros',
   'Seamos mejores maestros': 'bar-maestros',
   'Nuestra vida cristiana': 'bar-vida',
-  'Discurso público': 'bar-tesoros',
+  'Discurso público': 'bar-discurso',
   'Estudio de La Atalaya': 'bar-vida',
   'Tareas técnicas': 'bar-maestros'
 };
@@ -765,8 +765,8 @@ function autoAssign() {
 }
 
 /* ---------- Imagen PNG de alta resolución ---------- */
-function downloadPNG() {
-  const prog = program();
+function downloadPNG(progArg) {
+  const prog = progArg || program();
   const repeated = repeatedIds(prog);
   const scale = 3, W = 900, pad = 56;
   const lines = [];
@@ -828,7 +828,7 @@ function downloadPNG() {
     }
   });
   const a = document.createElement('a');
-  a.download = 'programa-vida-y-ministerio.png';
+  a.download = 'programa-' + String(prog.title || prog.template || 'semana').toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-') + '.png';
   a.href = canvas.toDataURL('image/png');
   a.click();
 }
@@ -1368,11 +1368,39 @@ if ($('btnPrintSheet')) {
   if ($('segFinde')) $('segFinde').addEventListener('click', () => setMode('finde'));
   $('showWeek1').addEventListener('change', (e) => { state.showWeeks.w1 = e.target.checked; save(); renderMainSheet(); });
   $('showWeek2').addEventListener('change', (e) => { state.showWeeks.w2 = e.target.checked; save(); renderMainSheet(); });
+  const goTab = (name) => { const t = document.querySelector('[data-tab="' + name + '"]'); if (t) t.click(); window.scrollTo(0, 0); };
+  const openBox = (id, focusId) => { const b = $(id); if (!b) return; b.open = true; b.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (focusId && $(focusId)) setTimeout(() => $(focusId).focus(), 350); };
+  const segGo = (mode) => { setMode(mode); document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === (mode === 'finde' ? 'finde' : 'vida'))); maybeLoadCurrentGuide(); };
+  if ($('segEntre')) $('segEntre').onclick = () => segGo('entre');
+  if ($('segFinde')) $('segFinde').onclick = () => segGo('finde');
+  if ($('btnConfig')) $('btnConfig').addEventListener('click', () => openBox('editorBox'));
+  if ($('btnView')) $('btnView').addEventListener('click', () => openBox('viewBox'));
+  if ($('btnHours')) $('btnHours').addEventListener('click', () => openBox('viewBox', 'optStart'));
+  if ($('btnNews')) $('btnNews').addEventListener('click', () => { const b = $('newsBox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); });
+  if ($('btnNewsClose')) $('btnNewsClose').addEventListener('click', () => { $('newsBox').hidden = true; });
+  if ($('btnRegister')) $('btnRegister').addEventListener('click', () => goTab('publicadores'));
+  if ($('btnHistory')) $('btnHistory').addEventListener('click', () => goTab('historial'));
+  if ($('btnDesign')) $('btnDesign').addEventListener('click', () => goTab('vista'));
+  if ($('btnExport')) $('btnExport').addEventListener('click', () => $('btnBackup').click());
+  if ($('btnImport')) $('btnImport').addEventListener('click', () => $('btnRestore').click());
+  if ($('btnExit')) $('btnExit').addEventListener('click', () => goTab('inicio'));
+  if ($('photoScope')) $('photoScope').addEventListener('change', (e) => {
+    const v = e.target.value;
+    state.showWeeks = v === 'semana2' ? { w1: false, w2: true } : (v === 'ambas' ? { w1: true, w2: true } : { w1: true, w2: false });
+    save(); renderMainSheet();
+  });
   $('btnPrintSheet').addEventListener('click', () => printMode('print-sheet'));
-  $('btnPngSheet').addEventListener('click', downloadPNG);
+  $('btnPngSheet').addEventListener('click', () => {
+    const scope = $('photoScope') ? $('photoScope').value : 'actual';
+    const list = sortedPrograms(modeTemplate());
+    const cur = program(); const idx = list.indexOf(cur);
+    if (scope === 'semana2') { if (list[idx + 1]) downloadPNG(list[idx + 1]); else alert('No hay una segunda semana creada de este tipo.'); return; }
+    if (scope === 'ambas') { downloadPNG(cur); if (list[idx + 1]) setTimeout(() => downloadPNG(list[idx + 1]), 600); return; }
+    downloadPNG(cur);
+  });
   $('btnSlips').addEventListener('click', renderSlips);
   $('btnRotate').addEventListener('click', rotateTasks);
-  $('btnAuto2').addEventListener('click', autoAssign);
+  if ($('btnAuto2')) $('btnAuto2').addEventListener('click', autoAssign);
   $('programReading').addEventListener('input', (e) => { program().reading = e.target.value; save(); renderMainSheet(); });
   $('programStart').addEventListener('change', (e) => { program().startTime = e.target.value; save(); renderMainSheet(); });
   $('btnAddTask').addEventListener('click', () => { program().tasks.push({ id: uid(), title: 'Tarea personalizada', personId: '', group: '' }); save(); renderTaskEditors(); renderMainSheet(); });
