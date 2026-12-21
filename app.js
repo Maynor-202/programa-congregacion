@@ -1,6 +1,10 @@
 'use strict';
 
 const STORE_KEY = 'programaCongregacion_v1';
+/* Página limpia de un mes guardado: vista normal sin configuración ni
+   botones de edición; editar es un modo aparte que se activa a propósito. */
+let cleanMonthStart = '';
+let monthEditMode = false;
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
 const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
 const SECTION_BAR = {
@@ -429,6 +433,13 @@ function ensureState(st) {
   Object.keys(ROLE_INFO).forEach((k) => { if (!Array.isArray(st.responsibilities[k])) st.responsibilities[k] = []; });
   if (!st.monthStart) st.monthStart = '';
   if (!TEMPLATES[st.monthTemplate]) st.monthTemplate = 'vida';
+  /* 2 meses de la guía: inicio elegido y meses guardados por separado. */
+  if (!st.twoMonthsStart) {
+    const base = parseDate(st.monthStart) || new Date();
+    st.twoMonthsStart = fmtDate(firstMondayOfGuideMonth(base));
+  }
+  if (!Array.isArray(st.savedMonths)) st.savedMonths = [];
+  st.savedMonths = st.savedMonths.filter((m) => m && m.key && m.startMonday && Array.isArray(m.weekMondays));
   if (!ROLE_INFO[st.currentRole]) st.currentRole = 'coordinador';
   if (!st.viewMode) st.viewMode = 'entre';
   if (!st.lastAutoSummary) st.lastAutoSummary = null;
@@ -701,98 +712,457 @@ function programForWeek(start, template) {
   return state.programs.find((p) => p.template === template && p.weekStart === key) ||
     state.programs.find((p) => p.template === template && p.date && fmtDate(mondayOf(parseDate(p.date))) === key);
 }
-async function createMonth() {
+/* ---------- 2 meses de la guía: 1 página impresa por mes ----------
+   Cada semana de guía pertenece al mes de su jueves (la mayoría de sus
+   días): la semana del 30 nov. al 6 dic. es de diciembre y la del
+   28 dic. al 3 ene. también, así diciembre de 2026 trae 5 semanas y
+   enero de 2027 trae 4. Cada mes se genera y se guarda por separado
+   (state.savedMonths + sus programas semanales en state.programs), se
+   puede reabrir y se imprime en una sola página horizontal. */
+function guideMonthKey(monday) {
+  const thu = addDays(mondayOf(monday), 3);
+  return thu.getFullYear() + '-' + String(thu.getMonth() + 1).padStart(2, '0');
+}
+function firstMondayOfGuideMonth(date) {
+  let cur = mondayOf(date || new Date());
+  const key = guideMonthKey(cur);
+  while (guideMonthKey(addDays(cur, -7)) === key) cur = addDays(cur, -7);
+  return cur;
+}
+function capFirst(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function guideMonthFromStart(startMonday) {
+  const start = mondayOf(parseDate(startMonday) || new Date());
+  const thu = addDays(start, 3);
+  const key = guideMonthKey(start);
+  const label = capFirst(thu.toLocaleDateString('es', { month: 'long' })) + ' ' + thu.getFullYear();
+  const weeks = [];
+  let cur = start;
+  while (guideMonthKey(cur) === key && weeks.length < 6) { weeks.push(cur); cur = addDays(cur, 7); }
+  return { key, label, startMonday: fmtDate(start), weeks, weekMondays: weeks.map(fmtDate), nextMonday: fmtDate(cur) };
+}
+function twoGuideMonths() {
+  const m1 = guideMonthFromStart(state.twoMonthsStart);
+  return [m1, guideMonthFromStart(m1.nextMonday)];
+}
+function shortWeekLabel(start) {
+  const end = addDays(start, 6);
+  const f = (d) => d.toLocaleDateString('es', { month: 'short' }).replace('.', '');
+  return start.getMonth() === end.getMonth()
+    ? start.getDate() + '–' + end.getDate() + ' ' + f(end) + '.'
+    : start.getDate() + ' ' + f(start) + '.–' + end.getDate() + ' ' + f(end) + '.';
+}
+function savedMonthFor(info) {
+  return (state.savedMonths || []).find((m) => m.key === info.key) || null;
+}
+function upsertSavedMonth(info, extra) {
+  if (!Array.isArray(state.savedMonths)) state.savedMonths = [];
+  let rec = savedMonthFor(info);
+  if (!rec) { rec = { key: info.key }; state.savedMonths.push(rec); }
+  rec.label = info.label;
+  rec.startMonday = info.startMonday;
+  rec.weekMondays = info.weekMondays.slice();
+  rec.savedAt = new Date().toISOString();
+  if (extra) Object.assign(rec, extra);
+  state.savedMonths.sort((a, b) => String(a.key).localeCompare(String(b.key)));
+  return rec;
+}
+function monthWeekPrograms(mondayStr) {
+  const start = parseDate(mondayStr);
+  return { vida: programForWeek(start, 'vida'), finde: programForWeek(start, 'finde') };
+}
+function autoSlotCounts(prog) {
+  let total = 0, filled = 0;
+  if (!prog) return { total, filled };
+  prog.parts.forEach((part) => {
+    const kind = autoKind(prog, part);
+    if (kind === 'manual') return;
+    const fields = ['personId'];
+    if (kind === 'maestros') fields.push('assistantId');
+    if (isSalaPart(part)) { fields.push('auxPersonId'); if (kind === 'maestros') fields.push('auxAssistantId'); }
+    fields.forEach((f) => { total++; if (part[f] || (part.freeNames && part.freeNames[f])) filled++; });
+  });
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
+    total++; if (t.personId || t.group || t.freeName) filled++;
+  });
+  return { total, filled };
+}
+function monthStatus(info) {
+  let createdWeeks = 0, guideWeeks = 0, total = 0, filled = 0;
+  info.weekMondays.forEach((monday) => {
+    const { vida, finde } = monthWeekPrograms(monday);
+    if (vida && finde) createdWeeks++;
+    if (vida && finde && vida.guideLoadedFor === monday && finde.guideLoadedFor === monday) guideWeeks++;
+    [vida, finde].forEach((prog) => {
+      const c = autoSlotCounts(prog);
+      total += c.total; filled += c.filled;
+    });
+  });
+  return { createdWeeks, guideWeeks, total, filled, saved: savedMonthFor(info) };
+}
+function ensureGuideMonthPrograms(info) {
   let created = 0;
   const progs = [];
-  monthWeeks().forEach((start) => {
-    let prog = programForWeek(start, state.monthTemplate);
-    if (!prog) {
-      prog = newProgram(weekRangeLabel(start), state.monthTemplate, fmtDate(start));
-      prog.congregation = program().congregation || 'Pueblo Nuevo';
-      state.programs.push(prog); created++;
-    } else {
-      prog.weekStart = fmtDate(start);
-      if (!prog.date) prog.date = fmtDate(start);
-    }
-    progs.push(prog);
+  info.weeks.forEach((start) => {
+    ['vida', 'finde'].forEach((tpl) => {
+      let prog = programForWeek(start, tpl);
+      if (!prog) {
+        prog = newProgram(weekRangeLabel(start), tpl, fmtDate(start));
+        prog.date = fmtDate(tpl === 'finde' ? addDays(start, 6) : start);
+        prog.congregation = program().congregation || 'Pueblo Nuevo';
+        state.programs.push(prog); created++;
+      } else {
+        prog.weekStart = fmtDate(start);
+        if (!prog.date) prog.date = fmtDate(tpl === 'finde' ? addDays(start, 6) : start);
+      }
+      progs.push(prog);
+    });
   });
-  save(); renderAll();
-  let guideMsg = '';
-  if (state.monthTemplate !== 'tecnicas') {
-    const results = await Promise.all(progs.map((p) => loadGuideForProgram(p)));
-    const loaded = results.filter((r) => r && (r.loaded || r.already)).length;
-    guideMsg = loaded === 4
-      ? ' Las 4 semanas se cargaron desde la Guía de actividades oficial.'
-      : ' Se cargaron ' + loaded + ' de 4 semanas desde la guía; las demás puedes llenarlas a mano o reintentar con «Cargar desde la guía».';
-    renderAll();
-  }
-  alert((created ? 'Se crearon ' + created + ' semana(s). Ya tienes las 4 semanas de la página.' : 'Las 4 semanas ya existían; no se duplicó nada.') + guideMsg);
+  return { progs, created };
 }
-function whoHTML(prog, part) {
-  const repeated = repeatedIds(prog);
-  const btn = (field) => {
-    const name = slotName(part, field);
-    return '<button class="name-btn' + (repeated.has(part[field]) ? ' rep' : '') + '" type="button" data-pick-prog="' + prog.id + '" data-pick-part="' + part.id + '" data-pick-field="' + field + '" title="Tocar para cambiar">' + esc(name || 'Sin asignar') + '</button>';
-  };
-  let h = btn('personId');
-  if (slotName(part, 'assistantId')) h += ' con ' + btn('assistantId');
+/* Genera un mes completo, lo guarda por separado y carga sus semanas
+   desde la Guía oficial conservando asignados, tareas y limpieza. */
+async function generateGuideMonth(info, opts) {
+  opts = opts || {};
+  const { progs, created } = ensureGuideMonthPrograms(info);
+  upsertSavedMonth(info, { guideWeeks: monthStatus(info).guideWeeks });
+  save(); renderAll();
+  setGuideStatus('Cargando ' + info.label + ' (' + info.weeks.length + ' semanas) desde la Guía de actividades oficial…', 'loading');
+  const results = await Promise.all(progs.map((p) => loadGuideForProgram(p)));
+  const status = monthStatus(info);
+  upsertSavedMonth(info, { guideWeeks: status.guideWeeks });
+  save(); renderAll();
+  const failed = results.filter((r) => r && r.loaded === false).length;
+  const msg = info.label + ' guardado: ' + info.weeks.length + ' semana(s), entre semana y fin de semana.' +
+    ' Guía oficial cargada en ' + status.guideWeeks + ' de ' + info.weeks.length + ' semana(s).' +
+    (created ? ' Se crearon ' + created + ' programa(s) nuevos; no se duplicó nada.' : ' Ya existía; no se duplicó nada.') +
+    (failed ? ' Algunas semanas no se pudieron cargar (sin conexión o aún no publicadas); puedes reintentar con «Generar y guardar» o llenarlas a mano.' : '');
+  setGuideStatus((failed ? '⚠ ' : '✓ ') + msg, failed ? 'error' : 'ok');
+  if (!opts.silent) alert(msg + '\n\nEste mes ya quedó guardado en la aplicación. Puedes asignarlo en automático, tocar nombres para cambiarlos y guardarlo en PDF en una sola página.');
+  return { info, progs, created, guideWeeks: status.guideWeeks, msg };
+}
+async function generateBothGuideMonths() {
+  const [m1, m2] = twoGuideMonths();
+  const r1 = await generateGuideMonth(m1, { silent: true });
+  const r2 = await generateGuideMonth(m2, { silent: true });
+  alert('Los 2 meses quedaron guardados por separado.\n\n' + r1.msg + '\n\n' + r2.msg +
+    '\n\nImpresos son 2 páginas: 1 página por mes.');
+}
+/* Asignación automática de un mes completo o de los 2 meses: primero se
+   asegura de que el mes esté generado y cargado desde la guía, y reparte
+   en orden cronológico con historial compartido para rotar entre semanas. */
+async function autoAssignGuideMonths(infos, label) {
+  if (!state.publishers.length) { alert('Primero agrega publicadores en la pestaña Publicadores.'); return; }
+  for (const info of infos) await generateGuideMonth(info, { silent: true });
+  const hist = usageHistory();
+  const lines = [];
+  let totF = 0, totT = 0;
+  infos.forEach((info) => {
+    const progs = [];
+    info.weekMondays.forEach((monday) => {
+      const { vida, finde } = monthWeekPrograms(monday);
+      if (vida) progs.push(vida);
+      if (finde) progs.push(finde);
+    });
+    const results = progs.map((prog) => assignProgramAuto(prog, hist));
+    const filled = results.reduce((a, r) => a + r.filled, 0);
+    const total = results.reduce((a, r) => a + r.total, 0);
+    const newly = results.reduce((a, r) => a + r.newly, 0);
+    totF += filled; totT += total;
+    const repeats = [];
+    const unfilled = [];
+    const cleanGroups = [];
+    results.forEach((r, i) => {
+      const monday = info.weeks[Math.floor(i / 2)];
+      const tag = shortWeekLabel(monday) + ' ' + (r.prog.template === 'finde' ? 'fin de semana' : 'entre semana');
+      if (r.repeats.length) repeats.push(tag + ': ' + r.repeats.join(', '));
+      r.unfilled.forEach((u) => unfilled.push(tag + ': ' + u));
+      if (!cleanGroups.includes(r.cleanGroup)) cleanGroups.push(r.cleanGroup);
+    });
+    lines.push(info.label + ' (' + info.weeks.length + ' semanas): asignadas ' + filled + ' de ' + total +
+      (newly ? ' (' + newly + ' nuevas ahora)' : ' (ya estaban asignadas)') +
+      ' · repetidos en la misma reunión: ' + (repeats.length ? repeats.join('; ') : 'ninguno') +
+      ' · limpieza: Grupo(s) ' + cleanGroups.join(', ') + ' rotando por semana.' +
+      (unfilled.length ? ' Sin cubrir: ' + unfilled.join('; ') + '.' : ''));
+    upsertSavedMonth(info, { guideWeeks: monthStatus(info).guideWeeks });
+  });
+  lines.push('El tema y el discursante del discurso público siguen manuales. Para cambiar a alguien, toca su nombre en la hoja del mes.');
+  state.lastAutoSummary = { label, lines, doubts: verifyList().map((x) => x.pub.name) };
+  save(); renderAll();
+  const doubts = state.lastAutoSummary.doubts;
+  alert('Asignación automática lista (' + label + '): ' + totF + ' de ' + totT + ' asignadas.' +
+    (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. No se usaron en partes restringidas; están en Publicadores, tarjeta «Verificar».' : ''));
+}
+/* Título corto solo para la hoja del mes (el dato guardado no cambia),
+   para que el mes completo quepa en una página impresa. */
+function shortMonthTitle(title) {
+  return String(title || '')
+    .replace(/Estudio bíblico de la congregación/g, 'Estudio bíblico')
+    .replace(/Conductor de La Atalaya/g, 'Conductor Atalaya')
+    .replace(/Lector de La Atalaya/g, 'Lector Atalaya')
+    .replace(/Palabras de introducción/g, 'Introducción')
+    .replace(/Palabras de conclusión/g, 'Conclusión')
+    .replace(/Busquemos perlas escondidas/g, 'Perlas escondidas')
+    .replace(/Discursante y congregación/g, 'Discursante');
+}
+function plainPairHTML(prog, part, field) {
+  const asstField = field === 'auxPersonId' ? 'auxAssistantId' : 'assistantId';
+  let h = esc(slotName(part, field) || 'Sin asignar');
+  if (autoKind(prog, part) === 'maestros' || slotName(part, asstField))
+    h += ' con ' + esc(slotName(part, asstField) || 'Sin asignar');
   return h;
 }
-function renderMonth() {
-  const startEl = $('monthStart'), tplEl = $('monthTemplate');
-  if (!startEl) return;
-  if (!state.monthStart) state.monthStart = fmtDate(mondayOf(new Date()));
-  startEl.value = state.monthStart; tplEl.value = state.monthTemplate;
-  const weeks = monthWeeks();
-  $('monthPreview').innerHTML = '<div class="month-sheet"><div class="sheet cong" style="text-align:center;color:#666;text-transform:uppercase;font-size:13px">' + esc(program().congregation || 'Pueblo Nuevo') + '</div>' +
-    '<h2>' + esc(TEMPLATES[state.monthTemplate]) + ' · 4 semanas</h2>' +
-    '<p style="text-align:center;color:#666;margin:0">' + esc(weekRangeLabel(weeks[0])) + ' — ' + esc(weekRangeLabel(weeks[3])) + '</p>' +
-    '<div class="month-grid">' + weeks.map((start) => {
-      const prog = programForWeek(start, state.monthTemplate);
-      if (!prog) return '<div class="week-box"><h3>' + esc(weekRangeLabel(start)) + '</h3><p class="empty">Semana sin crear. Toca «Crear / completar las 4 semanas».</p></div>';
-      const body = orderedSections(prog).map((sec) =>
-        '<div class="sec"><h4>' + esc(sec) + '</h4>' + prog.parts.filter((x) => x.section === sec).map((part) =>
-          '<div class="line"><span>' + esc(part.title) + (part.minutes ? ' (' + esc(part.minutes) + ' min.)' : '') + '</span><span class="who">' + whoHTML(prog, part) + '</span></div>').join('') + '</div>').join('');
-      return '<div class="week-box"><h3>' + esc(weekRangeLabel(start)) + '</h3>' + body +
-        '<p class="no-print" style="margin:10px 0 0"><button class="btn" type="button" data-edit-program="' + prog.id + '">Editar esta semana</button></p></div>';
-    }).join('') + '</div></div>';
+function compactTasksHTML(prog, editable) {
+  const repeated = repeatedIds(prog);
+  const who = (t, kind) => editable
+    ? taskWhoHTML(t, repeated, prog, kind)
+    : esc(t.group ? 'Grupo ' + t.group : (taskName(t) || 'Sin asignar'));
+  let h = '';
+  if ((prog.tasks || []).length) {
+    h += '<div class="mp-tasks"><strong>Tareas:</strong> ' + prog.tasks.map((t) =>
+      esc(t.title) + ': ' + who(t, 'tasks')).join(' · ') + '</div>';
+  }
+  const cleaning = prog.cleaning || [];
+  if (cleaning.length) {
+    const groups = Array.from(new Set(cleaning.map((t) => Number(t.group) || 0)));
+    const allGroup = cleaning.every((t) => t.group && !t.personId && !t.freeName) && groups.length === 1;
+    h += '<div class="mp-tasks"><strong>Limpieza:</strong> ' + (allGroup
+      ? who(cleaning[0], 'cleaning')
+      : cleaning.map((t) => esc(t.title) + ': ' + who(t, 'cleaning')).join(' · ')) + '</div>';
+  }
+  return h;
 }
-function downloadMonthPNG() {
-  const weeks = monthWeeks();
-  const scale = 2, W = 1600, colW = 380, pad = 30;
-  const cols = weeks.map((start) => {
-    const prog = programForWeek(start, state.monthTemplate);
-    const lines = [weekRangeLabel(start)];
-    if (!prog) lines.push('Sin crear');
-    else orderedSections(prog).forEach((sec) => {
-      lines.push(sec.toUpperCase());
-      prog.parts.filter((x) => x.section === sec).forEach((part) => {
-        lines.push(part.title + ': ' + (slotName(part, 'personId') || 'Sin asignar') + (slotName(part, 'assistantId') ? ' con ' + slotName(part, 'assistantId') : ''));
-      });
-    });
-    return lines;
+function compactMeetingHTML(prog, heading, editable) {
+  const repeated = repeatedIds(prog);
+  let lines = '';
+  prog.parts.forEach((part) => {
+    const kind = autoKind(prog, part);
+    const t = normName(part.title || '');
+    if (kind === 'manual' && /cancion/.test(t)) return; /* la canción sola no necesita asignado */
+    let title = shortMonthTitle(part.title);
+    let who;
+    if (/tema del discurso/.test(t)) {
+      title = part.note ? 'Tema: ' + part.note : (t === 'tema del discurso publico' ? 'Tema del discurso: por escribir' : part.title);
+      who = '';
+    } else if (editable) {
+      who = pairHTML(prog, part.personId, part.assistantId, repeated, part, 'personId');
+      if (isSalaPart(part)) {
+        who += '<span class="mp-aux">Auxiliar: ' + pairHTML(prog, part.auxPersonId, part.auxAssistantId, repeated, part, 'auxPersonId') + '</span>';
+      }
+    } else {
+      who = plainPairHTML(prog, part, 'personId');
+      if (isSalaPart(part)) who += '<span class="mp-aux">Auxiliar: ' + plainPairHTML(prog, part, 'auxPersonId') + '</span>';
+    }
+    lines += '<div class="mp-line"><span class="mp-title">' + esc(title) +
+      (part.minutes ? ' <span class="mp-mins">(' + esc(part.minutes) + ' min.)</span>' : '') + '</span>' +
+      (who ? '<span class="mp-who">' + who + '</span>' : '') + '</div>';
   });
-  const H = 150 + Math.max.apply(null, cols.map((c) => c.length)) * 26 + 40;
-  const canvas = document.createElement('canvas'); canvas.width = W * scale; canvas.height = H * scale;
+  return '<div class="mp-meeting"><h4>' + esc(heading) + '</h4>' + lines + compactTasksHTML(prog, editable) + '</div>';
+}
+/* Hoja de un mes. En la página limpia (clean) y sin modo edición no hay
+   botones ni nombres tocables: solo el programa del mes, ordenado. */
+function monthSheetHTML(info, clean) {
+  const editable = !clean || monthEditMode;
+  const status = monthStatus(info);
+  const savedTxt = status.saved
+    ? '✓ Guardado en la aplicación' + (status.saved.savedAt ? ' (' + new Date(status.saved.savedAt).toLocaleDateString('es', { day: 'numeric', month: 'long' }) + ')' : '')
+    : 'Sin guardar todavía';
+  const cols = info.weeks.map((start) => {
+    const { vida, finde } = monthWeekPrograms(fmtDate(start));
+    const head = '<h3>' + esc(shortWeekLabel(start)) + (vida && vida.reading ? ' · ' + esc(vida.reading) : '') + '</h3>';
+    if (!vida || !finde) {
+      return '<div class="mp-week">' + head + '<p class="empty">Semana sin generar.' +
+        (editable ? ' Toca «Generar y guardar este mes».' : '') + '</p></div>';
+    }
+    return '<div class="mp-week">' + head +
+      compactMeetingHTML(vida, 'Entre semana', editable) +
+      compactMeetingHTML(finde, 'Fin de semana', editable) +
+      (editable
+        ? '<p class="no-print mp-edit"><button class="btn" type="button" data-edit-program="' + vida.id + '">Editar entre semana</button> ' +
+          '<button class="btn" type="button" data-edit-program="' + finde.id + '">Editar fin de semana</button></p>'
+        : '') + '</div>';
+  }).join('');
+  const sub = info.weeks.length + ' semanas de guía · ' + esc(shortWeekLabel(info.weeks[0])) + ' a ' +
+    esc(shortWeekLabel(info.weeks[info.weeks.length - 1])) +
+    (clean && !monthEditMode ? '' : ' · 1 página impresa · ' + esc(savedTxt) + ' · asignadas ' + status.filled + ' de ' + status.total);
+  return '<div class="month-page' + (clean ? ' month-page-clean' : '') + '" data-month-start="' + info.startMonday + '" data-month-key="' + info.key + '">' +
+    '<div class="mp-cong">' + esc(program().congregation || 'Pueblo Nuevo') + '</div>' +
+    '<h2>' + esc(info.label) + '</h2>' +
+    '<p class="mp-sub">' + sub + '</p>' +
+    (editable
+      ? '<div class="row wrap no-print mp-actions">' +
+          '<button class="btn btn-primary" type="button" data-month-action="generate" data-month-start="' + info.startMonday + '">Generar y guardar este mes</button>' +
+          '<button class="btn btn-primary" type="button" data-month-action="auto" data-month-start="' + info.startMonday + '">🤖 Asignar este mes en automático</button>' +
+          '<button class="btn" type="button" data-month-action="print" data-month-start="' + info.startMonday + '">🖨️ Guardar PDF de este mes (1 página)</button>' +
+          '<button class="btn" type="button" data-month-action="png" data-month-start="' + info.startMonday + '">Descargar PNG de este mes</button>' +
+        '</div>'
+      : '') +
+    '<div class="month-page-grid" style="--weeks:' + info.weeks.length + '">' + cols + '</div></div>';
+}
+function renderMonth() {
+  const startEl = $('twoMonthsStart');
+  if (!startEl) return;
+  if (!state.twoMonthsStart) state.twoMonthsStart = fmtDate(firstMondayOfGuideMonth(new Date()));
+  /* Página independiente y limpia de un mes guardado. */
+  document.body.classList.toggle('clean-month-page', !!cleanMonthStart);
+  const card = $('twoMonthsCard');
+  if (cleanMonthStart) {
+    if (card) card.hidden = true;
+    const info = guideMonthFromStart(cleanMonthStart);
+    $('monthPreview').innerHTML =
+      '<div class="clean-month-bar no-print">' +
+        '<button class="btn" type="button" data-month-action="back">← Volver a la lista de meses</button>' +
+        '<span class="clean-month-bar-spacer"></span>' +
+        '<button class="btn" type="button" data-month-action="print" data-month-start="' + info.startMonday + '">🖨️ Imprimir / PDF</button>' +
+        '<button class="btn" type="button" data-month-action="png" data-month-start="' + info.startMonday + '">PNG</button>' +
+        '<button class="btn" type="button" data-month-action="toggle-edit">' + (monthEditMode ? '✓ Terminar de editar' : '✏️ Editar') + '</button>' +
+      '</div>' +
+      (monthEditMode ? '<p class="hint no-print" style="margin:0 0 10px">Modo edición: toca un nombre para cambiarlo (solo salen los que pueden hacer esa parte). Al terminar, la página vuelve a verse limpia.</p>' : '') +
+      monthSheetHTML(info, true);
+    return;
+  }
+  if (card) card.hidden = false;
+  startEl.value = state.twoMonthsStart;
+  const [m1, m2] = twoGuideMonths();
+  const infoEl = $('twoMonthsInfo');
+  if (infoEl) infoEl.innerHTML = 'Mes 1: <strong>' + esc(m1.label) + '</strong>, ' + m1.weeks.length + ' semana(s) (' +
+    esc(shortWeekLabel(m1.weeks[0])) + ' a ' + esc(shortWeekLabel(m1.weeks[m1.weeks.length - 1])) + '). ' +
+    'Mes 2: <strong>' + esc(m2.label) + '</strong>, ' + m2.weeks.length + ' semana(s) (' +
+    esc(shortWeekLabel(m2.weeks[0])) + ' a ' + esc(shortWeekLabel(m2.weeks[m2.weeks.length - 1])) + '). ' +
+    'Impresos: 1 página por mes, 2 páginas en total.';
+  const b1 = $('btnGenerateMonth1'), b2 = $('btnGenerateMonth2');
+  if (b1) b1.textContent = '1. Generar y guardar ' + m1.label + ' (' + m1.weeks.length + ' semanas)';
+  if (b2) b2.textContent = '2. Generar y guardar ' + m2.label + ' (' + m2.weeks.length + ' semanas)';
+  const savedEl = $('savedMonthsList');
+  if (savedEl) {
+    const saved = (state.savedMonths || []).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
+    savedEl.innerHTML = '<h3 style="margin:16px 0 8px;color:var(--teal-dark)">Meses guardados</h3>' +
+      '<p class="hint" style="margin:0 0 8px">Toca el nombre de un mes para abrir su página limpia, solo el programa, listo para ver, imprimir o guardar en PDF.</p>' +
+      (saved.length
+        ? saved.map((rec) =>
+            '<div class="saved-month-row">' +
+              '<button class="saved-month-name" type="button" data-month-action="reopen" data-month-start="' + rec.startMonday + '">' +
+                '<span class="saved-month-title">' + esc(rec.label) + '</span>' +
+                '<span class="saved-month-meta">' + rec.weekMondays.length + ' semana(s)' +
+                (rec.savedAt ? ' · guardado el ' + esc(new Date(rec.savedAt).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })) : '') +
+                '</span><span class="saved-month-open">Abrir ›</span></button>' +
+              '<div class="row wrap saved-month-actions">' +
+                '<button class="btn" type="button" data-month-action="auto" data-month-start="' + rec.startMonday + '">🤖 Automático</button>' +
+                '<button class="btn" type="button" data-month-action="print" data-month-start="' + rec.startMonday + '">🖨️ PDF (1 página)</button>' +
+                '<button class="btn" type="button" data-month-action="png" data-month-start="' + rec.startMonday + '">PNG</button>' +
+              '</div></div>').join('')
+        : '<p class="hint">Todavía no hay meses guardados. Genera el primer mes y quedará aquí, en la lista por nombre, para abrirlo cuando quieras.</p>');
+  }
+  $('monthPreview').innerHTML = monthSheetHTML(m1) + monthSheetHTML(m2);
+}
+function openCleanMonth(startMonday) {
+  cleanMonthStart = fmtDate(mondayOf(parseDate(startMonday) || new Date()));
+  monthEditMode = false;
+  renderMonth();
+  window.scrollTo(0, 0);
+}
+function closeCleanMonth() {
+  cleanMonthStart = '';
+  monthEditMode = false;
+  renderMonth();
+  window.scrollTo(0, 0);
+}
+function reopenSavedMonth(startMonday) { openCleanMonth(startMonday); }
+function printGuideMonth(startMonday) {
+  let sheet = document.querySelector('.month-page[data-month-start="' + startMonday + '"]');
+  if (!sheet) { openCleanMonth(startMonday); sheet = document.querySelector('.month-page[data-month-start="' + cleanMonthStart + '"]'); }
+  document.querySelectorAll('.month-page').forEach((el) => el.classList.toggle('print-target', el === sheet));
+  printMode('print-two-one');
+}
+function printBothGuideMonths() {
+  document.querySelectorAll('.month-page').forEach((el) => el.classList.remove('print-target'));
+  printMode('print-two-both');
+}
+function monthPlainLines(info) {
+  return info.weeks.map((start) => {
+    const { vida, finde } = monthWeekPrograms(fmtDate(start));
+    const entries = [{ text: shortWeekLabel(start) + (vida && vida.reading ? ' · ' + vida.reading : ''), bold: true, color: '#0b5a6b', size: 17 }];
+    const addMeeting = (prog, heading) => {
+      if (!prog) { entries.push({ text: heading + ': sin generar' }); return; }
+      entries.push({ text: heading.toUpperCase(), bold: true, color: '#08424f', size: 15 });
+      prog.parts.forEach((part) => {
+        const kind = autoKind(prog, part);
+        const t = normName(part.title || '');
+        if (kind === 'manual' && /cancion/.test(t)) return;
+        if (/tema del discurso/.test(t)) {
+          entries.push({ text: part.note ? 'Tema: ' + part.note : 'Tema del discurso: por escribir' });
+          return;
+        }
+        let who = slotName(part, 'personId') || 'Sin asignar';
+        if (slotName(part, 'assistantId')) who += ' con ' + slotName(part, 'assistantId');
+        if (isSalaPart(part)) {
+          who += ' · Auxiliar: ' + (slotName(part, 'auxPersonId') || 'Sin asignar') +
+            (slotName(part, 'auxAssistantId') ? ' con ' + slotName(part, 'auxAssistantId') : '');
+        }
+        entries.push({ text: shortMonthTitle(part.title) + ': ' + who });
+      });
+      if ((prog.tasks || []).length) {
+        entries.push({ text: 'Tareas: ' + prog.tasks.map((x) => x.title + ': ' + (x.group ? 'Grupo ' + x.group : (taskName(x) || 'Sin asignar'))).join(' · ') });
+      }
+      const cleaning = prog.cleaning || [];
+      if (cleaning.length) {
+        const allGroup = cleaning.every((x) => x.group && !x.personId && !x.freeName) &&
+          new Set(cleaning.map((x) => Number(x.group))).size === 1;
+        entries.push({ text: 'Limpieza: ' + (allGroup ? 'Grupo ' + cleaning[0].group
+          : cleaning.map((x) => x.title + ': ' + (x.group ? 'Grupo ' + x.group : (taskName(x) || 'Sin asignar'))).join(' · ')) });
+      }
+    };
+    addMeeting(vida, 'Entre semana');
+    addMeeting(finde, 'Fin de semana');
+    return entries;
+  });
+}
+function downloadGuideMonthPNG(info) {
+  const cols = monthPlainLines(info);
+  const colW = 380, pad = 30, gap = 12;
+  const W = pad * 2 + cols.length * colW + (cols.length - 1) * gap;
+  const measure = document.createElement('canvas').getContext('2d');
+  const wrap = (entry) => {
+    measure.font = (entry.bold ? 'bold ' : '') + (entry.size || 15) + 'px Arial';
+    const words = String(entry.text).split(/\s+/);
+    const lines = [];
+    let line = '';
+    words.forEach((word) => {
+      const test = line ? line + ' ' + word : word;
+      if (measure.measureText(test).width > colW - 18 && line) { lines.push(line); line = word; }
+      else line = test;
+    });
+    if (line) lines.push(line);
+    return lines.map((text) => ({ text, bold: entry.bold, color: entry.color, size: entry.size || 15 }));
+  };
+  const wrapped = cols.map((entries) => entries.flatMap(wrap));
+  const lineH = 21;
+  const H = 150 + Math.max.apply(null, wrapped.map((c) => c.length)) * lineH + 40;
+  const scale = 1.5;
+  const canvas = document.createElement('canvas');
+  canvas.width = W * scale; canvas.height = H * scale;
   const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#08424f'; ctx.textAlign = 'center'; ctx.font = 'bold 34px Arial';
-  ctx.fillText(TEMPLATES[state.monthTemplate] + ' · 4 semanas', W / 2, 58);
+  ctx.fillText(info.label, W / 2, 56);
   ctx.font = '19px Arial'; ctx.fillStyle = '#666';
-  ctx.fillText((program().congregation || 'Pueblo Nuevo') + ' · ' + weekRangeLabel(weeks[0]), W / 2, 92);
+  ctx.fillText((program().congregation || 'Pueblo Nuevo') + ' · ' + info.weeks.length + ' semanas · 1 página', W / 2, 90);
   ctx.textAlign = 'left';
-  cols.forEach((lines, ci) => {
-    const x = pad + ci * (colW + 12); let y = 140;
+  wrapped.forEach((lines, ci) => {
+    const x = pad + ci * (colW + gap);
+    let y = 138;
     ctx.strokeStyle = '#cfdde2'; ctx.strokeRect(x - 8, 112, colW, H - 140);
-    lines.forEach((line, i) => {
-      ctx.fillStyle = i === 0 ? '#0b5a6b' : (line === line.toUpperCase() && line.length > 3 ? '#08424f' : '#1a1a1a');
-      ctx.font = (i === 0 || (line === line.toUpperCase() && line.length > 3) ? 'bold ' : '') + '16px Arial';
-      let text = line; while (ctx.measureText(text).width > colW - 16 && text.length > 4) text = text.slice(0, -2);
-      if (text !== line) text += '…';
-      ctx.fillText(text, x, y); y += 26;
+    lines.forEach((line) => {
+      ctx.fillStyle = line.color || '#1a1a1a';
+      ctx.font = (line.bold ? 'bold ' : '') + line.size + 'px Arial';
+      ctx.fillText(line.text, x, y);
+      y += lineH;
     });
   });
-  const a = document.createElement('a'); a.download = 'programa-4-semanas.png'; a.href = canvas.toDataURL('image/png'); a.click();
+  const slug = normName(info.label).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const a = document.createElement('a');
+  a.download = 'programa-' + slug + '.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
 }
 
 /* ---------- Responsabilidades ---------- */
@@ -906,7 +1276,10 @@ function autoRank(pub, kind, field) {
     case 'lectura': return anc ? 3 : menor ? 2 : sie ? 0 : 1;
     case 'estudio-lector': case 'atalaya-lector': return sie ? 0 : anc ? 2 : 1;
     case 'oracion': return anc ? 2 : joven ? 1 : 0;
-    case 'vida': case 'vida15': return anc ? 0 : sie ? 1 : 2;
+    /* Vida cristiana 15 min: primero siervos, para reservar a los ancianos
+       para presidente, Tesoros, Perlas, Estudio y conclusión y no repetir. */
+    case 'vida15': return sie ? 0 : anc ? 1 : 2;
+    case 'vida': return anc ? 0 : sie ? 1 : 2;
     case 'hospitalidad': return anc ? 2 : sie ? 1 : 0;
     default: return 0;
   }
@@ -1032,7 +1405,7 @@ function assignProgramAuto(prog, hist) {
 }
 function renderAutoSummary() {
   const sum = state.lastAutoSummary;
-  ['autoSummary', 'autoSummaryHome'].forEach((id) => {
+  ['autoSummary', 'autoSummaryHome', 'autoSummaryMonths'].forEach((id) => {
     const el = $(id); if (!el) return;
     if (!sum) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
@@ -1453,7 +1826,7 @@ $('backupFile').addEventListener('change', (e) => {
       style: ['clasico', 'bloques', 'moderno', 'ilustrado'].includes(datos.style) ? datos.style : 'clasico',
       responsibilities: datos.responsibilities,
       monthStart: datos.monthStart || '',
-      monthTemplate: datos.monthTemplate || 'vida',
+      monthTemplate: datos.monthTemplate || 'vida', twoMonthsStart: datos.twoMonthsStart || '', savedMonths: Array.isArray(datos.savedMonths) ? datos.savedMonths : [],
       currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts, homeWeekStart: datos.homeWeekStart || '', lastAutoSummary: datos.lastAutoSummary || null
     });
     if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
@@ -1466,17 +1839,58 @@ $('backupFile').addEventListener('change', (e) => {
 });
 
 
-$('monthStart').addEventListener('change', (e) => { if (e.target.value) state.monthStart = fmtDate(mondayOf(parseDate(e.target.value))); save(); renderMonth(); renderRoles(); });
-$('monthTemplate').addEventListener('change', (e) => { state.monthTemplate = e.target.value; save(); renderMonth(); });
-$('btnCreateMonth').addEventListener('click', createMonth);
-$('btnPngMonth').addEventListener('click', downloadMonthPNG);
-$('monthPreview').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-edit-program]'); if (!btn) return;
-  state.currentProgramId = btn.dataset.editProgram;
-  const pr = program();
-  state.viewMode = pr.template === 'finde' ? 'finde' : 'entre';
-  save(); renderAll();
-  document.querySelector('[data-tab="' + (pr.template === 'finde' ? 'finde' : 'vida') + '"]').click();
+/* ---------- 2 meses: controles, lista de meses guardados y página limpia ---------- */
+async function withBusyButton(btn, busyText, fn) {
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = busyText; }
+  try { return await fn(); }
+  finally { if (btn) { btn.disabled = false; renderMonth(); } }
+}
+if ($('twoMonthsStart')) $('twoMonthsStart').addEventListener('change', (e) => {
+  if (!e.target.value) return;
+  state.twoMonthsStart = fmtDate(mondayOf(parseDate(e.target.value)));
+  state.monthStart = state.twoMonthsStart;
+  save(); renderMonth(); renderRoles();
+});
+if ($('btnGenerateMonth1')) $('btnGenerateMonth1').addEventListener('click', (e) =>
+  withBusyButton(e.currentTarget, 'Generando y guardando…', () => { state.monthStart = twoGuideMonths()[0].startMonday; return generateGuideMonth(twoGuideMonths()[0]); }));
+if ($('btnGenerateMonth2')) $('btnGenerateMonth2').addEventListener('click', (e) =>
+  withBusyButton(e.currentTarget, 'Generando y guardando…', () => generateGuideMonth(twoGuideMonths()[1])));
+if ($('btnGenerateBothMonths')) $('btnGenerateBothMonths').addEventListener('click', (e) =>
+  withBusyButton(e.currentTarget, 'Generando los 2 meses…', () => { state.monthStart = twoGuideMonths()[0].startMonday; return generateBothGuideMonths(); }));
+if ($('btnAutoBothMonths')) $('btnAutoBothMonths').addEventListener('click', (e) => {
+  const [m1, m2] = twoGuideMonths();
+  return withBusyButton(e.currentTarget, 'Asignando los 2 meses…',
+    () => autoAssignGuideMonths([m1, m2], m1.label + ' y ' + m2.label));
+});
+if ($('btnPrintBothMonths')) $('btnPrintBothMonths').addEventListener('click', printBothGuideMonths);
+if ($('tab-mes')) $('tab-mes').addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('[data-edit-program]');
+  if (editBtn) {
+    state.currentProgramId = editBtn.dataset.editProgram;
+    const pr = program();
+    state.viewMode = pr.template === 'finde' ? 'finde' : 'entre';
+    save(); renderAll();
+    document.querySelector('[data-tab="' + (pr.template === 'finde' ? 'finde' : 'vida') + '"]').click();
+    return;
+  }
+  const btn = e.target.closest('[data-month-action]');
+  if (!btn) return;
+  const action = btn.dataset.monthAction;
+  const start = btn.dataset.monthStart;
+  if (action === 'back') { closeCleanMonth(); return; }
+  if (action === 'toggle-edit') { monthEditMode = !monthEditMode; renderMonth(); return; }
+  if (action === 'reopen') { openCleanMonth(start); return; }
+  if (action === 'print') { printGuideMonth(start); return; }
+  if (action === 'png') { downloadGuideMonthPNG(guideMonthFromStart(start)); return; }
+  if (action === 'generate') {
+    await withBusyButton(btn, 'Generando y guardando…', () => generateGuideMonth(guideMonthFromStart(start)));
+    return;
+  }
+  if (action === 'auto') {
+    const info = guideMonthFromStart(start);
+    await withBusyButton(btn, 'Asignando…', () => autoAssignGuideMonths([info], info.label));
+  }
 });
 $('roleSelect').addEventListener('change', (e) => { state.currentRole = e.target.value; save(); renderRoles(); });
 $('btnAddRoleTask').addEventListener('click', () => { state.responsibilities[state.currentRole].push(roleTask('Nueva tarea', '', 0)); save(); renderRoles(); });
@@ -1494,12 +1908,15 @@ $('roleTasks').addEventListener('click', (e) => {
   save(); renderRoles();
 });
 function printMode(mode) {
-  document.body.classList.remove('print-month', 'print-role', 'print-sheet', 'print-slips');
+  const classes = ['print-month', 'print-role', 'print-sheet', 'print-slips', 'print-two-one', 'print-two-both'];
+  document.body.classList.remove.apply(document.body.classList, classes);
   if (mode) document.body.classList.add(mode);
   window.print();
-  setTimeout(() => document.body.classList.remove('print-month', 'print-role', 'print-sheet', 'print-slips'), 500);
+  setTimeout(() => {
+    document.body.classList.remove.apply(document.body.classList, classes);
+    document.querySelectorAll('.month-page.print-target').forEach((el) => el.classList.remove('print-target'));
+  }, 500);
 }
-$('btnPrintMonth').addEventListener('click', () => printMode('print-month'));
 $('btnPrintRole').addEventListener('click', () => printMode('print-role'));
 
 $('btnPrint').addEventListener('click', () => printMode(''));
@@ -1636,7 +2053,7 @@ function renderMainSheet() {
   $('showWeek2').checked = !!state.showWeeks.w2;
   const progs = visibleSheetPrograms();
   el.innerHTML = progs.map(sheetHTML).join('') +
-    (state.showWeeks.w2 && progs.length < 2 ? '<p class="hint no-print">No hay una segunda semana creada de este tipo. Crea la siguiente con «Nuevo con plantilla» o en Mes · 4 semanas.</p>' : '');
+    (state.showWeeks.w2 && progs.length < 2 ? '<p class="hint no-print">No hay una segunda semana creada de este tipo. Crea la siguiente con «Nuevo con plantilla» o en «2 meses».</p>' : '');
 }
 function renderTaskEditors() {
   const prog = program();
@@ -1711,7 +2128,7 @@ function renderSlips() {
 function rotateTasks() {
   const list = sortedPrograms(modeTemplate());
   const withTasks = list.filter((p) => (p.tasks || []).length || (p.cleaning || []).length);
-  if (withTasks.length < 2) { alert('Para rotar necesitas al menos 2 semanas creadas de este tipo. Créalas en Mes · 4 semanas.'); return; }
+  if (withTasks.length < 2) { alert('Para rotar necesitas al menos 2 semanas creadas de este tipo. Créalas en «2 meses».'); return; }
   if (!confirm('Se rotan las personas y grupos de Tareas y Limpieza entre las ' + withTasks.length + ' semanas de este tipo (cada semana recibe los de la anterior). ¿Continuar?')) return;
   const snap = withTasks.map((p) => JSON.parse(JSON.stringify({ tasks: p.tasks || [], cleaning: p.cleaning || [] })));
   withTasks.forEach((p, i) => {
@@ -2063,7 +2480,7 @@ function applyGuideToProgram(prog, data) {
   return { parts: newParts.length };
 }
 function setGuideStatus(message, kind) {
-  ['guideStatus', 'homeGuideStatus'].forEach((id) => {
+  ['guideStatus', 'homeGuideStatus', 'monthsGuideStatus'].forEach((id) => {
     const el = $(id); if (!el) return;
     el.hidden = !message;
     el.className = 'guide-status no-print ' + (kind || '');

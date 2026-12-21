@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v10-autoasignacion-nombres';
+const CACHE = 'programa-congregacion-v11-dos-meses-pagina-limpia';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

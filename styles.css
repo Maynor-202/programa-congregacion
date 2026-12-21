@@ -307,3 +307,69 @@ main{width:100%}
 .picker .btn{min-height:50px;font-size:16px}
 @media(min-width:641px){.picker-overlay{align-items:center}.picker{border-radius:18px}}
 @media print{.name-btn{border-bottom:0}}
+
+/* ===== 2 meses de la guía: lista por nombre y página limpia por mes ===== */
+.month-page{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 3px 16px rgba(8,66,79,.08)}
+.mp-cong{text-align:center;color:var(--muted);font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.month-page h2{text-align:center;margin:4px 0 2px;color:var(--teal-dark);font-size:29px;line-height:1.15}
+.mp-sub{text-align:center;color:var(--muted);margin:0;font-size:14px}
+.mp-actions{justify-content:center;margin:14px 0 4px}
+.month-page-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:16px}
+.mp-week{border:1px solid #cfdde2;border-radius:12px;padding:12px;break-inside:avoid;min-width:0}
+.mp-week h3{margin:0 0 8px;color:var(--teal);font-size:16px;line-height:1.25}
+.mp-meeting h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--teal-dark);border-bottom:2px solid #dcebee;padding-bottom:3px}
+.mp-meeting:first-of-type h4{margin-top:2px}
+.mp-line{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted #ddd;font-size:13px;line-height:1.3}
+.mp-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.mp-mins{color:var(--muted);font-size:11px;white-space:nowrap}
+.mp-who{font-weight:600;text-align:right;max-width:55%;overflow-wrap:anywhere}
+.mp-aux{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.mp-tasks{font-size:12px;line-height:1.45;margin-top:7px;overflow-wrap:anywhere}
+.mp-tasks strong{color:var(--teal-dark)}
+.mp-edit{margin:10px 0 0}
+.mp-edit .btn{padding:8px 10px;font-size:13px;margin-bottom:6px}
+.saved-month-row{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:#fff}
+.saved-month-name{appearance:none;width:100%;text-align:left;background:#f4f8f9;border:1px solid #d7e5e9;border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;box-sizing:border-box}
+.saved-month-name:active{background:#e0eef2}
+.saved-month-title{font-size:20px;font-weight:800;color:var(--teal-dark)}
+.saved-month-meta{color:var(--muted);font-size:14px}
+.saved-month-open{margin-left:auto;font-weight:800;color:var(--teal);font-size:16px}
+.saved-month-actions{margin-top:8px}
+.clean-month-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.clean-month-bar-spacer{flex:1}
+body.clean-month-page .topbar,body.clean-month-page .tabs{display:none!important}
+body.clean-month-page main{max-width:1240px;padding-top:14px}
+@media(min-width:1000px){
+  body.clean-month-page .month-page-grid{grid-template-columns:repeat(var(--weeks,4),1fr)}
+  body.clean-month-page .mp-line{font-size:12px}
+}
+@media(max-width:640px){
+  .month-page{padding:16px 12px}
+  .month-page h2{font-size:25px}
+  .month-page-grid{grid-template-columns:1fr}
+  .saved-month-title{font-size:18px}
+  .clean-month-bar .btn{flex:1}
+}
+/* Impresión: cada mes en UNA página horizontal; los 2 meses, 2 páginas. */
+@media print{
+  @page{size:A4 landscape;margin:6mm}
+  body.print-two-one #tab-mes,body.print-two-both #tab-mes{display:block!important}
+  body.print-two-one #tab-vista,body.print-two-both #tab-vista{display:none!important}
+  body.print-two-one .month-page:not(.print-target){display:none!important}
+  .month-page{border:0;border-radius:0;box-shadow:none;padding:0;margin:0;break-after:page;page-break-after:always}
+  body.print-two-both .month-page:last-child{break-after:auto;page-break-after:auto}
+  body.print-two-one .month-page{break-after:auto;page-break-after:auto}
+  .month-page-grid{display:grid!important;grid-template-columns:repeat(var(--weeks,4),1fr);gap:3mm;margin-top:2mm}
+  .mp-week{border:1px solid #cfdde2;border-radius:2mm;padding:1.6mm}
+  .month-page h2{font-size:15pt;margin:.6mm 0}
+  .mp-cong{font-size:7.5pt}
+  .mp-sub{font-size:7.5pt}
+  .mp-week h3{font-size:8.5pt;margin:0 0 1.2mm}
+  .mp-meeting h4{font-size:6.8pt;margin:1.6mm 0 .8mm;padding-bottom:.5mm}
+  .mp-line{font-size:6.1pt;line-height:1.12;padding:.35mm 0;gap:1.6mm}
+  .mp-mins{display:none}
+  .mp-aux{font-size:5.8pt}
+  .mp-tasks{font-size:5.8pt;line-height:1.18;margin-top:1mm}
+  .mp-who{max-width:54%}
+  .month-page .name-btn{border-bottom:0;padding:0;text-align:right}
+}

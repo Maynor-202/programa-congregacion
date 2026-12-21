@@ -28,7 +28,7 @@
   <button class="tab" data-tab="vida" type="button">Entre semana</button>
   <button class="tab" data-tab="finde" type="button">Fin de semana</button>
   <button class="tab" data-tab="publicadores" type="button">Publicadores</button>
-  <button class="tab" data-tab="mes" type="button">Mes · 4 semanas</button>
+  <button class="tab" data-tab="mes" type="button">2 meses</button>
   <button class="tab" data-tab="responsabilidades" type="button">Responsabilidades</button>
   <button class="tab" data-tab="historial" type="button">Historial</button>
   <button class="tab" data-tab="vista" type="button">Diseño de hoja</button>
@@ -266,27 +266,26 @@
     </div>
   </section>
 
-  <!-- MES 4 SEMANAS -->
+  <!-- 2 MESES DE LA GUÍA: 1 PÁGINA POR MES -->
   <section id="tab-mes" class="panel">
-    <div class="card no-print">
-      <h2>Mes · 4 semanas por página</h2>
-      <p class="hint">Elige el lunes de la primera semana de la Guía de actividades. Se generan esa semana y las 3 siguientes, cada una de lunes a domingo.</p>
-      <div class="grid2">
-        <label class="field"><span>Lunes de la primera semana</span><input id="monthStart" type="date"></label>
-        <label class="field"><span>Plantilla</span>
-          <select id="monthTemplate">
-            <option value="vida">Vida y Ministerio</option>
-            <option value="finde">Fin de semana</option>
-            <option value="tecnicas">Tareas técnicas</option>
-          </select>
-        </label>
-      </div>
+    <div class="card no-print" id="twoMonthsCard">
+      <h2>2 meses de la guía · 1 página por mes</h2>
+      <p class="hint">Elige el lunes de la primera semana de guía del primer mes. Por ejemplo, para diciembre de 2026 elige el <strong>30 de noviembre de 2026</strong>: diciembre trae 5 semanas (30 nov.–3 ene.) y enero trae 4 (4–31 ene.). Genera primero un mes y queda guardado; después genera el otro y también queda guardado, aunque cierres la aplicación. Cada mes completo se imprime o se guarda en PDF en <strong>una sola página horizontal</strong>; los 2 meses juntos son 2 páginas. Los meses guardados quedan en una lista por nombre —«Diciembre 2026», «Enero 2027»— y al tocar un nombre se abre su página limpia, solo el programa del mes, lista para ver, imprimir o guardar en PDF.</p>
+      <label class="field"><span>Lunes de la primera semana del primer mes</span><input id="twoMonthsStart" type="date"></label>
+      <p class="hint" id="twoMonthsInfo"></p>
       <div class="row wrap">
-        <button id="btnCreateMonth" class="btn btn-primary" type="button">Crear / completar las 4 semanas</button>
-        <button id="btnPrintMonth" class="btn" type="button">Imprimir página / PDF</button>
-        <button id="btnPngMonth" class="btn" type="button">Descargar PNG</button>
+        <button id="btnGenerateMonth1" class="btn btn-primary" type="button">1. Generar y guardar el primer mes</button>
+        <button id="btnGenerateMonth2" class="btn btn-primary" type="button">2. Generar y guardar el segundo mes</button>
+        <button id="btnGenerateBothMonths" class="btn" type="button">Generar los 2 meses</button>
       </div>
-      <p class="hint">Toca «Editar» en una semana para asignar personas. Los repetidos salen en rojo.</p>
+      <div class="row wrap" style="margin-top:10px">
+        <button id="btnAutoBothMonths" class="btn btn-primary btn-big" type="button">🤖 Asignar los 2 meses en automático</button>
+        <button id="btnPrintBothMonths" class="btn" type="button">🖨️ Imprimir los 2 meses (2 páginas) / PDF</button>
+      </div>
+      <p class="hint">La automática respeta ancianos, siervos ministeriales, publicadores, publicadoras y jóvenes, las reglas y las dudas por verificar; no repite a la misma persona en la misma reunión y rota entre semanas. Toca cualquier nombre de la hoja del mes para cambiarlo: solo salen los que pueden hacer esa parte.</p>
+      <div id="monthsGuideStatus" class="guide-status" hidden></div>
+      <div id="autoSummaryMonths" class="auto-summary" hidden></div>
+      <div id="savedMonthsList"></div>
     </div>
     <div id="monthPreview"></div>
   </section>
