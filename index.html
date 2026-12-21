@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5a6b">
+<meta name="description" content="Programa Congregación — Vida y Ministerio: crea y edita el programa semanal, asigna publicadores y compártelo en PDF o imagen.">
+<title>Programa Congregación — Vida y Ministerio</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="icon-192.png" alt="" width="40" height="40">
+    <div>
+      <h1>Programa Congregación</h1>
+      <p>Vida y Ministerio</p>
+    </div>
+  </div>
+  <button id="btnOfficial" class="btn btn-light" type="button">Programa oficial en jw.org ↗</button>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="programa" type="button">Programa</button>
+  <button class="tab" data-tab="publicadores" type="button">Publicadores</button>
+  <button class="tab" data-tab="vista" type="button">Vista previa</button>
+</nav>
+
+<main>
+  <!-- PROGRAMA -->
+  <section id="tab-programa" class="panel active">
+    <div class="card">
+      <label class="field">
+        <span>Programa</span>
+        <select id="programSelect"></select>
+      </label>
+      <div class="row wrap">
+        <button id="btnNewProgram" class="btn" type="button">＋ Nuevo</button>
+        <button id="btnDuplicate" class="btn" type="button">Duplicar</button>
+        <button id="btnDeleteProgram" class="btn btn-danger" type="button">Borrar</button>
+      </div>
+      <div class="grid2">
+        <label class="field">
+          <span>Título</span>
+          <input id="programTitle" type="text" placeholder="Ej.: Semana del 21 al 27 de diciembre">
+        </label>
+        <label class="field">
+          <span>Fecha de la reunión</span>
+          <input id="programDate" type="date">
+        </label>
+      </div>
+      <label class="field">
+        <span>Congregación</span>
+        <input id="programCong" type="text" placeholder="Nombre de la congregación">
+      </label>
+      <div class="row wrap">
+        <button id="btnAuto" class="btn btn-primary" type="button">Asignar en automático</button>
+        <button id="btnClearAssign" class="btn" type="button">Quitar asignaciones</button>
+      </div>
+      <div id="repeatWarning" class="warning" hidden></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Partes de la reunión</h2>
+        <button id="btnAddPart" class="btn btn-primary" type="button">＋ Agregar parte</button>
+      </div>
+      <div id="partsList"></div>
+    </div>
+  </section>
+
+  <!-- PUBLICADORES -->
+  <section id="tab-publicadores" class="panel">
+    <div class="card">
+      <h2>Agregar publicador</h2>
+      <div class="grid2">
+        <label class="field">
+          <span>Nombre</span>
+          <input id="pubName" type="text" placeholder="Nombre y apellido">
+        </label>
+        <label class="field">
+          <span>Categoría</span>
+          <select id="pubCategory"></select>
+        </label>
+      </div>
+      <button id="btnAddPub" class="btn btn-primary" type="button">Agregar publicador</button>
+      <p class="hint">Los nombres se guardan solo en este teléfono por ahora.</p>
+    </div>
+
+    <div class="card">
+      <h2>Categorías</h2>
+      <div class="row">
+        <input id="newCategory" type="text" placeholder="Nueva categoría">
+        <button id="btnAddCategory" class="btn" type="button">Agregar</button>
+      </div>
+      <div id="categoryList" class="chips"></div>
+    </div>
+
+    <div class="card">
+      <h2>Publicadores</h2>
+      <div id="publisherList"></div>
+    </div>
+  </section>
+
+  <!-- VISTA PREVIA -->
+  <section id="tab-vista" class="panel">
+    <div class="card no-print">
+      <h2>Estilo del programa</h2>
+      <div class="styles" id="stylePicker">
+        <button data-style="clasico" type="button">Clásico</button>
+        <button data-style="bloques" type="button">Por bloques</button>
+        <button data-style="moderno" type="button">Moderno</button>
+        <button data-style="ilustrado" type="button">Ilustrado</button>
+      </div>
+      <div class="row wrap">
+        <button id="btnPrint" class="btn btn-primary" type="button">Imprimir / Guardar PDF</button>
+        <button id="btnPng" class="btn btn-primary" type="button">Descargar imagen PNG</button>
+      </div>
+      <div id="repeatWarning2" class="warning" hidden></div>
+    </div>
+    <div id="preview"></div>
+  </section>
+</main>
+
+<footer class="no-print">
+  <p>Los datos se guardan en este teléfono. El programa oficial se abre en jw.org; su contenido no se copia en esta aplicación.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
