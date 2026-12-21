@@ -39,12 +39,13 @@
   <section id="tab-inicio" class="panel active">
     <div class="card">
       <h2>Generar la semana</h2>
-      <p class="hint">Elige el lunes de la semana de la Guía de actividades y genera las dos reuniones. Después toca una tarjeta para abrir su página.</p>
+      <p class="hint">Elige el lunes de la semana y genera las dos reuniones: las fechas, la lectura, las canciones y los títulos se cargan solos desde la Guía de actividades oficial. Después toca una tarjeta para abrir su página y asignar a las personas.</p>
       <div class="row wrap">
         <label class="field" style="flex:1;min-width:200px;margin:0"><span>Lunes de la semana</span><input id="homeWeek" type="date"></label>
         <button id="btnGenerateWeek" class="btn btn-primary btn-big" type="button">Generar semana</button>
       </div>
     </div>
+    <div id="homeGuideStatus" class="guide-status" hidden></div>
     <div id="homeCards" class="home-cards"></div>
     <p class="hint" style="text-align:center">Cada reunión tiene su propia página. Nada mezclado.</p>
   </section>
@@ -58,7 +59,9 @@
       <button id="btnSlips" class="btn" type="button">Hojas de asignación</button>
       <button id="btnRotate" class="btn" type="button">🔄 Rotar tareas</button>
       <button id="btnAuto2" class="btn" type="button">Asignar en automático</button>
+      <button id="btnLoadGuide" class="btn" type="button">⬇ Cargar desde la guía</button>
     </div>
+    <div id="guideStatus" class="guide-status no-print" hidden></div>
     <div class="card no-print weekbar">
       <div class="row wrap" style="justify-content:space-between">
         <div class="row wrap">
@@ -290,7 +293,7 @@
 </main>
 
 <footer class="no-print">
-  <p>Los datos se guardan en este teléfono. El programa oficial se abre en jw.org; su contenido no se copia en esta aplicación.</p>
+  <p>Los datos se guardan en este teléfono. De la Guía de actividades oficial solo se cargan las fechas, la lectura, las canciones y los títulos de las partes; el programa oficial completo se abre en jw.org.</p>
 </footer>
 
 <script src="app.js"></script>

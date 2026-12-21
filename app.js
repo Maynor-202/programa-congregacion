@@ -363,6 +363,7 @@ function ensureState(st) {
     if (!Array.isArray(pr.cleaning)) pr.cleaning = defaultCleaning();
     if (pr.reading === undefined) pr.reading = '';
     if (pr.startTime === undefined) pr.startTime = '';
+    if (pr.guideLoadedFor === undefined) pr.guideLoadedFor = '';
     (pr.parts || []).forEach((x) => { if (x.auxPersonId === undefined) x.auxPersonId = ''; if (x.auxAssistantId === undefined) x.auxAssistantId = ''; if (x.note === undefined) x.note = ''; });
   });
   return st;
@@ -604,8 +605,9 @@ function programForWeek(start, template) {
   return state.programs.find((p) => p.template === template && p.weekStart === key) ||
     state.programs.find((p) => p.template === template && p.date && fmtDate(mondayOf(parseDate(p.date))) === key);
 }
-function createMonth() {
+async function createMonth() {
   let created = 0;
+  const progs = [];
   monthWeeks().forEach((start) => {
     let prog = programForWeek(start, state.monthTemplate);
     if (!prog) {
@@ -616,9 +618,19 @@ function createMonth() {
       prog.weekStart = fmtDate(start);
       if (!prog.date) prog.date = fmtDate(start);
     }
+    progs.push(prog);
   });
   save(); renderAll();
-  alert(created ? 'Se crearon ' + created + ' semana(s). Ya tienes las 4 semanas de la página.' : 'Las 4 semanas ya existían; no se duplicó nada.');
+  let guideMsg = '';
+  if (state.monthTemplate !== 'tecnicas') {
+    const results = await Promise.all(progs.map((p) => loadGuideForProgram(p)));
+    const loaded = results.filter((r) => r && (r.loaded || r.already)).length;
+    guideMsg = loaded === 4
+      ? ' Las 4 semanas se cargaron desde la Guía de actividades oficial.'
+      : ' Se cargaron ' + loaded + ' de 4 semanas desde la guía; las demás puedes llenarlas a mano o reintentar con «Cargar desde la guía».';
+    renderAll();
+  }
+  alert((created ? 'Se crearon ' + created + ' semana(s). Ya tienes las 4 semanas de la página.' : 'Las 4 semanas ya existían; no se duplicó nada.') + guideMsg);
 }
 function whoHTML(prog, part) {
   const repeated = repeatedIds(prog);
@@ -1316,6 +1328,7 @@ function openMeetingPage(mode) {
   save(); renderAll();
   document.querySelector('[data-tab="' + (mode === 'finde' ? 'finde' : 'vida') + '"]').click();
   window.scrollTo(0, 0);
+  maybeLoadCurrentGuide();
 }
 function renderHome() {
   const el = $('homeCards'); if (!el) return;
@@ -1328,7 +1341,8 @@ function renderHome() {
     const total = prog.parts.length;
     const done = prog.parts.filter((x) => x.personId).length;
     const viols = programViolations(prog).length;
-    return done + ' de ' + total + ' partes asignadas' + (viols ? ' · ⛔ ' + viols + ' asignación(es) no permitidas' : '');
+    const guide = prog.guideLoadedFor === fmtDate(monday) ? ' · ✓ guía cargada' : ' · guía sin cargar';
+    return done + ' de ' + total + ' partes asignadas' + guide + (viols ? ' · ⛔ ' + viols + ' asignación(es) no permitidas' : '');
   };
   el.innerHTML =
     '<button class="home-card vida" type="button" id="homeVida">' +
@@ -1388,21 +1402,263 @@ if ($('btnPrintSheet')) {
   $('historySearch').addEventListener('input', renderHistory);
   document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
     if (tab.dataset.tab === 'historial') renderHistory();
-    if (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') renderMainSheet();
+    if (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') { renderMainSheet(); maybeLoadCurrentGuide(); }
     if (tab.dataset.tab === 'inicio') renderHome();
   }));
-  if ($('btnGenerateWeek')) $('btnGenerateWeek').addEventListener('click', () => {
+  if ($('btnGenerateWeek')) $('btnGenerateWeek').addEventListener('click', async () => {
+    const btn = $('btnGenerateWeek');
     const v = $('homeWeek').value;
-    const { vida } = ensureWeekPrograms(v ? parseDate(v) : new Date());
+    const { vida, finde, monday } = ensureWeekPrograms(v ? parseDate(v) : new Date());
     state.viewMode = 'entre'; state.currentProgramId = vida.id;
     save(); renderAll();
-    alert('Semana generada: ya están la reunión entre semana y la de fin de semana. Toca una tarjeta para abrir su página.');
+    btn.disabled = true; btn.textContent = 'Cargando guía…';
+    setGuideStatus('Cargando la semana desde la Guía de actividades oficial…', 'loading');
+    const results = await Promise.all([loadGuideForProgram(vida), loadGuideForProgram(finde)]);
+    btn.disabled = false; btn.textContent = 'Generar semana';
+    renderAll();
+    const loaded = results.filter((r) => r && (r.loaded || r.already)).length;
+    if (loaded === 2) {
+      alert('Semana generada y cargada desde la guía: ' + guideWeekLabel(fmtDate(monday)) + '. Ya están la reunión entre semana y la de fin de semana; toca una tarjeta para abrir su página y asignar a las personas.');
+    } else {
+      const why = (results.find((r) => r && r.error) || {}).error || '';
+      alert('Semana generada: ya están la reunión entre semana y la de fin de semana. No se pudo cargar la guía' + (why ? ' (' + why + ')' : '') + ' Puedes llenarla a mano o reintentar con «Cargar desde la guía».');
+    }
   });
   if ($('homeWeek')) $('homeWeek').addEventListener('change', (e) => {
     if (e.target.value) { state.homeWeekStart = fmtDate(mondayOf(parseDate(e.target.value))); save(); renderHome(); }
   });
   renderAll();
 }
+/* ===== Carga automática desde la Guía de actividades oficial =====
+   Trae de /api/guia las fechas, la lectura, las canciones y los títulos
+   de la semana y rellena las partes conservando asignados, tareas y
+   limpieza. Solo títulos, referencias y estructura; nada de texto largo. */
+const guideCache = {};
+const guideLoading = {};
+const GUIDE_GENERIC_TITLES = new Set([
+  'presidente', 'cancion y oracion', 'palabras de introduccion', 'discurso de tesoros',
+  'busquemos perlas escondidas', 'lectura de la biblia', 'primera conversacion', 'revisita',
+  'curso biblico', 'cancion', 'parte de vida cristiana',
+  'estudio biblico de la congregacion — conductor', 'estudio biblico de la congregacion — lector',
+  'palabras de conclusion', 'tema del discurso publico', 'discursante y congregacion',
+  'hospitalidad', 'cancion intermedia', 'conductor de la atalaya', 'lector de la atalaya',
+  'anuncios', 'cancion y oracion final'
+]);
+function guideWeekLabel(lunes) {
+  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(lunes || '');
+  if (!m) return 'Programa de la semana';
+  const start = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+  const end = new Date(start); end.setUTCDate(end.getUTCDate() + 6);
+  if (start.getUTCMonth() === end.getUTCMonth())
+    return 'Semana del ' + start.getUTCDate() + ' al ' + end.getUTCDate() + ' de ' + meses[end.getUTCMonth()] + ' de ' + end.getUTCFullYear();
+  return 'Semana del ' + start.getUTCDate() + ' de ' + meses[start.getUTCMonth()] + ' al ' +
+    end.getUTCDate() + ' de ' + meses[end.getUTCMonth()] + ' de ' + end.getUTCFullYear();
+}
+function guideDesiredPart(clave, seccion, titulo, minutos, categoria, detalle) {
+  return { clave, seccion, titulo, minutos: minutos || 0, categoria: categoria || 'Todos', detalle: detalle || '' };
+}
+/* Partes que debería tener el programa según la guía, en orden. */
+function guideDesiredParts(prog, data) {
+  const songTitle = (n, suffix) => n ? 'Canción ' + n + (suffix || '') : 'Canción' + (suffix || '');
+  if (prog.template === 'finde') {
+    const at = (data.finde && data.finde.atalaya) || {};
+    const inter = at.cancionIntermedia || {}, concl = at.cancionConclusion || {};
+    return [
+      guideDesiredPart('presidente', 'Apertura', 'Presidente', 0, 'Ancianos'),
+      guideDesiredPart('finde-apertura', 'Apertura', 'Canción y oración', 5),
+      guideDesiredPart('discurso-tema', 'Discurso público', 'Tema del discurso público', 30),
+      guideDesiredPart('discursante', 'Discurso público', 'Discursante y congregación', 0),
+      guideDesiredPart('hospitalidad', 'Discurso público', 'Hospitalidad', 0),
+      guideDesiredPart('finde-intermedia', 'Estudio de La Atalaya', songTitle(inter.numero, ' intermedia'), 5, 'Todos', inter.nombre || ''),
+      guideDesiredPart('atalaya-conductor', 'Estudio de La Atalaya', 'Conductor de La Atalaya', 60, 'Ancianos', at.titulo || ''),
+      guideDesiredPart('atalaya-lector', 'Estudio de La Atalaya', 'Lector de La Atalaya', 0, 'Todos', at.titulo || ''),
+      guideDesiredPart('anuncios', 'Cierre', 'Anuncios', 0, 'Ancianos'),
+      guideDesiredPart('finde-cierre', 'Cierre', songTitle(concl.numero, ' y oración final'), 5, 'Todos', concl.nombre || '')
+    ];
+  }
+  const canciones = (data.vida && data.vida.canciones) || {};
+  const out = [
+    guideDesiredPart('presidente', 'Apertura', 'Presidente', 0, 'Ancianos'),
+    guideDesiredPart('apertura', 'Apertura', songTitle(canciones.apertura, ' y oración'), 5)
+  ];
+  let vidaSongDone = false;
+  ((data.vida && data.vida.partes) || []).forEach((p) => {
+    if ((p.clave === 'vida' || p.clave === 'estudio') && !vidaSongDone) {
+      out.push(guideDesiredPart('vida-cancion', 'Nuestra vida cristiana', songTitle(canciones.intermedia), 5));
+      vidaSongDone = true;
+    }
+    const titulo = (p.numero ? p.numero + '. ' : '') + p.titulo;
+    if (p.clave === 'estudio') {
+      out.push(guideDesiredPart('estudio-conductor', p.seccion, titulo + ' — conductor', p.minutos, 'Ancianos', p.detalle));
+      out.push(guideDesiredPart('estudio-lector', p.seccion, titulo + ' — lector', 0, 'Todos', p.detalle));
+    } else if (p.clave === 'conclusion') {
+      out.push(guideDesiredPart('conclusion', 'Cierre', p.titulo, p.minutos, 'Ancianos'));
+      out.push(guideDesiredPart('cierre', 'Cierre', songTitle(canciones.conclusion, ' y oración'), 5));
+    } else {
+      const cat = (p.clave === 'tesoros' || p.clave === 'introduccion') ? 'Ancianos' : 'Todos';
+      out.push(guideDesiredPart(p.clave, p.seccion, titulo, p.minutos, cat, p.detalle));
+    }
+  });
+  return out;
+}
+/* Clave de una parte ya guardada, para emparejarla con la de la guía. */
+function existingGuideKey(prog, part, counters) {
+  const next = (base) => { const i = counters[base] || 0; counters[base] = i + 1; return base + '-' + i; };
+  if (part.guideKey === 'maestros' || part.guideKey === 'vida') return next(part.guideKey);
+  if (part.guideKey) return part.guideKey;
+  if (part.guideCustom) return '';
+  const t = normName(part.title || '');
+  if (/^presidente/.test(t)) return 'presidente';
+  if (prog.template === 'finde') {
+    if (/tema del discurso/.test(t)) return 'discurso-tema';
+    if (/discursante/.test(t)) return 'discursante';
+    if (/hospitalidad/.test(t)) return 'hospitalidad';
+    if (/conductor de la atalaya/.test(t)) return 'atalaya-conductor';
+    if (/lector de la atalaya/.test(t)) return 'atalaya-lector';
+    if (/^anuncios/.test(t)) return 'anuncios';
+    if (/intermedia/.test(t)) return 'finde-intermedia';
+    if (/final/.test(t)) return 'finde-cierre';
+    if (/cancion/.test(t)) return 'finde-apertura';
+    return '';
+  }
+  if (/palabras de introduccion/.test(t)) return 'introduccion';
+  if (/palabras de conclusion/.test(t)) return 'conclusion';
+  if (/perlas/.test(t)) return 'perlas';
+  if (/lectura de la biblia/.test(t)) return 'lectura';
+  if (/estudio biblico de la congregacion/.test(t)) return /lector/.test(t) ? 'estudio-lector' : 'estudio-conductor';
+  if (part.section === 'Seamos mejores maestros') return next('maestros');
+  if (part.section === 'Nuestra vida cristiana' && !/cancion/.test(t)) return next('vida');
+  if (part.section === 'Tesoros de la Biblia') return 'tesoros';
+  if (/cancion/.test(t)) {
+    if (part.section === 'Nuestra vida cristiana') return 'vida-cancion';
+    if (part.section === 'Cierre') return 'cierre';
+    return 'apertura';
+  }
+  return '';
+}
+/* Rellena el programa con los datos de la guía sin perder asignaciones,
+   tareas ni limpieza. Las partes propias con asignados se conservan. */
+function applyGuideToProgram(prog, data) {
+  const semana = data.semana || {};
+  const desired = guideDesiredParts(prog, data);
+  const counters = { maestros: 0, vida: 0 };
+  const desiredCounters = { maestros: 0, vida: 0 };
+  const existingByKey = {};
+  (prog.parts || []).forEach((p) => {
+    const key = existingGuideKey(prog, p, counters);
+    if (key && !existingByKey[key]) existingByKey[key] = p;
+  });
+  const used = new Set();
+  const newParts = desired.map((d) => {
+    let key = d.clave;
+    if (key === 'maestros' || key === 'vida') { key = key + '-' + (desiredCounters[key] || 0); desiredCounters[d.clave]++; }
+    const existing = existingByKey[key];
+    if (existing && !used.has(existing.id)) {
+      used.add(existing.id);
+      existing.section = d.seccion;
+      existing.title = d.titulo;
+      existing.minutes = d.minutos;
+      existing.guideKey = d.clave;
+      if (!existing.note || existing.note === existing.guideNote) existing.note = d.detalle;
+      existing.guideNote = d.detalle;
+      return existing;
+    }
+    const created = part(d.seccion, d.titulo, d.minutos, d.categoria);
+    created.guideKey = d.clave;
+    created.note = d.detalle;
+    created.guideNote = d.detalle;
+    return created;
+  });
+  /* Partes propias que no son de la plantilla: se conservan si tienen
+     asignados o un título propio, para no perder trabajo del usuario. */
+  (prog.parts || []).forEach((p) => {
+    if (used.has(p.id)) return;
+    const hasPeople = p.personId || p.assistantId || p.auxPersonId || p.auxAssistantId;
+    const generic = GUIDE_GENERIC_TITLES.has(normName(p.title || '')) || /^cancion( \d+)?( y oracion)?( final)?$/.test(normName(p.title || ''));
+    if (hasPeople || !generic) { p.guideCustom = true; newParts.push(p); }
+  });
+  prog.parts = newParts;
+  prog.weekStart = semana.lunes || prog.weekStart;
+  prog.title = guideWeekLabel(semana.lunes);
+  if (prog.template === 'finde') {
+    prog.date = semana.domingo || prog.date;
+  } else {
+    prog.date = semana.lunes || prog.date;
+    if (semana.lectura) prog.reading = semana.lectura;
+  }
+  prog.guideLoadedFor = semana.lunes || '';
+  prog.guideRango = semana.rango || '';
+  return { parts: newParts.length };
+}
+function setGuideStatus(message, kind) {
+  ['guideStatus', 'homeGuideStatus'].forEach((id) => {
+    const el = $(id); if (!el) return;
+    el.hidden = !message;
+    el.className = 'guide-status no-print ' + (kind || '');
+    el.textContent = message || '';
+  });
+}
+function fetchGuide(monday) {
+  if (!guideCache[monday]) {
+    guideCache[monday] = fetch('api/guia?fecha=' + encodeURIComponent(monday))
+      .then((res) => res.json().catch(() => null).then((body) => {
+        if (!res.ok || !body || !body.ok) {
+          throw new Error((body && body.mensaje) || 'La guía no respondió. Puedes llenar la semana a mano.');
+        }
+        return body;
+      }))
+      .catch((err) => {
+        delete guideCache[monday];
+        if (err && err.message && !/failed to fetch|networkerror|load failed/i.test(err.message)) throw err;
+        throw new Error('Sin conexión con la guía oficial. Revisa internet e inténtalo de nuevo, o llena la semana a mano.');
+      });
+  }
+  return guideCache[monday];
+}
+async function loadGuideForProgram(prog, opts) {
+  opts = opts || {};
+  if (!prog || prog.template === 'tecnicas') return { skipped: true };
+  const monday = prog.weekStart || fmtDate(mondayOf(parseDate(prog.date) || new Date()));
+  if (!opts.force && prog.guideLoadedFor === monday) return { already: true, monday };
+  const flightKey = prog.id + '|' + monday;
+  if (guideLoading[flightKey]) return guideLoading[flightKey];
+  const isCurrent = program() && program().id === prog.id;
+  if (isCurrent) setGuideStatus('Cargando la semana desde la Guía de actividades oficial…', 'loading');
+  guideLoading[flightKey] = (async () => {
+    try {
+      const data = await fetchGuide(monday);
+      applyGuideToProgram(prog, data);
+      save(); renderAll();
+      const label = guideWeekLabel(data.semana.lunes);
+      const extra = prog.template === 'finde'
+        ? (data.finde && data.finde.atalaya && data.finde.atalaya.titulo ? ' Atalaya: «' + data.finde.atalaya.titulo + '».' : '')
+        : (data.semana.lectura ? ' Lectura: ' + data.semana.lectura + '.' : '');
+      setGuideStatus('✓ Guía cargada: ' + label + '.' + extra + ' Solo faltan los asignados.', 'ok');
+      return { loaded: true, monday, data };
+    } catch (err) {
+      setGuideStatus('⚠ No se pudo cargar la guía. ' + (err.message || 'Puedes llenar la semana a mano.'), 'error');
+      return { loaded: false, monday, error: err.message || '' };
+    } finally {
+      delete guideLoading[flightKey];
+    }
+  })();
+  return guideLoading[flightKey];
+}
+function maybeLoadCurrentGuide() {
+  const prog = program();
+  if (prog && prog.template !== 'tecnicas') loadGuideForProgram(prog);
+}
+if ($('btnLoadGuide')) $('btnLoadGuide').addEventListener('click', async () => {
+  const btn = $('btnLoadGuide');
+  btn.disabled = true; btn.textContent = 'Cargando guía…';
+  const result = await loadGuideForProgram(program(), { force: true });
+  btn.disabled = false; btn.textContent = '⬇ Cargar desde la guía';
+  if (result && result.loaded) alert('Guía cargada: ' + guideWeekLabel(result.monday) + '. Se conservaron los asignados que ya tenías.');
+  else if (result && result.skipped) alert('Las tareas técnicas no vienen en la Guía de actividades; se llenan a mano.');
+  else alert('No se pudo cargar la guía. ' + ((result && result.error) || 'Puedes llenar la semana a mano.'));
+});
+
 function renderProgramSelect() {
   const tpl = program() && program().template === 'tecnicas' ? 'tecnicas' : modeTemplate();
   const list = sortedPrograms(tpl);
@@ -1416,4 +1672,5 @@ if ($('programSelect')) $('programSelect').addEventListener('change', () => {
   if (p.template === 'finde') state.viewMode = 'finde';
   if (p.template === 'vida') state.viewMode = 'entre';
   save(); renderAll();
+  maybeLoadCurrentGuide();
 });

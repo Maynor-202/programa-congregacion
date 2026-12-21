@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v6';
+const CACHE = 'programa-congregacion-v7';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,6 +15,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  /* La guía semanal siempre se pide en vivo, nunca desde la caché. */
+  if (new URL(e.request.url).pathname.indexOf('/api/') >= 0) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
