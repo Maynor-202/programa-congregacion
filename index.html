@@ -85,6 +85,19 @@
           <span>Categoría</span>
           <select id="pubCategory"></select>
         </label>
+        <label class="field">
+          <span>Grupo de predicación</span>
+          <select id="pubGroup">
+            <option value="">Sin grupo</option>
+            <option value="1">Grupo 1</option>
+            <option value="2">Grupo 2</option>
+            <option value="3">Grupo 3</option>
+            <option value="4">Grupo 4</option>
+            <option value="5">Grupo 5</option>
+            <option value="6">Grupo 6</option>
+            <option value="7">Grupo 7</option>
+          </select>
+        </label>
       </div>
       <button id="btnAddPub" class="btn btn-primary" type="button">Agregar publicador</button>
       <p class="hint">Los nombres se guardan solo en este teléfono por ahora.</p>
@@ -101,7 +114,34 @@
 
     <div class="card">
       <h2>Publicadores</h2>
+      <p class="hint">Ya vienen cargados los miembros de los Grupos de Predicación de la Congregación Pueblo Nuevo. Los nombres en rojo se conservaron tal como venían en la lista original.</p>
+      <div class="row wrap">
+        <label class="field" style="flex:1;min-width:180px;margin:0">
+          <span>Ver grupo</span>
+          <select id="pubGroupFilter">
+            <option value="">Todos los grupos</option>
+            <option value="1">Grupo 1</option>
+            <option value="2">Grupo 2</option>
+            <option value="3">Grupo 3</option>
+            <option value="4">Grupo 4</option>
+            <option value="5">Grupo 5</option>
+            <option value="6">Grupo 6</option>
+            <option value="7">Grupo 7</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="pubCount"></p>
       <div id="publisherList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Copia de seguridad</h2>
+      <p class="hint">Guarda una copia de tus programas y publicadores en un archivo. Si cambias de teléfono o se borran los datos de la aplicación, puedes restaurarla aquí.</p>
+      <div class="row wrap">
+        <button id="btnBackup" class="btn btn-primary" type="button">Guardar copia</button>
+        <button id="btnRestore" class="btn" type="button">Restaurar copia</button>
+        <input id="backupFile" type="file" accept=".json,application/json" hidden>
+      </div>
     </div>
   </section>
 

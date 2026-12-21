@@ -21,3 +21,9 @@ Por ahora los datos se guardan solo en el teléfono (`localStorage`, clave `prog
 
 ## Publicación
 Subir esta carpeta tal cual a un repositorio nuevo de GitHub y conectarlo a Vercel (sitio estático, sin compilación). Archivos: `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `icon-192.png`, `icon-512.png`.
+
+## Miembros precargados y copia de seguridad (2026-12-20)
+- Vienen cargados los 121 miembros de los Grupos de Predicación de la Congregación Pueblo Nuevo (grupos 1 a 7), con su grupo visible y filtrable en Publicadores. Los nombres en rojo se conservaron tal como venían en la lista original, sin interpretarlos. Todos entran en la categoría general «Publicadores»; la categoría de cada uno se puede cambiar en la misma lista.
+- A quien ya tenía datos en su teléfono se le agregan solo los que falten, sin duplicar (por nombre normalizado) y sin borrar programas, asignaciones ni publicadores propios. Si borra a alguien precargado, no vuelve a aparecer.
+- Congregación inicial: Pueblo Nuevo (solo si el campo estaba vacío).
+- Tarjeta «Copia de seguridad» en Publicadores: Guardar copia (.json) y Restaurar copia con confirmación.

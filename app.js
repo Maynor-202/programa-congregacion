@@ -4,6 +4,163 @@ const STORE_KEY = 'programaCongregacion_v1';
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Cierre'];
 const DEFAULT_CATEGORIES = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Hermanas', 'Jóvenes'];
 
+
+/* Miembros precargados: Grupos de Predicación de la Congregación Pueblo Nuevo (grupos 1 a 7).
+   El tercer valor conserva, sin interpretarla, la marca en rojo/rosado de la lista original. */
+const SEED_MEMBERS = [
+  ['Mario Alarcón', 1, true],
+  ['José Ramirez', 1, true],
+  ['Kevin Castillo', 1, false],
+  ['Vanesa Castillo', 1, true],
+  ['Maribel Castillo', 1, true],
+  ['Carla Roman', 1, false],
+  ['Carlos Roman', 1, false],
+  ['Rocío Mena', 1, false],
+  ['Fernando Martinez', 1, false],
+  ['Debora Hdz', 1, false],
+  ['Felix Mtz', 1, false],
+  ['Gabriela de Alarcón', 1, true],
+  ['Teresa Arellano', 1, false],
+  ['Alejandra Zavala', 1, false],
+  ['Mariana Zavala', 1, false],
+  ['Cristian Zavala', 1, false],
+  ['Araceli Romero', 1, false],
+  ['David Zárate', 2, true],
+  ['Raúl Morales', 2, true],
+  ['Silvia de Morales', 2, true],
+  ['Andrea Cuatzin', 2, false],
+  ['Gloria Roman', 2, false],
+  ['Jockebed de Atilano', 2, false],
+  ['Raúl Morales Castillo', 2, false],
+  ['Noemi de Morales', 2, false],
+  ['Noemi Morales', 2, false],
+  ['Sara Hernandez', 2, true],
+  ['Mireya de Zarate', 2, false],
+  ['Clementina Monroy', 2, true],
+  ['Hortencia Ramirez', 2, true],
+  ['Vanesa Ramírez', 2, true],
+  ['Miguel Morales', 2, false],
+  ['Ricardo Martínez', 3, true],
+  ['Salvador Morales', 3, true],
+  ['Miriam de Morales', 3, true],
+  ['Maritza de Martínez', 3, true],
+  ['Arleth Martínez', 3, false],
+  ['Vanesa Hernández', 3, true],
+  ['Aurora Hernández', 3, false],
+  ['Silvina Martinez', 3, false],
+  ['Julio López', 3, false],
+  ['Marta de López', 3, false],
+  ['Edith López', 3, false],
+  ['Diana López', 3, false],
+  ['Diana Elizabeth L', 3, false],
+  ['Oliver Mateo L', 3, false],
+  ['Veronica Villa', 3, false],
+  ['Diego García', 3, false],
+  ['Elizabeth García', 3, false],
+  ['Leví González', 4, true],
+  ['Josué López', 4, true],
+  ['Fabiola Yaxi de Salgado', 4, false],
+  ['Omar Munguía', 4, false],
+  ['Michel de Munguía', 4, false],
+  ['Hilario Miranda', 4, false],
+  ['Roxana de Miranda', 4, false],
+  ['David González', 4, false],
+  ['Froilán González', 4, false],
+  ['Luciana González', 4, true],
+  ['Ofelia de González', 4, false],
+  ['Juan González', 4, false],
+  ['Josafat González', 4, false],
+  ['Jessica González', 4, true],
+  ['Haydee de González', 4, true],
+  ['Jared Viveros', 4, false],
+  ['Perla de Viveros', 4, false],
+  ['Meltem Viveros', 4, false],
+  ['Amayrani de Gómez', 4, false],
+  ['Hugo Gómez', 4, false],
+  ['Rubi Garduño', 4, false],
+  ['José Domínguez', 4, false],
+  ['Isaías Vázquez', 5, true],
+  ['Rodolfo Rosales', 5, true],
+  ['Edwin Hernández', 5, false],
+  ['Saúl Hernández', 5, false],
+  ['Ernesto Hernández', 5, false],
+  ['Hugo Hernández', 5, false],
+  ['Olivia de Hernández', 5, false],
+  ['Luis Carbajal', 5, false],
+  ['Mayte de Carbajal', 5, false],
+  ['Juan Rojas', 5, false],
+  ['Magaly de Rojas', 5, false],
+  ['Elias Rojas', 5, false],
+  ['Eliseo Casarín', 5, false],
+  ['Julia de Vázquez', 5, true],
+  ['Elvia Flores', 5, true],
+  ['Ana Maria García', 5, false],
+  ['Carlota García', 5, false],
+  ['Anatolia Vazquez', 5, false],
+  ['Mainor Calero', 6, true],
+  ['Hipolito Rosales', 6, true],
+  ['Josué Rodríguez', 6, false],
+  ['Ana Domínguez', 6, false],
+  ['Samuel Vega', 6, false],
+  ['Veronica de Vega', 6, false],
+  ['Ursula de Calero', 6, true],
+  ['Roberto Fuentes', 6, false],
+  ['Fabiola de Fuentes', 6, false],
+  ['Roberto Carlos F', 6, false],
+  ['Estela González', 6, false],
+  ['Tomasa de Jesús', 6, false],
+  ['Herminia Ortega', 6, false],
+  ['Mayra Mercado', 6, false],
+  ['Veronica Martínez', 6, false],
+  ['Octavio Dominguez', 6, false],
+  ['Israel López', 7, true],
+  ['Jadiel López', 7, true],
+  ['Marta de López', 7, true],
+  ['Melquiades Martínez', 7, false],
+  ['Ivan Martínez', 7, false],
+  ['Delia de Martínez', 7, false],
+  ['Jamin Martínez', 7, false],
+  ['Pablo', 7, false],
+  ['Alberta', 7, false],
+  ['Fanny Patricia', 7, false],
+  ['Victor Pavon', 7, false],
+  ['Arturo Genaro', 7, false],
+  ['Ismael Chavez', 7, false],
+  ['Lucila de Chavez', 7, false],
+  ['Alejandra Manjarrez', 7, false],
+  ['Heidy Mtz Manjarrez', 7, false]
+];
+const SEED_FLAG = 'puebloNuevoGruposV1';
+function normName(n) {
+  return String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+/* Agrega los miembros que falten sin duplicar (por nombre normalizado y grupo).
+   Si la persona ya existe, solo completa su grupo y su marca si no los tenía. */
+function ensureSeedMembers(st) {
+  if (!st || st[SEED_FLAG]) return false;
+  if (!Array.isArray(st.publishers)) st.publishers = [];
+  SEED_MEMBERS.forEach(([name, group, marked], i) => {
+    const key = normName(name);
+    const sameName = st.publishers.filter((x) => normName(x.name) === key);
+    const exact = sameName.find((x) => Number(x.group) === group);
+    if (exact) {
+      if (exact.marked === undefined) exact.marked = marked;
+      return;
+    }
+    /* Nombre ya presente sin grupo (cargado a mano): se le pone este grupo, sin duplicar. */
+    const noGroup = sameName.find((x) => !x.group);
+    if (noGroup) {
+      noGroup.group = group;
+      if (noGroup.marked === undefined) noGroup.marked = marked;
+      return;
+    }
+    st.publishers.push({ id: 'pn-' + (i + 1), name, category: 'Publicadores', group, marked });
+  });
+  (st.programs || []).forEach((pr) => { if (!pr.congregation) pr.congregation = 'Pueblo Nuevo'; });
+  st[SEED_FLAG] = true;
+  return true;
+}
+
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -27,7 +184,7 @@ function defaultParts() {
 }
 
 function newProgram(title) {
-  return { id: uid(), title: title || 'Programa de la semana', date: '', congregation: '', parts: defaultParts() };
+  return { id: uid(), title: title || 'Programa de la semana', date: '', congregation: 'Pueblo Nuevo', parts: defaultParts() };
 }
 
 let state = load();
@@ -36,11 +193,16 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      if (s && Array.isArray(s.programs) && s.programs.length) return s;
+      if (s && Array.isArray(s.programs) && s.programs.length) {
+        if (ensureSeedMembers(s)) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {} }
+        return s;
+      }
     }
   } catch (e) { /* datos dañados: empezar de nuevo */ }
   const prog = newProgram();
-  return { programs: [prog], publishers: [], categories: DEFAULT_CATEGORIES.slice(), currentProgramId: prog.id, style: 'clasico' };
+  const fresh = { programs: [prog], publishers: [], categories: DEFAULT_CATEGORIES.slice(), currentProgramId: prog.id, style: 'clasico' };
+  ensureSeedMembers(fresh);
+  return fresh;
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
 function program() { return state.programs.find((p) => p.id === state.currentProgramId) || state.programs[0]; }
@@ -66,7 +228,7 @@ function renderProgramSelect() {
 function personOptions(selected, category) {
   const list = state.publishers.filter((p) => !category || category === 'Todos' || p.category === category);
   let html = '<option value="">— Sin asignar —</option>';
-  html += list.map((p) => '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+  html += list.map((p) => '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + '>' + esc(p.name) + (p.group ? ' · Grupo ' + esc(p.group) : '') + '</option>').join('');
   if (selected && !list.some((p) => p.id === selected)) {
     html += '<option value="' + selected + '" selected>' + esc(publisherName(selected)) + '</option>';
   }
@@ -125,11 +287,29 @@ function renderPublishers() {
   $('pubCategory').innerHTML = state.categories.map((c) => '<option>' + esc(c) + '</option>').join('');
   $('categoryList').innerHTML = state.categories.map((c) =>
     '<span class="chip">' + esc(c) + '<button type="button" data-cat="' + esc(c) + '" aria-label="Borrar categoría">×</button></span>').join('');
-  $('publisherList').innerHTML = state.publishers.length
-    ? state.publishers.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) =>
-        '<div class="pub-row"><div><div>' + esc(p.name) + '</div><div class="pub-cat">' + esc(p.category) + '</div></div>' +
+  const filterEl = $('pubGroupFilter');
+  const filter = filterEl ? filterEl.value : '';
+  const groupOptions = (selected) => '<option value="">Sin grupo</option>' + [1, 2, 3, 4, 5, 6, 7]
+    .map((g) => '<option value="' + g + '"' + (Number(selected) === g ? ' selected' : '') + '>Grupo ' + g + '</option>').join('');
+  const visible = state.publishers
+    .filter((p) => !filter || Number(p.group) === Number(filter))
+    .slice()
+    .sort((a, b) => ((Number(a.group) || 99) - (Number(b.group) || 99)) || a.name.localeCompare(b.name, 'es'));
+  $('publisherList').innerHTML = visible.length
+    ? visible.map((p) =>
+        '<div class="pub-row"><div class="pub-main">' +
+          '<div class="pub-name' + (p.marked ? ' marked' : '') + '">' + esc(p.name) + '</div>' +
+          '<div class="pub-cat">' + esc(p.category) + (p.group ? ' · Grupo de predicación ' + esc(p.group) : '') + '</div>' +
+          '<div class="pub-controls">' +
+            '<select data-pub-cat="' + p.id + '" aria-label="Categoría de ' + esc(p.name) + '">' +
+              state.categories.map((c) => '<option' + (c === p.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
+            '</select>' +
+            '<select data-pub-group="' + p.id + '" aria-label="Grupo de predicación de ' + esc(p.name) + '">' + groupOptions(p.group) + '</select>' +
+          '</div></div>' +
         '<button class="icon-btn" type="button" data-del-pub="' + p.id + '">Borrar</button></div>').join('')
-    : '<p class="empty">Todavía no hay publicadores. Agrega el primero arriba.</p>';
+    : '<p class="empty">' + (state.publishers.length ? 'Nadie en ese grupo todavía.' : 'Todavía no hay publicadores. Agrega el primero arriba.') + '</p>';
+  const countEl = $('pubCount');
+  if (countEl) countEl.textContent = state.publishers.length + ' publicador(es) en total' + (filter ? ' · ' + visible.length + ' en el Grupo ' + filter : '');
 }
 
 /* ---------- Vista previa ---------- */
@@ -348,7 +528,7 @@ $('partsList').addEventListener('click', (e) => {
 $('btnAddPub').addEventListener('click', () => {
   const name = $('pubName').value.trim();
   if (!name) { alert('Escribe el nombre del publicador.'); return; }
-  state.publishers.push({ id: uid(), name, category: $('pubCategory').value });
+  state.publishers.push({ id: uid(), name, category: $('pubCategory').value, group: $('pubGroup').value ? Number($('pubGroup').value) : '', marked: false });
   $('pubName').value = '';
   save(); renderPublishers(); renderParts();
 });
@@ -362,6 +542,17 @@ $('publisherList').addEventListener('click', (e) => {
   }));
   save(); renderPublishers(); renderParts(); renderPreview();
 });
+$('publisherList').addEventListener('change', (e) => {
+  const catSel = e.target.closest('[data-pub-cat]');
+  const groupSel = e.target.closest('[data-pub-group]');
+  const id = catSel ? catSel.dataset.pubCat : (groupSel ? groupSel.dataset.pubGroup : '');
+  const pub = state.publishers.find((x) => x.id === id);
+  if (!pub) return;
+  if (catSel) pub.category = catSel.value;
+  if (groupSel) pub.group = groupSel.value ? Number(groupSel.value) : '';
+  save(); renderPublishers(); renderParts();
+});
+$('pubGroupFilter').addEventListener('change', renderPublishers);
 $('btnAddCategory').addEventListener('click', () => {
   const name = $('newCategory').value.trim();
   if (!name) return;
@@ -380,6 +571,55 @@ $('stylePicker').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-style]'); if (!btn) return;
   state.style = btn.dataset.style; save(); renderPreview();
 });
+/* ---------- Copia de seguridad ---------- */
+$('btnBackup').addEventListener('click', () => {
+  const copia = {
+    app: 'Programa Congregación — Vida y Ministerio',
+    version: 1,
+    guardada: new Date().toISOString(),
+    datos: state
+  };
+  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'programa-congregacion-copia-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('btnRestore').addEventListener('click', () => $('backupFile').click());
+$('backupFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  file.text().then((text) => {
+    let datos;
+    try {
+      const parsed = JSON.parse(text);
+      datos = parsed && parsed.datos ? parsed.datos : parsed;
+    } catch (err) {
+      alert('Ese archivo no es una copia válida de esta aplicación.');
+      return;
+    }
+    if (!datos || !Array.isArray(datos.programs) || !datos.programs.length) {
+      alert('Ese archivo no es una copia válida de esta aplicación.');
+      return;
+    }
+    const pubs = Array.isArray(datos.publishers) ? datos.publishers.length : 0;
+    if (!confirm('La copia trae ' + datos.programs.length + ' programa(s) y ' + pubs + ' publicador(es). Al restaurarla se reemplaza lo que hay ahora en este teléfono. ¿Continuar?')) return;
+    state = {
+      programs: datos.programs,
+      publishers: Array.isArray(datos.publishers) ? datos.publishers : [],
+      categories: Array.isArray(datos.categories) && datos.categories.length ? datos.categories : DEFAULT_CATEGORIES.slice(),
+      currentProgramId: datos.programs.some((p) => p.id === datos.currentProgramId) ? datos.currentProgramId : datos.programs[0].id,
+      style: ['clasico', 'bloques', 'moderno', 'ilustrado'].includes(datos.style) ? datos.style : 'clasico'
+    };
+    if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
+    ensureSeedMembers(state);
+    save(); renderAll();
+    alert('Copia restaurada: ' + state.programs.length + ' programa(s) y ' + state.publishers.length + ' publicador(es).');
+  }).catch(() => alert('No se pudo leer ese archivo.'));
+});
+
 $('btnPrint').addEventListener('click', () => window.print());
 $('btnPng').addEventListener('click', downloadPNG);
 $('btnOfficial').addEventListener('click', () => window.open(officialUrl(), '_blank', 'noopener'));

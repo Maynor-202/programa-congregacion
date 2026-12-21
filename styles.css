@@ -96,3 +96,9 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font
   #tab-vista{display:block!important}
   .sheet{border:0;border-radius:0}
 }
+
+.pub-main{flex:1;min-width:0}
+.pub-name{font-weight:600}
+.pub-name.marked{color:var(--red)}
+.pub-controls{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pub-controls select{flex:1;min-width:140px;padding:8px 10px;font-size:14px}
