@@ -45,6 +45,12 @@
         <button id="btnGenerateWeek" class="btn btn-primary btn-big" type="button">Generar semana</button>
       </div>
     </div>
+    <div class="card no-print">
+      <button id="btnAutoWeekHome" class="btn btn-primary btn-big" type="button" style="width:100%">🤖 Asignar todo en automático (esta semana)</button>
+      <p class="hint" style="margin:8px 0 0">Reparte entre semana y fin de semana según quién es anciano, siervo ministerial, publicador, publicadora o joven. No tienes que llenar parte por parte; si algo no puede cubrirse o hay una duda, te lo avisa. Tocar un nombre en la hoja permite cambiarlo.</p>
+      <div id="autoSummaryHome" class="auto-summary" hidden></div>
+      <div id="homeVerify" class="warning" hidden></div>
+    </div>
     <div id="homeGuideStatus" class="guide-status" hidden></div>
     <div id="homeCards" class="home-cards"></div>
     <p class="hint" style="text-align:center">Cada reunión tiene su propia página. Nada mezclado.</p>
@@ -89,6 +95,11 @@
       <button id="btnNewsClose" class="btn" type="button">Cerrar</button>
     </div>
     <div id="guideStatus" class="guide-status no-print" hidden></div>
+    <div class="card no-print auto-card">
+      <button id="btnAutoAll" class="btn btn-primary btn-big" type="button" style="width:100%">🤖 Asignar todo en automático</button>
+      <p class="hint" style="margin:8px 0 0">Asigna todas las partes de esta reunión (ayudantes y sala auxiliar incluidos) según categoría y reglas, sin repetir en la semana y rotando con el historial. Para cambiar a alguien, toca su nombre en la hoja.</p>
+      <div id="autoSummary" class="auto-summary" hidden></div>
+    </div>
     <div class="card no-print weekbar">
       <div class="row wrap" style="justify-content:space-between">
         <div class="row wrap">
@@ -101,7 +112,7 @@
     </div>
     <div id="mainSheet"></div>
     <details class="card no-print" id="editorBox">
-      <summary><strong>✏️ Editar programa y asignaciones</strong></summary>
+      <summary><strong>✏️ Editar partes y asignaciones</strong> <span class="hint">— toca para abrir</span></summary>
       <div class="grid2" style="margin-top:12px">
         <label class="field"><span>Plantilla de programa</span>
           <select id="templateSelect">
@@ -121,7 +132,7 @@
         <button id="btnApplyTemplate" class="btn" type="button">Aplicar plantilla a este programa</button>
         <button id="btnDuplicate" class="btn" type="button">Duplicar</button>
         <button id="btnDeleteProgram" class="btn btn-danger" type="button">Borrar</button>
-        <button id="btnAuto" class="btn btn-primary" type="button">Asignar en automático</button>
+        <button id="btnAuto" class="btn btn-primary" type="button">🤖 Asignar todo en automático</button>
         <button id="btnClearAssign" class="btn" type="button">Quitar asignaciones</button>
       </div>
       <div class="card-head" style="margin-top:16px">
@@ -136,7 +147,7 @@
       <div id="cleanList"></div>
     </details>
     <details class="card no-print" id="viewBox">
-      <summary><strong>⚙️ Ajustar vista y horas</strong></summary>
+      <summary><strong>⚙️ Configuración — ajustar vista y horas</strong></summary>
       <div class="grid2" style="margin-top:12px">
         <label class="check"><input id="optAux" type="checkbox" checked> Mostrar Sala Auxiliar</label>
         <label class="check"><input id="optMain" type="checkbox" checked> Mostrar Sala Principal</label>
@@ -173,6 +184,15 @@
           </select>
         </label>
         <label class="field">
+          <span>Edad</span>
+          <select id="pubAge">
+            <option value="">Sin marcar</option>
+            <option value="adulto">Adulto</option>
+            <option value="joven">Joven</option>
+            <option value="menor">Menor</option>
+          </select>
+        </label>
+        <label class="field">
           <span>Grupo de predicación</span>
           <select id="pubGroup">
             <option value="">Sin grupo</option>
@@ -187,7 +207,7 @@
         </label>
       </div>
       <button id="btnAddPub" class="btn btn-primary" type="button">Agregar publicador</button>
-      <p class="hint">Los nombres se guardan solo en este teléfono por ahora.</p>
+      <p class="hint">Los nombres se guardan solo en este teléfono por ahora. Marca «Joven» o «Menor» solo si lo sabes; no se inventan edades.</p>
     </div>
 
     <div class="card">
@@ -198,6 +218,8 @@
       </div>
       <div id="categoryList" class="chips"></div>
     </div>
+
+    <div class="card" id="verifyCard"></div>
 
     <div class="card">
       <h2>Publicadores</h2>
@@ -224,6 +246,8 @@
             <option>Siervos ministeriales</option>
             <option>Publicadores</option>
             <option>Publicadoras</option>
+            <option value="Jóvenes">Jóvenes</option>
+            <option value="Menores">Menores</option>
           </select>
         </label>
       </div>
@@ -317,6 +341,26 @@
     <div id="preview"></div>
   </section>
 </main>
+
+<div id="pickerOverlay" class="picker-overlay no-print" hidden>
+  <div class="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="picker-head">
+      <div>
+        <h2 id="pickerTitle">Elegir nombre</h2>
+        <p id="pickerRule" class="hint"></p>
+      </div>
+      <button id="pickerClose" class="icon-btn" type="button">✕ Cerrar</button>
+    </div>
+    <input id="pickerSearch" type="search" placeholder="🔎 Escribe para buscar un nombre…" aria-label="Buscar nombre">
+    <div id="pickerList" class="picker-list"></div>
+    <div class="picker-free">
+      <label class="field" style="margin:0"><span>O escribe un nombre libre (si no está en la lista)</span>
+      <input id="pickerFree" type="text" placeholder="Nombre y apellido"></label>
+      <button id="pickerFreeBtn" class="btn btn-primary" type="button">Usar este nombre</button>
+    </div>
+    <button id="pickerClear" class="btn btn-danger" type="button" style="width:100%">Quitar asignación</button>
+  </div>
+</div>
 
 <footer class="no-print">
   <p>Los datos se guardan en este teléfono. De la Guía de actividades oficial solo se cargan las fechas, la lectura, las canciones y los títulos de las partes; el programa oficial completo se abre en jw.org.</p>

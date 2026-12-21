@@ -222,6 +222,82 @@ function programViolations(prog) {
   return out;
 }
 
+/* Dudas a verificar con un toque. Mientras no se confirme, la asignación
+   automática no usa a esa persona en partes restringidas y lo avisa.
+   La edad (joven/menor) solo se marca a mano: no se inventan edades. */
+const VERIFY_CASES = [
+  { name: 'Meltem Viveros', type: 'sex', q: '¿Meltem Viveros es hombre o mujer?' },
+  { name: 'Jamin Martínez', type: 'sex', q: '¿Jamin Martínez es hombre o mujer?' },
+  { name: 'Mainor Calero', type: 'confirm', q: '¿Mainor Calero es Maynor, el anciano? (en la lista venía «Mainor»)' },
+  { name: 'David Zárate', type: 'confirm', q: '¿David Zárate es el David anciano? (también hay David González)' },
+  { name: 'Jadiel López', type: 'confirm', q: '¿Jadiel López es Jadhiel, el siervo ministerial?' },
+  { name: 'Salvador Morales', type: 'confirm', q: '¿Salvador Morales es el siervo que en tu lista decía «SALVACIÓN»?' }
+];
+function verifyCaseFor(pub) {
+  if (!pub || pub.verified) return null;
+  const found = VERIFY_CASES.find((c) => normName(c.name) === normName(pub.name));
+  if (found) return found;
+  if (!pub.sex) return { name: pub.name, type: 'sex', q: '¿' + pub.name + ' es hombre o mujer?' };
+  return null;
+}
+function needsVerify(pub) { return !!verifyCaseFor(pub); }
+function verifyList() {
+  return state.publishers.map((pub) => ({ pub, caso: verifyCaseFor(pub) })).filter((x) => x.caso);
+}
+function ageLabel(pub) {
+  return pub && pub.ageGroup === 'joven' ? 'Joven' : (pub && pub.ageGroup === 'menor' ? 'Menor' : (pub && pub.ageGroup === 'adulto' ? 'Adulto' : ''));
+}
+function renderVerify() {
+  const list = verifyList();
+  const card = $('verifyCard');
+  if (card) {
+    card.innerHTML = '<h2>⚠ Verificar</h2>' + (list.length
+      ? '<p class="hint">El programa detecta ancianos, siervos ministeriales, publicadores y publicadoras, pero en estos casos tiene duda. Confirma con un toque; mientras tanto no los usa en partes restringidas.</p>' +
+        list.map(({ pub, caso }) =>
+          '<div class="verify-row"><div class="verify-q">' + esc(caso.q) + '</div><div class="verify-btns">' +
+          (caso.type === 'sex'
+            ? '<button class="btn btn-primary" type="button" data-verify-id="' + pub.id + '" data-answer="hombre">Hombre</button>' +
+              '<button class="btn btn-primary" type="button" data-verify-id="' + pub.id + '" data-answer="mujer">Mujer</button>'
+            : '<button class="btn btn-primary" type="button" data-verify-id="' + pub.id + '" data-answer="si">Sí, es él</button>' +
+              '<button class="btn" type="button" data-verify-id="' + pub.id + '" data-answer="no">No</button>') +
+          '</div></div>').join('')
+      : '<p class="hint">✓ Sin dudas por verificar. Si alguien es joven o menor, márcalo en su fila de la lista de abajo; el programa lo tendrá en cuenta al asignar.</p>');
+  }
+  const home = $('homeVerify');
+  if (home) {
+    home.hidden = !list.length;
+    home.innerHTML = list.length
+      ? '⚠ Hay ' + list.length + ' duda(s) por verificar: <strong>' + list.map((x) => esc(x.pub.name)).join(', ') + '</strong>. ' +
+        '<button class="btn" type="button" data-goto-verify="1">Verificar ahora</button>'
+      : '';
+  }
+}
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-goto-verify]');
+  if (go) {
+    const tab = document.querySelector('[data-tab="publicadores"]');
+    if (tab) tab.click();
+    window.scrollTo(0, 0);
+    return;
+  }
+  const btn = e.target.closest('[data-verify-id]');
+  if (!btn) return;
+  const pub = state.publishers.find((x) => x.id === btn.dataset.verifyId);
+  if (!pub) return;
+  const ans = btn.dataset.answer;
+  pub.verified = true;
+  if (ans === 'hombre' || ans === 'mujer') {
+    pub.sex = ans;
+    if (pub.category !== 'Ancianos' && pub.category !== 'Siervos ministeriales')
+      pub.category = ans === 'mujer' ? 'Publicadoras' : 'Publicadores';
+  } else if (ans === 'no') {
+    /* No era él: deja de contar como anciano/siervo y queda como publicador. */
+    pub.sex = 'hombre';
+    pub.category = 'Publicadores';
+  }
+  save(); renderAll();
+});
+
 /* Agrega los miembros que falten sin duplicar (por nombre normalizado y grupo).
    Si la persona ya existe, solo completa su grupo y su marca si no los tenía. */
 function ensureSeedMembers(st) {
@@ -253,7 +329,7 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function part(section, title, minutes, category) {
-  return { id: uid(), section, title, minutes: minutes || 0, category: category || 'Todos', personId: '', assistantId: '', auxPersonId: '', auxAssistantId: '', note: '' };
+  return { id: uid(), section, title, minutes: minutes || 0, category: category || 'Todos', personId: '', assistantId: '', auxPersonId: '', auxAssistantId: '', note: '', freeNames: {} };
 }
 function templateParts(template) {
   if (template === 'finde') return [
@@ -355,6 +431,8 @@ function ensureState(st) {
   if (!TEMPLATES[st.monthTemplate]) st.monthTemplate = 'vida';
   if (!ROLE_INFO[st.currentRole]) st.currentRole = 'coordinador';
   if (!st.viewMode) st.viewMode = 'entre';
+  if (!st.lastAutoSummary) st.lastAutoSummary = null;
+  (st.publishers || []).forEach((pub) => { if (pub.ageGroup === undefined) pub.ageGroup = ''; });
   if (!st.homeWeekStart) st.homeWeekStart = '';
   if (!st.showWeeks) st.showWeeks = { w1: true, w2: false };
   if (!st.viewOpts) st.viewOpts = { aux: true, main: true, desc: true, times: true, fmt: '12', start: '19:30' };
@@ -364,7 +442,7 @@ function ensureState(st) {
     if (pr.reading === undefined) pr.reading = '';
     if (pr.startTime === undefined) pr.startTime = '';
     if (pr.guideLoadedFor === undefined) pr.guideLoadedFor = '';
-    (pr.parts || []).forEach((x) => { if (x.auxPersonId === undefined) x.auxPersonId = ''; if (x.auxAssistantId === undefined) x.auxAssistantId = ''; if (x.note === undefined) x.note = ''; });
+    (pr.parts || []).forEach((x) => { if (x.auxPersonId === undefined) x.auxPersonId = ''; if (x.auxAssistantId === undefined) x.auxAssistantId = ''; if (x.note === undefined) x.note = ''; if (!x.freeNames) x.freeNames = {}; });
   });
   return st;
 }
@@ -393,6 +471,11 @@ function load() {
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
 function program() { return state.programs.find((p) => p.id === state.currentProgramId) || state.programs[0]; }
 function publisherName(id) { const p = state.publishers.find((x) => x.id === id); return p ? p.name : ''; }
+function slotName(part, field) {
+  if (!part) return '';
+  return (part.freeNames && part.freeNames[field]) || publisherName(part[field]);
+}
+function taskName(t) { return t ? (t.freeName || publisherName(t.personId)) : ''; }
 
 function repeatedIds(prog) {
   const count = {};
@@ -416,10 +499,12 @@ function personOptions(selected, category, prog, part, field) {
   const groups = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Publicadoras'];
   const pool = state.publishers.filter((p) => !category || category === 'Todos' || p.category === category);
   const opt = (p) => {
-    const why = (prog && part) ? assignmentViolation(p, prog, part, field || 'personId') : '';
+    let why = (prog && part) ? assignmentViolation(p, prog, part, field || 'personId') : '';
+    if (!why && prog && part && needsVerify(p) && isRestrictedPart(prog, part)) why = 'por verificar';
     const dis = why && p.id !== selected;
+    const tags = [ageLabel(p), needsVerify(p) ? '⚠ verificar' : ''].filter(Boolean).join(' · ');
     return '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + (dis ? ' disabled' : '') + '>' +
-      esc(p.name) + (p.group ? ' · Grupo ' + esc(p.group) : '') + (why ? ' — no puede esta parte' : '') + '</option>';
+      esc(p.name) + (p.group ? ' · Grupo ' + esc(p.group) : '') + (tags ? ' · ' + esc(tags) : '') + (why ? ' — no puede esta parte' : '') + '</option>';
   };
   let html = '<option value="">— Sin asignar —</option>';
   const used = new Set();
@@ -462,10 +547,12 @@ function renderParts() {
         '<select data-field="personId" aria-label="Asignado">' + personOptions(part.personId, part.category, prog, part, 'personId') + '</select>' +
         '<select data-field="assistantId" aria-label="Ayudante">' + personOptions(part.assistantId, 'Todos', prog, part, 'assistantId') + '</select>' +
       '</div>' +
-      (isSalaPart(part) ? '<div class="part-grid" style="margin-top:8px"><span class="hint">Sala Auxiliar</span>' +
+      (isSalaPart(part) ? '<div class="part-grid sala-grid" style="margin-top:8px"><span class="hint">Sala Auxiliar</span>' +
         '<select data-field="auxPersonId" aria-label="Sala Auxiliar, participante">' + personOptions(part.auxPersonId, part.category, prog, part, 'auxPersonId') + '</select>' +
         '<select data-field="auxAssistantId" aria-label="Sala Auxiliar, ayudante">' + personOptions(part.auxAssistantId, 'Todos', prog, part, 'auxAssistantId') + '</select>' +
         '<input data-field="note" type="text" value="' + esc(part.note || '') + '" placeholder="Nota / descripción" aria-label="Nota"></div>' : '') +
+      (Object.keys(part.freeNames || {}).filter((f) => part.freeNames[f]).length
+        ? '<p class="hint">Nombre libre escrito en la hoja: ' + esc(Object.keys(part.freeNames).filter((f) => part.freeNames[f]).map((f) => part.freeNames[f]).join(', ')) + '</p>' : '') +
       '<div class="part-actions">' +
         '<button class="icon-btn" data-act="up" type="button" ' + (i === 0 ? 'disabled' : '') + '>↑ Subir</button>' +
         '<button class="icon-btn" data-act="down" type="button" ' + (i === prog.parts.length - 1 ? 'disabled' : '') + '>↓ Bajar</button>' +
@@ -510,14 +597,14 @@ function renderPublishers() {
     .map((g) => '<option value="' + g + '"' + (Number(selected) === g ? ' selected' : '') + '>Grupo ' + g + '</option>').join('');
   const visible = state.publishers
     .filter((p) => !filter || Number(p.group) === Number(filter))
-    .filter((p) => !catFilter || p.category === catFilter)
+    .filter((p) => !catFilter || (catFilter === 'Jóvenes' ? p.ageGroup === 'joven' : catFilter === 'Menores' ? p.ageGroup === 'menor' : p.category === catFilter))
     .slice()
     .sort((a, b) => ((Number(a.group) || 99) - (Number(b.group) || 99)) || a.name.localeCompare(b.name, 'es'));
   $('publisherList').innerHTML = visible.length
     ? visible.map((p) =>
         '<div class="pub-row"><div class="pub-main">' +
           '<div class="pub-name' + (p.marked ? ' marked' : '') + '">' + esc(p.name) + '</div>' +
-          '<div class="pub-cat">' + esc(p.category) + (p.sex ? ' · ' + (p.sex === 'mujer' ? 'Mujer' : 'Hombre') : ' · Sin marcar hombre/mujer') + (p.group ? ' · Grupo de predicación ' + esc(p.group) : '') + '</div>' +
+          '<div class="pub-cat">' + esc(p.category) + (p.sex ? ' · ' + (p.sex === 'mujer' ? 'Mujer' : 'Hombre') : ' · Sin marcar hombre/mujer') + (ageLabel(p) ? ' · ' + ageLabel(p) : '') + (needsVerify(p) ? ' · ⚠ Por verificar' : '') + (p.group ? ' · Grupo de predicación ' + esc(p.group) : '') + '</div>' +
           '<div class="pub-controls">' +
             '<select data-pub-cat="' + p.id + '" aria-label="Categoría de ' + esc(p.name) + '">' +
               state.categories.map((c) => '<option' + (c === p.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
@@ -526,6 +613,11 @@ function renderPublishers() {
               '<option value=""' + (!p.sex ? ' selected' : '') + '>Sin marcar</option>' +
               '<option value="hombre"' + (p.sex === 'hombre' ? ' selected' : '') + '>Hombre</option>' +
               '<option value="mujer"' + (p.sex === 'mujer' ? ' selected' : '') + '>Mujer</option></select>' +
+            '<select data-pub-age="' + p.id + '" aria-label="Edad de ' + esc(p.name) + '">' +
+              '<option value=""' + (!p.ageGroup ? ' selected' : '') + '>Edad sin marcar</option>' +
+              '<option value="adulto"' + (p.ageGroup === 'adulto' ? ' selected' : '') + '>Adulto</option>' +
+              '<option value="joven"' + (p.ageGroup === 'joven' ? ' selected' : '') + '>Joven</option>' +
+              '<option value="menor"' + (p.ageGroup === 'menor' ? ' selected' : '') + '>Menor</option></select>' +
             '<select data-pub-group="' + p.id + '" aria-label="Grupo de predicación de ' + esc(p.name) + '">' + groupOptions(p.group) + '</select>' +
           '</div></div>' +
         '<button class="icon-btn" type="button" data-del-pub="' + p.id + '">Borrar</button></div>').join('')
@@ -533,9 +625,13 @@ function renderPublishers() {
   const countEl = $('pubCount');
   if (countEl) {
     const byCat = DEFAULT_CATEGORIES.map((c) => c + ': ' + state.publishers.filter((x) => x.category === c).length).join(' · ');
+    const jovenes = state.publishers.filter((x) => x.ageGroup === 'joven').length;
+    const menores = state.publishers.filter((x) => x.ageGroup === 'menor').length;
     countEl.textContent = state.publishers.length + ' en total · ' + byCat +
+      (jovenes ? ' · Jóvenes: ' + jovenes : '') + (menores ? ' · Menores: ' + menores : '') +
       ((filter || catFilter) ? ' · se ven ' + visible.length : '');
   }
+  renderVerify();
 }
 
 /* ---------- Vista previa ---------- */
@@ -634,9 +730,12 @@ async function createMonth() {
 }
 function whoHTML(prog, part) {
   const repeated = repeatedIds(prog);
-  if (!part.personId) return '<span class="unassigned">Sin asignar</span>';
-  let h = '<span' + (repeated.has(part.personId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.personId)) + '</span>';
-  if (part.assistantId) h += ' con <span' + (repeated.has(part.assistantId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.assistantId)) + '</span>';
+  const btn = (field) => {
+    const name = slotName(part, field);
+    return '<button class="name-btn' + (repeated.has(part[field]) ? ' rep' : '') + '" type="button" data-pick-prog="' + prog.id + '" data-pick-part="' + part.id + '" data-pick-field="' + field + '" title="Tocar para cambiar">' + esc(name || 'Sin asignar') + '</button>';
+  };
+  let h = btn('personId');
+  if (slotName(part, 'assistantId')) h += ' con ' + btn('assistantId');
   return h;
 }
 function renderMonth() {
@@ -668,7 +767,7 @@ function downloadMonthPNG() {
     else orderedSections(prog).forEach((sec) => {
       lines.push(sec.toUpperCase());
       prog.parts.filter((x) => x.section === sec).forEach((part) => {
-        lines.push(part.title + ': ' + (part.personId ? publisherName(part.personId) : 'Sin asignar') + (part.assistantId ? ' con ' + publisherName(part.assistantId) : ''));
+        lines.push(part.title + ': ' + (slotName(part, 'personId') || 'Sin asignar') + (slotName(part, 'assistantId') ? ' con ' + slotName(part, 'assistantId') : ''));
       });
     });
     return lines;
@@ -725,43 +824,368 @@ function renderRoles(previewOnly) {
     '<div style="margin-top:12px">' + box('Mensual / continuo', tasks.filter((t) => !Number(t.week))) + '</div></div>';
 }
 
-/* ---------- Asignación automática ---------- */
-function autoAssign() {
-  const prog = program();
-  if (!state.publishers.length) { alert('Primero agrega publicadores en la pestaña Publicadores.'); return; }
-  const usedInProgram = new Set();
-  prog.parts.forEach((p) => { [p.personId, p.assistantId, p.auxPersonId, p.auxAssistantId].forEach((id) => { if (id) usedInProgram.add(id); }); });
-  const totalUse = {};
-  state.programs.forEach((pr) => pr.parts.forEach((p) => {
-    if (p.personId) totalUse[p.personId] = (totalUse[p.personId] || 0) + 1;
-    if (p.assistantId) totalUse[p.assistantId] = (totalUse[p.assistantId] || 0) + 1;
-  }));
+/* ---------- Asignación automática de verdad ----------
+   El programa detecta quién es anciano, siervo ministerial, publicador,
+   publicadora o joven/menor (marcado) y reparte todas las partes según
+   la parte y las reglas. Si tiene duda con alguien, lo manda a Verificar
+   y no lo usa en partes restringidas. Tocar un nombre en la hoja abre la
+   ventana con solo los que pueden hacer esa parte. */
+function autoKind(prog, part) {
+  const t = normName(part.title || '');
+  if (/tema del discurso/.test(t)) return 'manual';
+  if (/discursante/.test(t)) return 'manual';
+  if (/^cancion( \d+)?( intermedia)?$/.test(t)) return 'manual';
+  if (/cancion/.test(t) && /oracion/.test(t)) return 'oracion';
+  if (/hospitalidad/.test(t)) return 'hospitalidad';
+  if (/^anuncios/.test(t)) return 'anuncios';
+  if (/conductor de la atalaya/.test(t)) return 'atalaya-conductor';
+  if (/lector de la atalaya/.test(t)) return 'atalaya-lector';
+  if (/perlas/.test(t)) return 'perlas';
+  if (/^presidente/.test(t)) return 'presidente';
+  if (/estudio biblico de la congregacion/.test(t) || part.guideKey === 'estudio-conductor' || part.guideKey === 'estudio-lector')
+    return /lector/.test(t) || part.guideKey === 'estudio-lector' ? 'estudio-lector' : 'estudio-conductor';
+  if (/lectura de la biblia/.test(t) || part.guideKey === 'lectura') return 'lectura';
+  if (part.section === 'Seamos mejores maestros') return 'maestros';
+  if (/palabras de introduccion/.test(t)) return 'introduccion';
+  if (/palabras de conclusion/.test(t)) return 'conclusion';
+  if (part.section === 'Nuestra vida cristiana' && Number(part.minutes) === 15) return 'vida15';
+  if (part.section === 'Nuestra vida cristiana') return 'vida';
+  if (part.section === 'Tesoros de la Biblia') return 'tesoros';
+  return 'generica';
+}
+const RESTRICTED_KINDS = ['presidente','perlas','estudio-conductor','atalaya-conductor','tesoros','introduccion','conclusion','anuncios','vida15','lectura','estudio-lector','atalaya-lector','oracion'];
+function isRestrictedPart(prog, part) {
+  return !!part && (part.category === 'Ancianos' || RESTRICTED_KINDS.includes(autoKind(prog, part)));
+}
+function isAssistantField(field) { return field === 'assistantId' || field === 'auxAssistantId'; }
+function autoEligible(pub, prog, part, field, mainPub) {
+  if (!pub || !prog || !part) return false;
+  if (assignmentViolation(pub, prog, part, field)) return false;
+  const kind = autoKind(prog, part);
+  if (kind === 'manual') return false;
+  if (isAssistantField(field)) {
+    if (kind !== 'maestros') return false;
+    if (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') return false;
+    if (!pub.sex) return false;
+    if (mainPub && mainPub.sex && pub.sex !== mainPub.sex) return false;
+    return true;
+  }
+  if (needsVerify(pub) && isRestrictedPart(prog, part)) return false;
+  if (part.category && part.category !== 'Todos' && pub.category !== part.category) return false;
+  const anc = pub.category === 'Ancianos', sie = pub.category === 'Siervos ministeriales';
+  const hombre = pub.sex === 'hombre', mujer = pub.sex === 'mujer';
+  const menor = pub.ageGroup === 'menor';
+  switch (kind) {
+    case 'presidente': case 'tesoros': case 'introduccion': case 'conclusion':
+    case 'estudio-conductor': case 'atalaya-conductor': case 'anuncios': case 'perlas':
+      return anc;
+    case 'vida15':
+      return anc || sie;
+    case 'vida':
+      return (anc || sie || hombre) && !mujer && !menor && !!pub.sex;
+    case 'lectura':
+      return hombre && !anc;
+    case 'estudio-lector': case 'atalaya-lector':
+      return hombre && !menor;
+    case 'maestros':
+      return !!pub.sex && !anc && !sie;
+    case 'oracion':
+      return hombre && !menor;
+    case 'hospitalidad':
+      return !menor;
+    default:
+      return !menor;
+  }
+}
+function autoRank(pub, kind, field) {
+  const anc = pub.category === 'Ancianos', sie = pub.category === 'Siervos ministeriales';
+  const menor = pub.ageGroup === 'menor', joven = pub.ageGroup === 'joven';
+  if (isAssistantField(field)) return anc ? 3 : sie ? 2 : menor ? 1 : 0;
+  switch (kind) {
+    case 'maestros': return anc ? 3 : sie ? 2 : menor ? 1 : 0;
+    case 'lectura': return anc ? 3 : menor ? 2 : sie ? 0 : 1;
+    case 'estudio-lector': case 'atalaya-lector': return sie ? 0 : anc ? 2 : 1;
+    case 'oracion': return anc ? 2 : joven ? 1 : 0;
+    case 'vida': case 'vida15': return anc ? 0 : sie ? 1 : 2;
+    case 'hospitalidad': return anc ? 2 : sie ? 1 : 0;
+    default: return 0;
+  }
+}
+function autoTaskEligible(pub, task) {
+  if (!pub || isHipolito(pub)) return false;
+  const t = normName(task.title || '');
+  if (/hospitalidad/.test(t)) return pub.ageGroup !== 'menor';
+  if (/limpieza/.test(t)) return pub.ageGroup !== 'menor';
+  return pub.sex === 'hombre' && pub.ageGroup !== 'menor';
+}
+function autoTaskRank(pub) {
+  return pub.category === 'Ancianos' ? 2 : pub.ageGroup === 'joven' ? 0 : 0;
+}
+function usageHistory() {
+  const count = {}, last = {};
+  state.programs.forEach((pr) => {
+    const when = pr.weekStart || pr.date || '';
+    const add = (id) => { if (id) { count[id] = (count[id] || 0) + 1; if (when > (last[id] || '')) last[id] = when; } };
+    pr.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => add(part[f])));
+    (pr.tasks || []).concat(pr.cleaning || []).forEach((t) => add(t.personId));
+  });
+  return { count, last };
+}
+function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); }
+function pickAuto(pool, ctx) {
+  const sorted = pool.slice().sort((a, b) => {
+    const tier = (p) => ctx.usedProg.has(p.id) ? 2 : ctx.usedWeek.has(p.id) ? 1 : 0;
+    if (tier(a) !== tier(b)) return tier(a) - tier(b);
+    const ra = ctx.rank(a), rb = ctx.rank(b);
+    if (ra !== rb) return ra - rb;
+    const ca = ctx.hist.count[a.id] || 0, cb = ctx.hist.count[b.id] || 0;
+    if (ca !== cb) return ca - cb;
+    const la = ctx.hist.last[a.id] || '', lb = ctx.hist.last[b.id] || '';
+    if (la !== lb) return la < lb ? -1 : 1;
+    return hashStr(ctx.seed + '|' + a.id) - hashStr(ctx.seed + '|' + b.id);
+  });
+  return sorted[0] || null;
+}
+function weekSiblingUsed(prog) {
+  const used = new Set();
+  if (!prog.weekStart) return used;
+  state.programs.forEach((pr) => {
+    if (pr.id === prog.id || pr.weekStart !== prog.weekStart) return;
+    if (!['vida','finde'].includes(pr.template)) return;
+    pr.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => { if (part[f]) used.add(part[f]); }));
+    (pr.tasks || []).concat(pr.cleaning || []).forEach((t) => { if (t.personId) used.add(t.personId); });
+  });
+  return used;
+}
+function assignProgramAuto(prog, hist) {
+  const usedProg = new Set();
+  prog.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => { if (part[f]) usedProg.add(part[f]); }));
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId) usedProg.add(t.personId); });
+  const usedWeek = weekSiblingUsed(prog);
+  let total = 0, newly = 0;
+  const unfilled = [];
+  const slot = (label, filled, fill) => {
+    total++;
+    if (filled) return;
+    if (fill()) newly++;
+    else unfilled.push(label);
+  };
+  prog.parts.forEach((part) => {
+    const kind = autoKind(prog, part);
+    if (kind === 'manual') return;
+    const fields = ['personId'];
+    if (kind === 'maestros') fields.push('assistantId');
+    if (isSalaPart(part)) { fields.push('auxPersonId'); if (kind === 'maestros') fields.push('auxAssistantId'); }
+    fields.forEach((field) => {
+      const label = part.title + (field === 'assistantId' ? ' (ayudante)' : field === 'auxPersonId' ? ' (sala auxiliar)' : field === 'auxAssistantId' ? ' (ayudante sala auxiliar)' : '');
+      slot(label, !!(part[field] || (part.freeNames && part.freeNames[field])), () => {
+        const mainId = field === 'assistantId' ? part.personId : field === 'auxAssistantId' ? part.auxPersonId : '';
+        const mainPub = mainId ? state.publishers.find((x) => x.id === mainId) : null;
+        if (isAssistantField(field) && !mainPub) return false;
+        const pool = state.publishers.filter((pub) => autoEligible(pub, prog, part, field, mainPub));
+        const chosen = pickAuto(pool, {
+          usedProg, usedWeek, hist,
+          rank: (pub) => autoRank(pub, kind, field),
+          seed: (prog.weekStart || prog.date || '') + '|' + part.id + '|' + field
+        });
+        if (!chosen) return false;
+        part[field] = chosen.id;
+        usedProg.add(chosen.id); usedWeek.add(chosen.id);
+        hist.count[chosen.id] = (hist.count[chosen.id] || 0) + 1;
+        return true;
+      });
+    });
+  });
+  (prog.tasks || []).forEach((task) => {
+    slot('Tarea: ' + task.title, !!(task.personId || task.group || task.freeName), () => {
+      const pool = state.publishers.filter((pub) => autoTaskEligible(pub, task));
+      const chosen = pickAuto(pool, {
+        usedProg, usedWeek, hist, rank: autoTaskRank,
+        seed: (prog.weekStart || prog.date || '') + '|tarea|' + task.id
+      });
+      if (!chosen) return false;
+      task.personId = chosen.id;
+      usedProg.add(chosen.id); usedWeek.add(chosen.id);
+      hist.count[chosen.id] = (hist.count[chosen.id] || 0) + 1;
+      return true;
+    });
+  });
+  const monday = parseDate(prog.weekStart || prog.date);
+  const cleanGroup = monday ? (Math.floor(monday.getTime() / (7 * 86400000)) % 7 + 7) % 7 + 1 : 1;
+  (prog.cleaning || []).forEach((task) => {
+    slot(task.title, !!(task.personId || task.group || task.freeName), () => {
+      task.group = cleanGroup;
+      return true;
+    });
+  });
   let filled = 0;
   prog.parts.forEach((part) => {
-    if (part.personId) return;
-    const pool = state.publishers.filter((p) =>
-      (part.category === 'Todos' || p.category === part.category) &&
-      !assignmentViolation(p, prog, part, 'personId'));
-    if (!pool.length) return;
-    const kind = partKind(prog, part);
-    const rank = (p) => {
-      if (kind === 'perlas' || kind === 'vida15' || kind === 'presidente' || kind === 'estudio-conductor')
-        return p.category === 'Ancianos' ? 0 : 1;
-      return 0;
-    };
-    const sorted = pool.slice().sort((a, b) => {
-      const ra = usedInProgram.has(a.id) ? 1 : 0, rb = usedInProgram.has(b.id) ? 1 : 0;
-      if (ra !== rb) return ra - rb;
-      if (rank(a) !== rank(b)) return rank(a) - rank(b);
-      return (totalUse[a.id] || 0) - (totalUse[b.id] || 0);
-    });
-    part.personId = sorted[0].id;
-    usedInProgram.add(sorted[0].id);
-    totalUse[sorted[0].id] = (totalUse[sorted[0].id] || 0) + 1;
-    filled++;
+    if (autoKind(prog, part) === 'manual') return;
+    const fields = ['personId'];
+    if (autoKind(prog, part) === 'maestros') fields.push('assistantId');
+    if (isSalaPart(part)) { fields.push('auxPersonId'); if (autoKind(prog, part) === 'maestros') fields.push('auxAssistantId'); }
+    fields.forEach((f) => { if (part[f] || (part.freeNames && part.freeNames[f])) filled++; });
   });
-  save(); renderParts(); renderPreview();
-  alert(filled ? 'Se asignaron ' + filled + ' parte(s) en automático.' : 'No había partes sin asignar con publicadores de esa categoría.');
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId || t.group || t.freeName) filled++; });
+  const repeats = Array.from(repeatedIds(prog)).map(publisherName).filter(Boolean);
+  return { prog, total, filled, newly, unfilled, repeats, cleanGroup };
+}
+function renderAutoSummary() {
+  const sum = state.lastAutoSummary;
+  ['autoSummary', 'autoSummaryHome'].forEach((id) => {
+    const el = $(id); if (!el) return;
+    if (!sum) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    el.innerHTML = '<strong>🤖 Asignación automática — ' + esc(sum.label) + '</strong><ul>' +
+      sum.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
+      (sum.doubts && sum.doubts.length
+        ? '<p style="margin:8px 0 0">⚠ Dudas por verificar: <strong>' + sum.doubts.map(esc).join(', ') + '</strong>. No se usaron en partes restringidas.</p>' +
+          '<button class="btn" type="button" data-goto-verify="1">Verificar ahora</button>'
+        : '<p style="margin:8px 0 0">✓ Sin dudas por verificar.</p>');
+  });
+}
+function autoAssignAll(progs, label) {
+  if (!state.publishers.length) { alert('Primero agrega publicadores en la pestaña Publicadores.'); return; }
+  const hist = usageHistory();
+  const results = progs.map((prog) => assignProgramAuto(prog, hist));
+  const lines = results.map((r) => {
+    const name = r.prog.template === 'finde' ? 'Fin de semana' : r.prog.template === 'tecnicas' ? 'Tareas técnicas' : 'Entre semana';
+    let line = name + ': asignadas ' + r.filled + ' de ' + r.total +
+      (r.newly ? ' (' + r.newly + ' nuevas ahora)' : ' (ya estaban asignadas)') +
+      ' · repetidos: ' + (r.repeats.length ? r.repeats.join(', ') : 'ninguno') +
+      ' · limpieza: Grupo ' + r.cleanGroup + '.';
+    if (r.unfilled.length) line += ' Sin cubrir: ' + r.unfilled.join('; ') + '.';
+    return line;
+  });
+  lines.push('El tema y el discursante del discurso público siguen manuales. Para cambiar a alguien, toca su nombre en la hoja.');
+  state.lastAutoSummary = { label, lines, doubts: verifyList().map((x) => x.pub.name) };
+  save(); renderAll();
+  const totF = results.reduce((a, r) => a + r.filled, 0);
+  const totT = results.reduce((a, r) => a + r.total, 0);
+  const doubts = state.lastAutoSummary.doubts;
+  alert('Asignación automática lista: ' + totF + ' de ' + totT + ' asignadas.' +
+    (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. Están en Publicadores, tarjeta «Verificar».' : ''));
+}
+function autoAssign() { autoAssignAll([program()], program().title || 'esta reunión'); }
+
+/* ---------- Ventana de nombres al tocar un nombre en la hoja ---------- */
+let pickerCtx = null;
+function pickerRuleText(prog, part, field) {
+  if (!part) return 'Elige de la lista o escribe un nombre libre.';
+  const kind = autoKind(prog, part);
+  if (isAssistantField(field)) return 'Ayudante: mismo sexo que el participante (mujer con mujer, hombre con hombre).';
+  if (['presidente','tesoros','introduccion','conclusion','estudio-conductor','atalaya-conductor','anuncios','perlas'].includes(kind))
+    return 'Asignación de ancianos: solo sale la lista de ancianos' + (kind === 'perlas' ? ' (Hipólito sí puede Perlas)' : '') + '.';
+  if (kind === 'vida15') return 'Solo ancianos o siervos ministeriales' + ' (Hipólito sí puede esta parte).';
+  if (kind === 'lectura') return 'Lectura de la Biblia: solo hermanos (publicadores, siervos o jóvenes).';
+  if (kind === 'estudio-lector' || kind === 'atalaya-lector') return 'Lector: solo hermanos (siervos o publicadores).';
+  if (kind === 'maestros') return 'Demostración: publicadores, publicadoras y jóvenes; el ayudante será del mismo sexo.';
+  if (kind === 'oracion') return 'Oración: solo hermanos.';
+  if (part.category && part.category !== 'Todos') return 'Solo salen los de la categoría «' + part.category + '».';
+  return 'Solo salen los que pueden hacer esta parte según las reglas.';
+}
+function pickerPool() {
+  const { prog, part, task, field } = pickerCtx;
+  if (task) return state.publishers.filter((pub) => autoTaskEligible(pub, task) || (pickerCtx.kind === 'cleaning' && pub.ageGroup !== 'menor'));
+  const mainId = field === 'assistantId' ? part.personId : field === 'auxAssistantId' ? part.auxPersonId : '';
+  const mainPub = mainId ? state.publishers.find((x) => x.id === mainId) : null;
+  return state.publishers.filter((pub) => autoEligible(pub, prog, part, field, mainPub));
+}
+function renderPickerList() {
+  const q = normName($('pickerSearch').value || '');
+  const pool = pickerPool().filter((pub) => !q || normName(pub.name).includes(q));
+  const currentId = pickerCtx.task ? pickerCtx.task.personId : pickerCtx.part[pickerCtx.field];
+  const groups = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Publicadoras'];
+  let html = '';
+  if (pickerCtx.kind === 'cleaning' && !q) {
+    html += '<div class="picker-group">Grupo de predicación</div>' +
+      [1,2,3,4,5,6,7].map((g) =>
+        '<button class="picker-item' + (Number(pickerCtx.task.group) === g ? ' current' : '') + '" type="button" data-pick-group="' + g + '">Grupo ' + g + (Number(pickerCtx.task.group) === g ? ' ✓' : '') + '</button>').join('');
+  }
+  groups.concat(['Otros']).forEach((g) => {
+    const list = pool.filter((pub) => g === 'Otros' ? !groups.includes(pub.category) : pub.category === g)
+      .slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (!list.length) return;
+    html += '<div class="picker-group">' + esc(g) + ' (' + list.length + ')</div>' + list.map((pub) =>
+      '<button class="picker-item' + (pub.id === currentId ? ' current' : '') + '" type="button" data-pick-id="' + pub.id + '">' +
+      esc(pub.name) + (pub.id === currentId ? ' ✓' : '') +
+      '<small>' + esc([pub.category, pub.sex === 'mujer' ? 'Mujer' : pub.sex === 'hombre' ? 'Hombre' : '', ageLabel(pub), pub.group ? 'Grupo ' + pub.group : '', needsVerify(pub) ? '⚠ por verificar' : ''].filter(Boolean).join(' · ')) + '</small></button>').join('');
+  });
+  $('pickerList').innerHTML = html || '<p class="empty">Nadie en la lista con ese nombre. Puedes escribirlo libre abajo.</p>';
+}
+function openPicker(ctx) {
+  pickerCtx = ctx;
+  const fieldLabel = { personId: '', assistantId: ' — ayudante', auxPersonId: ' — sala auxiliar', auxAssistantId: ' — ayudante sala auxiliar' }[ctx.field] || '';
+  $('pickerTitle').textContent = ctx.task ? ctx.task.title : ctx.part.title + fieldLabel;
+  $('pickerRule').textContent = ctx.task
+    ? 'Solo salen los que pueden hacer esta tarea. También puedes escribir un nombre libre o quitar la asignación.'
+    : pickerRuleText(ctx.prog, ctx.part, ctx.field) + ' También puedes escribir un nombre libre o quitar la asignación.';
+  $('pickerSearch').value = '';
+  $('pickerFree').value = ctx.task ? (ctx.task.freeName || '') : ((ctx.part.freeNames && ctx.part.freeNames[ctx.field]) || '');
+  renderPickerList();
+  $('pickerOverlay').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closePicker() {
+  $('pickerOverlay').hidden = true;
+  document.body.style.overflow = '';
+  pickerCtx = null;
+}
+function applyPicker(mutator) {
+  mutator();
+  save(); closePicker(); renderAll();
+}
+document.addEventListener('click', (e) => {
+  const nameBtn = e.target.closest('[data-pick-prog]');
+  if (nameBtn) {
+    const prog = state.programs.find((x) => x.id === nameBtn.dataset.pickProg);
+    if (!prog) return;
+    if (nameBtn.dataset.pickTask) {
+      const kind = nameBtn.dataset.pickKind;
+      const task = (prog[kind] || []).find((x) => x.id === nameBtn.dataset.pickTask);
+      if (task) openPicker({ prog, task, kind, field: 'personId' });
+    } else {
+      const part = prog.parts.find((x) => x.id === nameBtn.dataset.pickPart);
+      if (part) openPicker({ prog, part, field: nameBtn.dataset.pickField || 'personId' });
+    }
+    return;
+  }
+  if (!pickerCtx) return;
+  const pick = e.target.closest('[data-pick-id]');
+  if (pick) {
+    const id = pick.dataset.pickId;
+    applyPicker(() => {
+      if (pickerCtx.task) { pickerCtx.task.personId = id; pickerCtx.task.group = ''; pickerCtx.task.freeName = ''; }
+      else { pickerCtx.part[pickerCtx.field] = id; if (!pickerCtx.part.freeNames) pickerCtx.part.freeNames = {}; pickerCtx.part.freeNames[pickerCtx.field] = ''; }
+    });
+    return;
+  }
+  const grp = e.target.closest('[data-pick-group]');
+  if (grp && pickerCtx.task) {
+    const g = Number(grp.dataset.pickGroup);
+    applyPicker(() => { pickerCtx.task.group = g; pickerCtx.task.personId = ''; pickerCtx.task.freeName = ''; });
+  }
+});
+if ($('pickerOverlay')) {
+  $('pickerSearch').addEventListener('input', renderPickerList);
+  $('pickerClose').addEventListener('click', closePicker);
+  $('pickerOverlay').addEventListener('click', (e) => { if (e.target === $('pickerOverlay')) closePicker(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickerCtx) closePicker(); });
+  $('pickerFreeBtn').addEventListener('click', () => {
+    const name = $('pickerFree').value.trim();
+    if (!name || !pickerCtx) { alert('Escribe el nombre libre primero.'); return; }
+    applyPicker(() => {
+      if (pickerCtx.task) { pickerCtx.task.freeName = name; pickerCtx.task.personId = ''; pickerCtx.task.group = ''; }
+      else { if (!pickerCtx.part.freeNames) pickerCtx.part.freeNames = {}; pickerCtx.part.freeNames[pickerCtx.field] = name; pickerCtx.part[pickerCtx.field] = ''; }
+    });
+  });
+  $('pickerClear').addEventListener('click', () => {
+    if (!pickerCtx) return;
+    applyPicker(() => {
+      if (pickerCtx.task) { pickerCtx.task.personId = ''; pickerCtx.task.group = ''; pickerCtx.task.freeName = ''; }
+      else { pickerCtx.part[pickerCtx.field] = ''; if (pickerCtx.part.freeNames) pickerCtx.part.freeNames[pickerCtx.field] = ''; }
+    });
+  });
 }
 
 /* ---------- Imagen PNG de alta resolución ---------- */
@@ -775,8 +1199,8 @@ function downloadPNG(progArg) {
     if (!parts.length) return;
     lines.push({ type: 'sec', text: sec.toUpperCase() });
     parts.forEach((part) => {
-      const who = part.personId
-        ? publisherName(part.personId) + (part.assistantId ? ' con ' + publisherName(part.assistantId) : '')
+      const who = slotName(part, 'personId')
+        ? slotName(part, 'personId') + (slotName(part, 'assistantId') ? ' con ' + slotName(part, 'assistantId') : '')
         : 'Sin asignar';
       lines.push({ type: 'part', text: part.title + (part.minutes ? ' (' + part.minutes + ' min.)' : ''), who, rep: repeated.has(part.personId) || repeated.has(part.assistantId) });
     });
@@ -891,12 +1315,17 @@ $('btnDeleteProgram').addEventListener('click', () => {
 });
 
 $('btnAddPart').addEventListener('click', () => {
-  program().parts.push({ id: uid(), section: 'Seamos mejores maestros', title: 'Nueva parte', minutes: 5, category: 'Todos', personId: '', assistantId: '' });
+  program().parts.push({ id: uid(), section: 'Seamos mejores maestros', title: 'Nueva parte', minutes: 5, category: 'Todos', personId: '', assistantId: '', auxPersonId: '', auxAssistantId: '', note: '', freeNames: {} });
   save(); renderParts(); renderPreview();
 });
 $('btnAuto').addEventListener('click', autoAssign);
+if ($('btnAutoAll')) $('btnAutoAll').addEventListener('click', autoAssign);
+if ($('btnAutoWeekHome')) $('btnAutoWeekHome').addEventListener('click', () => {
+  const { vida, finde, monday } = ensureWeekPrograms(homeWeek());
+  autoAssignAll([vida, finde], weekRangeLabel(monday));
+});
 $('btnClearAssign').addEventListener('click', () => {
-  program().parts.forEach((p) => { p.personId = ''; p.assistantId = ''; p.auxPersonId = ''; p.auxAssistantId = ''; });
+  program().parts.forEach((p) => { p.personId = ''; p.assistantId = ''; p.auxPersonId = ''; p.auxAssistantId = ''; p.freeNames = {}; });
   save(); renderParts(); renderPreview();
 });
 
@@ -910,6 +1339,7 @@ $('partsList').addEventListener('input', (e) => {
     if (why) { alert('⛔ ' + pub.name + ': ' + why + '. No se asignó.'); renderParts(); return; }
   }
   part[field] = field === 'minutes' ? Number(e.target.value) || 0 : e.target.value;
+  if (['personId','assistantId','auxPersonId','auxAssistantId'].includes(field) && part.freeNames) part.freeNames[field] = '';
   save();
   if (field === 'category' || field === 'personId' || field === 'assistantId' || field === 'auxPersonId' || field === 'auxAssistantId' || field === 'section') renderParts();
   renderPreview();
@@ -928,7 +1358,7 @@ $('partsList').addEventListener('click', (e) => {
 $('btnAddPub').addEventListener('click', () => {
   const name = $('pubName').value.trim();
   if (!name) { alert('Escribe el nombre del publicador.'); return; }
-  state.publishers.push({ id: uid(), name, category: $('pubCategory').value, sex: $('pubSex') ? $('pubSex').value : sexByName(name), group: $('pubGroup').value ? Number($('pubGroup').value) : '', marked: false });
+  state.publishers.push({ id: uid(), name, category: $('pubCategory').value, sex: $('pubSex') ? $('pubSex').value : sexByName(name), ageGroup: $('pubAge') ? $('pubAge').value : '', group: $('pubGroup').value ? Number($('pubGroup').value) : '', marked: false });
   $('pubName').value = '';
   save(); renderPublishers(); renderParts();
 });
@@ -950,12 +1380,14 @@ $('publisherList').addEventListener('change', (e) => {
   const catSel = e.target.closest('[data-pub-cat]');
   const groupSel = e.target.closest('[data-pub-group]');
   const sexSel = e.target.closest('[data-pub-sex]');
-  const id = catSel ? catSel.dataset.pubCat : (groupSel ? groupSel.dataset.pubGroup : (sexSel ? sexSel.dataset.pubSex : ''));
+  const ageSel = e.target.closest('[data-pub-age]');
+  const id = catSel ? catSel.dataset.pubCat : (groupSel ? groupSel.dataset.pubGroup : (sexSel ? sexSel.dataset.pubSex : (ageSel ? ageSel.dataset.pubAge : '')));
   const pub = state.publishers.find((x) => x.id === id);
   if (!pub) return;
   if (catSel) pub.category = catSel.value;
   if (groupSel) pub.group = groupSel.value ? Number(groupSel.value) : '';
-  if (sexSel) pub.sex = sexSel.value;
+  if (sexSel) { pub.sex = sexSel.value; if (pub.sex) pub.verified = true; }
+  if (ageSel) pub.ageGroup = ageSel.value;
   save(); renderPublishers(); renderParts();
 });
 $('pubGroupFilter').addEventListener('change', renderPublishers);
@@ -1022,7 +1454,7 @@ $('backupFile').addEventListener('change', (e) => {
       responsibilities: datos.responsibilities,
       monthStart: datos.monthStart || '',
       monthTemplate: datos.monthTemplate || 'vida',
-      currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts, homeWeekStart: datos.homeWeekStart || ''
+      currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts, homeWeekStart: datos.homeWeekStart || '', lastAutoSummary: datos.lastAutoSummary || null
     });
     if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
     if (datos.rolesV2) state.rolesV2 = true;
@@ -1111,19 +1543,30 @@ function startMins(prog) {
   return m ? Number(m[1]) * 60 + Number(m[2]) : 19 * 60 + 30;
 }
 function nameHTML(prog, id, repeated, part, field) {
-  if (!id) return '<span class="unassigned">Sin asignar</span>';
+  field = field || 'personId';
+  const name = part ? slotName(part, field) : publisherName(id);
   const pub = state.publishers.find((x) => x.id === id);
-  const viol = prog && part && pub && assignmentViolation(pub, prog, part, field || 'personId');
-  return '<span' + ((repeated.has(id) || viol) ? ' class="rep"' : '') + '>' + esc(publisherName(id)) + (viol ? ' ⛔' : '') + '</span>';
+  const viol = prog && part && pub && assignmentViolation(pub, prog, part, field);
+  const cls = 'name-btn' + ((repeated.has(id) || viol) ? ' rep' : '') + (!name ? ' unassigned' : '');
+  const label = esc(name || 'Sin asignar') + (viol ? ' ⛔' : '');
+  if (prog && part) return '<button class="' + cls + '" type="button" data-pick-prog="' + prog.id + '" data-pick-part="' + part.id + '" data-pick-field="' + field + '" title="Tocar para cambiar el nombre">' + label + '</button>';
+  return '<span class="' + cls + '">' + label + '</span>';
 }
 function pairHTML(prog, pid, aid, repeated, part, field) {
-  let h = nameHTML(prog, pid, repeated, part, field || 'personId');
-  if (aid) h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated, part, field === 'auxPersonId' ? 'auxAssistantId' : 'assistantId') + '</span>';
+  field = field || 'personId';
+  let h = nameHTML(prog, pid, repeated, part, field);
+  const asstField = field === 'auxPersonId' ? 'auxAssistantId' : 'assistantId';
+  if (part && autoKind(prog, part) === 'maestros')
+    h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated, part, asstField) + '</span>';
+  else if (aid || (part && slotName(part, asstField)))
+    h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated, part, asstField) + '</span>';
   return h;
 }
-function taskWhoHTML(t, repeated) {
-  if (t.group) return 'Grupo ' + esc(t.group);
-  return nameHTML(null, t.personId, repeated);
+function taskWhoHTML(t, repeated, prog, kind) {
+  const label = t.group ? 'Grupo ' + t.group : (taskName(t) || 'Sin asignar');
+  const cls = 'name-btn' + (repeated.has(t.personId) ? ' rep' : '') + (!t.group && !taskName(t) ? ' unassigned' : '');
+  if (prog) return '<button class="' + cls + '" type="button" data-pick-prog="' + prog.id + '" data-pick-task="' + t.id + '" data-pick-kind="' + kind + '" title="Tocar para cambiar el nombre">' + esc(label) + '</button>';
+  return '<span class="' + cls + '">' + esc(label) + '</span>';
 }
 function sheetHTML(prog) {
   const repeated = repeatedIds(prog);
@@ -1164,7 +1607,7 @@ function sheetHTML(prog) {
   });
   const listBlock = (title, list) => !list || !list.length ? '' :
     '<div class="sec-bar bar-tareas">' + title + '</div><div class="task-grid">' +
-    list.map((t) => '<div class="line"><span class="t">' + esc(t.title) + '</span><span class="who">' + taskWhoHTML(t, repeated) + '</span></div>').join('') + '</div>';
+    list.map((t) => '<div class="line"><span class="t">' + esc(t.title) + '</span><span class="who">' + taskWhoHTML(t, repeated, prog, title === 'Limpieza' ? 'cleaning' : 'tasks') + '</span></div>').join('') + '</div>';
   body += listBlock('Tareas', prog.tasks);
   body += listBlock('Limpieza', prog.cleaning);
   const head = '<div class="sheet-top"><span class="sheet-month">' + esc(monthName) + '</span>' +
@@ -1222,11 +1665,11 @@ function historyEntries() {
     const when = prog.title || prog.weekStart || prog.date || '';
     prog.parts.forEach((part) => {
       [['personId', 'Sala Principal'], ['assistantId', 'Ayudante'], ['auxPersonId', 'Sala Auxiliar'], ['auxAssistantId', 'Ayudante sala auxiliar']].forEach(([f, sala]) => {
-        if (part[f]) out.push({ name: publisherName(part[f]), what: part.title, sala, when, type: TEMPLATES[prog.template] || '' });
+        if (slotName(part, f)) out.push({ name: slotName(part, f), what: part.title, sala, when, type: TEMPLATES[prog.template] || '' });
       });
     });
-    (prog.tasks || []).forEach((t) => { if (t.personId) out.push({ name: publisherName(t.personId), what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
-    (prog.cleaning || []).forEach((t) => { if (t.personId) out.push({ name: publisherName(t.personId), what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
+    (prog.tasks || []).forEach((t) => { if (taskName(t)) out.push({ name: taskName(t), what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
+    (prog.cleaning || []).forEach((t) => { if (taskName(t)) out.push({ name: taskName(t), what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
   });
   return out;
 }
@@ -1243,11 +1686,11 @@ function renderSlips() {
   const prog = program();
   const slips = [];
   prog.parts.forEach((part) => {
-    if (part.personId) slips.push({ name: publisherName(part.personId), asst: publisherName(part.assistantId), what: part.title, sala: isSalaPart(part) ? 'Sala Principal' : '', note: part.note || '' });
-    if (part.auxPersonId) slips.push({ name: publisherName(part.auxPersonId), asst: publisherName(part.auxAssistantId), what: part.title, sala: 'Sala Auxiliar', note: part.note || '' });
+    if (slotName(part, 'personId')) slips.push({ name: slotName(part, 'personId'), asst: slotName(part, 'assistantId'), what: part.title, sala: isSalaPart(part) ? 'Sala Principal' : '', note: part.note || '' });
+    if (slotName(part, 'auxPersonId')) slips.push({ name: slotName(part, 'auxPersonId'), asst: slotName(part, 'auxAssistantId'), what: part.title, sala: 'Sala Auxiliar', note: part.note || '' });
   });
   (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
-    if (t.personId) slips.push({ name: publisherName(t.personId), asst: '', what: t.title, sala: '', note: '' });
+    if (taskName(t)) slips.push({ name: taskName(t), asst: '', what: t.title, sala: '', note: '' });
   });
   const date = weekLabel(prog) || prog.title || '';
   $('slipsArea').innerHTML = '<div class="slips-sheet"><h2 style="text-align:center">Hojas de asignación</h2>' +
@@ -1339,7 +1782,7 @@ function renderHome() {
   const summary = (prog) => {
     if (!prog) return 'Semana sin generar todavía. Toca la tarjeta y se crea.';
     const total = prog.parts.length;
-    const done = prog.parts.filter((x) => x.personId).length;
+    const done = prog.parts.filter((x) => slotName(x, 'personId')).length;
     const viols = programViolations(prog).length;
     const guide = prog.guideLoadedFor === fmtDate(monday) ? ' · ✓ guía cargada' : ' · guía sin cargar';
     return done + ' de ' + total + ' partes asignadas' + guide + (viols ? ' · ⛔ ' + viols + ' asignación(es) no permitidas' : '');
@@ -1361,7 +1804,7 @@ function renderHome() {
 }
 function renderAll() {
   renderProgramFields(); renderPublishers(); renderPreview(); renderMonth(); renderRoles();
-  renderTaskEditors(); renderViewOpts(); renderHistory(); renderHome();
+  renderTaskEditors(); renderViewOpts(); renderHistory(); renderHome(); renderAutoSummary(); renderVerify();
 }
 if ($('btnPrintSheet')) {
   if ($('segEntre')) $('segEntre').addEventListener('click', () => setMode('entre'));
@@ -1373,7 +1816,7 @@ if ($('btnPrintSheet')) {
   const segGo = (mode) => { setMode(mode); document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === (mode === 'finde' ? 'finde' : 'vida'))); maybeLoadCurrentGuide(); };
   if ($('segEntre')) $('segEntre').onclick = () => segGo('entre');
   if ($('segFinde')) $('segFinde').onclick = () => segGo('finde');
-  if ($('btnConfig')) $('btnConfig').addEventListener('click', () => openBox('editorBox'));
+  if ($('btnConfig')) $('btnConfig').addEventListener('click', () => openBox('viewBox'));
   if ($('btnView')) $('btnView').addEventListener('click', () => openBox('viewBox'));
   if ($('btnHours')) $('btnHours').addEventListener('click', () => openBox('viewBox', 'optStart'));
   if ($('btnNews')) $('btnNews').addEventListener('click', () => { const b = $('newsBox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); });
