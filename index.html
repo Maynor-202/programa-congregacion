@@ -24,7 +24,9 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="programa" type="button">Programa</button>
+  <button class="tab active" data-tab="inicio" type="button">Inicio</button>
+  <button class="tab" data-tab="vida" type="button">Entre semana</button>
+  <button class="tab" data-tab="finde" type="button">Fin de semana</button>
   <button class="tab" data-tab="publicadores" type="button">Publicadores</button>
   <button class="tab" data-tab="mes" type="button">Mes · 4 semanas</button>
   <button class="tab" data-tab="responsabilidades" type="button">Responsabilidades</button>
@@ -33,12 +35,23 @@
 </nav>
 
 <main>
-  <!-- PROGRAMA -->
-  <section id="tab-programa" class="panel active">
-    <div class="segmented no-print" role="tablist" aria-label="Tipo de reunión">
-      <button id="segEntre" type="button" class="active">Entre Semana</button>
-      <button id="segFinde" type="button">Fin de Semana</button>
+  <!-- INICIO -->
+  <section id="tab-inicio" class="panel active">
+    <div class="card">
+      <h2>Generar la semana</h2>
+      <p class="hint">Elige el lunes de la semana de la Guía de actividades y genera las dos reuniones. Después toca una tarjeta para abrir su página.</p>
+      <div class="row wrap">
+        <label class="field" style="flex:1;min-width:200px;margin:0"><span>Lunes de la semana</span><input id="homeWeek" type="date"></label>
+        <button id="btnGenerateWeek" class="btn btn-primary btn-big" type="button">Generar semana</button>
+      </div>
     </div>
+    <div id="homeCards" class="home-cards"></div>
+    <p class="hint" style="text-align:center">Cada reunión tiene su propia página. Nada mezclado.</p>
+  </section>
+
+  <!-- PROGRAMA: página de cada reunión -->
+  <section id="tab-programa" class="panel">
+    <h2 id="pageTitle" class="page-title no-print">Reunión entre semana — Vida y Ministerio</h2>
     <div class="actionbar no-print">
       <button id="btnPrintSheet" class="btn btn-primary" type="button">🖨 Descargar PDF</button>
       <button id="btnPngSheet" class="btn" type="button">📷 Tomar foto</button>
@@ -123,6 +136,14 @@
           <select id="pubCategory"></select>
         </label>
         <label class="field">
+          <span>Hombre o mujer</span>
+          <select id="pubSex">
+            <option value="">Sin marcar</option>
+            <option value="hombre">Hombre</option>
+            <option value="mujer">Mujer</option>
+          </select>
+        </label>
+        <label class="field">
           <span>Grupo de predicación</span>
           <select id="pubGroup">
             <option value="">Sin grupo</option>
@@ -151,7 +172,7 @@
 
     <div class="card">
       <h2>Publicadores</h2>
-      <p class="hint">Ya vienen cargados los miembros de los Grupos de Predicación de la Congregación Pueblo Nuevo. Los nombres en rojo se conservaron tal como venían en la lista original.</p>
+      <p class="hint">Ya vienen cargados los 121 miembros de la Congregación Pueblo Nuevo, distinguidos en ancianos, siervos ministeriales, publicadores y publicadoras. Los nombres en rojo se conservaron tal como venían en la lista original.</p>
       <div class="row wrap">
         <label class="field" style="flex:1;min-width:180px;margin:0">
           <span>Ver grupo</span>
@@ -164,6 +185,16 @@
             <option value="5">Grupo 5</option>
             <option value="6">Grupo 6</option>
             <option value="7">Grupo 7</option>
+          </select>
+        </label>
+        <label class="field" style="flex:1;min-width:180px;margin:0">
+          <span>Ver categoría</span>
+          <select id="pubCatFilter">
+            <option value="">Todas las categorías</option>
+            <option>Ancianos</option>
+            <option>Siervos ministeriales</option>
+            <option>Publicadores</option>
+            <option>Publicadoras</option>
           </select>
         </label>
       </div>

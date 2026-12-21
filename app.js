@@ -11,7 +11,7 @@ const SECTION_BAR = {
   'Estudio de La Atalaya': 'bar-vida',
   'Tareas técnicas': 'bar-maestros'
 };
-const DEFAULT_CATEGORIES = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Hermanas', 'Jóvenes'];
+const DEFAULT_CATEGORIES = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Publicadoras'];
 
 
 /* Miembros precargados: Grupos de Predicación de la Congregación Pueblo Nuevo (grupos 1 a 7).
@@ -143,6 +143,85 @@ const SEED_FLAG = 'puebloNuevoGruposV1';
 function normName(n) {
   return String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
+/* Categorías según el usuario (2026-12-20): ancianos y siervos ministeriales
+   nombrados por él; el resto publicadores/publicadoras por nombre.
+   Emparejamientos: Israel=Israel López, Hilario=Hilario Miranda, Mario=Mario Alarcón,
+   Ricardo=Ricardo Martínez, Maynor=Mainor Calero (así en la lista), David=David Zárate
+   (el marcado en rojo; también hay David González), Isaías=Isaías Vázquez,
+   Jadhiel=Jadiel López, «SALVACIÓN»=Salvador Morales, Rodolfo=Rodolfo Rosales,
+   José Ramírez=José Ramirez, Josué López=Josué López. */
+const ANCIANOS = ['Israel López','Hilario Miranda','Mario Alarcón','Ricardo Martínez','Raúl Morales','Hipolito Rosales','Mainor Calero','David Zárate','Isaías Vázquez'];
+const SIERVOS = ['Jadiel López','Salvador Morales','Rodolfo Rosales','José Ramirez','Josué López'];
+const FEMALE_FIRST = new Set(['vanesa','maribel','carla','rocio','debora','gabriela','teresa','alejandra','mariana','araceli','silvia','andrea','gloria','jockebed','noemi','sara','mireya','clementina','hortencia','miriam','maritza','arleth','aurora','silvina','marta','edith','diana','veronica','elizabeth','fabiola','michel','roxana','luciana','ofelia','jessica','haydee','perla','amayrani','rubi','olivia','mayte','magaly','julia','elvia','ana','carlota','anatolia','ursula','estela','tomasa','herminia','mayra','delia','alberta','fanny','lucila','heidy']);
+const MALE_FIRST = new Set(['kevin','carlos','fernando','felix','cristian','miguel','julio','oliver','diego','levi','omar','froilan','juan','josafat','jared','hugo','jose','edwin','saul','ernesto','luis','elias','eliseo','samuel','roberto','octavio','melquiades','ivan','pablo','victor','arturo','ismael','raul','david','josue']);
+/* Sin marcar por no ser seguro: Meltem Viveros, Jamin Martínez. */
+function sexByName(name) {
+  const first = normName(name).split(' ')[0];
+  if (FEMALE_FIRST.has(first)) return 'mujer';
+  if (MALE_FIRST.has(first)) return 'hombre';
+  return '';
+}
+function applyRoles(st) {
+  if (!st || st.rolesV2) return false;
+  if (!Array.isArray(st.publishers)) st.publishers = [];
+  const anc = new Set(ANCIANOS.map(normName)), sie = new Set(SIERVOS.map(normName));
+  st.publishers.forEach((pub) => {
+    const key = normName(pub.name);
+    if (!pub.sex) pub.sex = sexByName(pub.name);
+    if (anc.has(key)) { pub.category = 'Ancianos'; pub.sex = 'hombre'; }
+    else if (sie.has(key)) { pub.category = 'Siervos ministeriales'; pub.sex = 'hombre'; }
+    else if (!pub.category || pub.category === 'Publicadores' || pub.category === 'Hermanas') {
+      pub.category = pub.sex === 'mujer' ? 'Publicadoras' : 'Publicadores';
+    }
+  });
+  const extras = (st.categories || []).filter((c) => !DEFAULT_CATEGORIES.includes(c) &&
+    !((c === 'Hermanas' || c === 'Jóvenes') && !st.publishers.some((x) => x.category === c)));
+  st.categories = DEFAULT_CATEGORIES.concat(extras);
+  st.rolesV2 = true;
+  return true;
+}
+function isHipolito(pub) { return !!pub && normName(pub.name) === 'hipolito rosales'; }
+function partKind(prog, part) {
+  const t = normName(part.title || '');
+  if (/perlas/.test(t)) return 'perlas';
+  if (/presidente/.test(t)) return 'presidente';
+  if (/estudio biblico de la congregacion/.test(t) && /conductor/.test(t)) return 'estudio-conductor';
+  if (part.section === 'Nuestra vida cristiana' && Number(part.minutes) === 15) return 'vida15';
+  return '';
+}
+/* Reglas del usuario: siervos no presiden entre semana, ni Perlas, ni conducen
+   el Estudio bíblico de la congregación. Hipólito solo Perlas o Vida cristiana 15 min.
+   Devuelve el motivo si no puede, o '' si puede. Solo asignación principal. */
+function assignmentViolation(pub, prog, part, field) {
+  if (!pub || !prog || !part) return '';
+  if (field && field !== 'personId' && field !== 'auxPersonId') {
+    return isHipolito(pub) ? 'Hipólito solo puede Perlas escondidas o una asignación de 15 minutos de Nuestra vida cristiana' : '';
+  }
+  const kind = partKind(prog, part);
+  if (isHipolito(pub)) {
+    return (kind === 'perlas' || kind === 'vida15') ? '' :
+      'Hipólito solo puede Perlas escondidas o una asignación de 15 minutos de Nuestra vida cristiana';
+  }
+  if (pub.category === 'Siervos ministeriales' && prog.template === 'vida' &&
+      (kind === 'presidente' || kind === 'perlas' || kind === 'estudio-conductor')) {
+    return 'Los siervos ministeriales no pueden ' +
+      (kind === 'presidente' ? 'presidir la reunión de entre semana' :
+       kind === 'perlas' ? 'hacer Perlas escondidas' : 'conducir el Estudio bíblico de la congregación');
+  }
+  return '';
+}
+function programViolations(prog) {
+  const out = [];
+  (prog.parts || []).forEach((part) => {
+    [['personId'],['assistantId'],['auxPersonId'],['auxAssistantId']].forEach(([f]) => {
+      const pub = state.publishers.find((x) => x.id === part[f]);
+      const why = pub && assignmentViolation(pub, prog, part, f);
+      if (why) out.push({ name: pub.name, title: part.title, why });
+    });
+  });
+  return out;
+}
+
 /* Agrega los miembros que falten sin duplicar (por nombre normalizado y grupo).
    Si la persona ya existe, solo completa su grupo y su marca si no los tenía. */
 function ensureSeedMembers(st) {
@@ -276,6 +355,7 @@ function ensureState(st) {
   if (!TEMPLATES[st.monthTemplate]) st.monthTemplate = 'vida';
   if (!ROLE_INFO[st.currentRole]) st.currentRole = 'coordinador';
   if (!st.viewMode) st.viewMode = 'entre';
+  if (!st.homeWeekStart) st.homeWeekStart = '';
   if (!st.showWeeks) st.showWeeks = { w1: true, w2: false };
   if (!st.viewOpts) st.viewOpts = { aux: true, main: true, desc: true, times: true, fmt: '12', start: '19:30' };
   (st.programs || []).forEach((pr) => {
@@ -295,7 +375,8 @@ function load() {
     if (raw) {
       const s = JSON.parse(raw);
       if (s && Array.isArray(s.programs) && s.programs.length) {
-        const seeded = ensureSeedMembers(s);
+        ensureSeedMembers(s);
+        applyRoles(s);
         ensureState(s);
         try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {}
         return s;
@@ -305,6 +386,7 @@ function load() {
   const prog = newProgram();
   const fresh = ensureState({ programs: [prog], publishers: [], categories: DEFAULT_CATEGORIES.slice(), currentProgramId: prog.id, style: 'clasico' });
   ensureSeedMembers(fresh);
+  applyRoles(fresh);
   return fresh;
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
@@ -329,11 +411,26 @@ function renderProgramSelect() {
     .join('');
 }
 
-function personOptions(selected, category) {
-  const list = state.publishers.filter((p) => !category || category === 'Todos' || p.category === category);
+function personOptions(selected, category, prog, part, field) {
+  const groups = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Publicadoras'];
+  const pool = state.publishers.filter((p) => !category || category === 'Todos' || p.category === category);
+  const opt = (p) => {
+    const why = (prog && part) ? assignmentViolation(p, prog, part, field || 'personId') : '';
+    const dis = why && p.id !== selected;
+    return '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + (dis ? ' disabled' : '') + '>' +
+      esc(p.name) + (p.group ? ' · Grupo ' + esc(p.group) : '') + (why ? ' — no puede esta parte' : '') + '</option>';
+  };
   let html = '<option value="">— Sin asignar —</option>';
-  html += list.map((p) => '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + '>' + esc(p.name) + (p.group ? ' · Grupo ' + esc(p.group) : '') + '</option>').join('');
-  if (selected && !list.some((p) => p.id === selected)) {
+  const used = new Set();
+  groups.forEach((g) => {
+    const list = pool.filter((p) => p.category === g).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (!list.length) return;
+    list.forEach((p) => used.add(p.id));
+    html += '<optgroup label="' + esc(g) + '">' + list.map(opt).join('') + '</optgroup>';
+  });
+  const rest = pool.filter((p) => !used.has(p.id)).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  if (rest.length) html += '<optgroup label="Otros">' + rest.map(opt).join('') + '</optgroup>';
+  if (selected && !pool.some((p) => p.id === selected)) {
     html += '<option value="' + selected + '" selected>' + esc(publisherName(selected)) + '</option>';
   }
   return html;
@@ -344,24 +441,29 @@ function renderParts() {
   const repeated = repeatedIds(prog);
   $('partsList').innerHTML = prog.parts.map((part, i) => {
     const isRep = repeated.has(part.personId) || repeated.has(part.assistantId);
+    const viol = ['personId','assistantId','auxPersonId','auxAssistantId'].some((f) => {
+      const pub = state.publishers.find((x) => x.id === part[f]);
+      return pub && assignmentViolation(pub, prog, part, f);
+    });
     const catOptions = ['Todos'].concat(state.categories)
       .map((c) => '<option' + (c === part.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
     const secOptions = SECTIONS.map((s) => '<option' + (s === part.section ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
-    return '<div class="part' + (isRep ? ' repeated' : '') + '" data-id="' + part.id + '">' +
+    return '<div class="part' + ((isRep || viol) ? ' repeated' : '') + '" data-id="' + part.id + '">' +
       '<div class="part-top">' +
         '<select class="section" data-field="section" aria-label="Sección">' + secOptions + '</select>' +
         '<input class="title" data-field="title" type="text" value="' + esc(part.title) + '" placeholder="Título de la parte" aria-label="Título">' +
         (isRep ? '<span class="badge">Repetido</span>' : '') +
+        (viol ? '<span class="badge">No puede esta parte</span>' : '') +
       '</div>' +
       '<div class="part-grid">' +
         '<input data-field="minutes" type="number" min="0" value="' + esc(part.minutes) + '" aria-label="Minutos" title="Minutos">' +
         '<select data-field="category" aria-label="Categoría">' + catOptions + '</select>' +
-        '<select data-field="personId" aria-label="Asignado">' + personOptions(part.personId, part.category) + '</select>' +
-        '<select data-field="assistantId" aria-label="Ayudante">' + personOptions(part.assistantId, 'Todos') + '</select>' +
+        '<select data-field="personId" aria-label="Asignado">' + personOptions(part.personId, part.category, prog, part, 'personId') + '</select>' +
+        '<select data-field="assistantId" aria-label="Ayudante">' + personOptions(part.assistantId, 'Todos', prog, part, 'assistantId') + '</select>' +
       '</div>' +
       (isSalaPart(part) ? '<div class="part-grid" style="margin-top:8px"><span class="hint">Sala Auxiliar</span>' +
-        '<select data-field="auxPersonId" aria-label="Sala Auxiliar, participante">' + personOptions(part.auxPersonId, part.category) + '</select>' +
-        '<select data-field="auxAssistantId" aria-label="Sala Auxiliar, ayudante">' + personOptions(part.auxAssistantId, 'Todos') + '</select>' +
+        '<select data-field="auxPersonId" aria-label="Sala Auxiliar, participante">' + personOptions(part.auxPersonId, part.category, prog, part, 'auxPersonId') + '</select>' +
+        '<select data-field="auxAssistantId" aria-label="Sala Auxiliar, ayudante">' + personOptions(part.auxAssistantId, 'Todos', prog, part, 'auxAssistantId') + '</select>' +
         '<input data-field="note" type="text" value="' + esc(part.note || '') + '" placeholder="Nota / descripción" aria-label="Nota"></div>' : '') +
       '<div class="part-actions">' +
         '<button class="icon-btn" data-act="up" type="button" ' + (i === 0 ? 'disabled' : '') + '>↑ Subir</button>' +
@@ -375,9 +477,12 @@ function renderParts() {
 function renderWarnings() {
   const prog = program();
   const names = Array.from(repeatedIds(prog)).map(publisherName).filter(Boolean);
-  const html = names.length
+  const viols = programViolations(prog);
+  let html = names.length
     ? '⚠ Repetido en este programa: <strong>' + names.map(esc).join(', ') + '</strong>. Revisa las partes marcadas en rojo.'
     : '';
+  if (viols.length) html += (html ? '<br>' : '') + '⛔ No puede: ' +
+    viols.map((v) => '<strong>' + esc(v.name) + '</strong> en «' + esc(v.title) + '» (' + esc(v.why) + ')').join('; ') + '.';
   ['repeatWarning', 'repeatWarning2'].forEach((id) => { const el = $(id); el.innerHTML = html; el.hidden = !names.length; });
 }
 
@@ -398,27 +503,38 @@ function renderPublishers() {
     '<span class="chip">' + esc(c) + '<button type="button" data-cat="' + esc(c) + '" aria-label="Borrar categoría">×</button></span>').join('');
   const filterEl = $('pubGroupFilter');
   const filter = filterEl ? filterEl.value : '';
+  const catFilterEl = $('pubCatFilter');
+  const catFilter = catFilterEl ? catFilterEl.value : '';
   const groupOptions = (selected) => '<option value="">Sin grupo</option>' + [1, 2, 3, 4, 5, 6, 7]
     .map((g) => '<option value="' + g + '"' + (Number(selected) === g ? ' selected' : '') + '>Grupo ' + g + '</option>').join('');
   const visible = state.publishers
     .filter((p) => !filter || Number(p.group) === Number(filter))
+    .filter((p) => !catFilter || p.category === catFilter)
     .slice()
     .sort((a, b) => ((Number(a.group) || 99) - (Number(b.group) || 99)) || a.name.localeCompare(b.name, 'es'));
   $('publisherList').innerHTML = visible.length
     ? visible.map((p) =>
         '<div class="pub-row"><div class="pub-main">' +
           '<div class="pub-name' + (p.marked ? ' marked' : '') + '">' + esc(p.name) + '</div>' +
-          '<div class="pub-cat">' + esc(p.category) + (p.group ? ' · Grupo de predicación ' + esc(p.group) : '') + '</div>' +
+          '<div class="pub-cat">' + esc(p.category) + (p.sex ? ' · ' + (p.sex === 'mujer' ? 'Mujer' : 'Hombre') : ' · Sin marcar hombre/mujer') + (p.group ? ' · Grupo de predicación ' + esc(p.group) : '') + '</div>' +
           '<div class="pub-controls">' +
             '<select data-pub-cat="' + p.id + '" aria-label="Categoría de ' + esc(p.name) + '">' +
               state.categories.map((c) => '<option' + (c === p.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
             '</select>' +
+            '<select data-pub-sex="' + p.id + '" aria-label="Hombre o mujer, ' + esc(p.name) + '">' +
+              '<option value=""' + (!p.sex ? ' selected' : '') + '>Sin marcar</option>' +
+              '<option value="hombre"' + (p.sex === 'hombre' ? ' selected' : '') + '>Hombre</option>' +
+              '<option value="mujer"' + (p.sex === 'mujer' ? ' selected' : '') + '>Mujer</option></select>' +
             '<select data-pub-group="' + p.id + '" aria-label="Grupo de predicación de ' + esc(p.name) + '">' + groupOptions(p.group) + '</select>' +
           '</div></div>' +
         '<button class="icon-btn" type="button" data-del-pub="' + p.id + '">Borrar</button></div>').join('')
     : '<p class="empty">' + (state.publishers.length ? 'Nadie en ese grupo todavía.' : 'Todavía no hay publicadores. Agrega el primero arriba.') + '</p>';
   const countEl = $('pubCount');
-  if (countEl) countEl.textContent = state.publishers.length + ' publicador(es) en total' + (filter ? ' · ' + visible.length + ' en el Grupo ' + filter : '');
+  if (countEl) {
+    const byCat = DEFAULT_CATEGORIES.map((c) => c + ': ' + state.publishers.filter((x) => x.category === c).length).join(' · ');
+    countEl.textContent = state.publishers.length + ' en total · ' + byCat +
+      ((filter || catFilter) ? ' · se ven ' + visible.length : '');
+  }
 }
 
 /* ---------- Vista previa ---------- */
@@ -433,7 +549,9 @@ function previewHTML() {
   const repeated = repeatedIds(prog);
   const who = (part) => {
     if (!part.personId) return '<span class="unassigned">Sin asignar</span>';
-    let h = '<span' + (repeated.has(part.personId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.personId)) + '</span>';
+    const pubV = state.publishers.find((x) => x.id === part.personId);
+  const violV = pubV && assignmentViolation(pubV, prog, part, 'personId');
+  let h = '<span' + ((repeated.has(part.personId) || violV) ? ' class="rep"' : '') + '>' + esc(publisherName(part.personId)) + (violV ? ' ⛔' : '') + '</span>';
     if (part.assistantId) h += ' <span class="asst">con <span' + (repeated.has(part.assistantId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.assistantId)) + '</span></span>';
     return h;
   };
@@ -600,7 +718,7 @@ function autoAssign() {
   const prog = program();
   if (!state.publishers.length) { alert('Primero agrega publicadores en la pestaña Publicadores.'); return; }
   const usedInProgram = new Set();
-  prog.parts.forEach((p) => { if (p.personId) usedInProgram.add(p.personId); if (p.assistantId) usedInProgram.add(p.assistantId); });
+  prog.parts.forEach((p) => { [p.personId, p.assistantId, p.auxPersonId, p.auxAssistantId].forEach((id) => { if (id) usedInProgram.add(id); }); });
   const totalUse = {};
   state.programs.forEach((pr) => pr.parts.forEach((p) => {
     if (p.personId) totalUse[p.personId] = (totalUse[p.personId] || 0) + 1;
@@ -609,11 +727,20 @@ function autoAssign() {
   let filled = 0;
   prog.parts.forEach((part) => {
     if (part.personId) return;
-    const pool = state.publishers.filter((p) => part.category === 'Todos' || p.category === part.category);
+    const pool = state.publishers.filter((p) =>
+      (part.category === 'Todos' || p.category === part.category) &&
+      !assignmentViolation(p, prog, part, 'personId'));
     if (!pool.length) return;
+    const kind = partKind(prog, part);
+    const rank = (p) => {
+      if (kind === 'perlas' || kind === 'vida15' || kind === 'presidente' || kind === 'estudio-conductor')
+        return p.category === 'Ancianos' ? 0 : 1;
+      return 0;
+    };
     const sorted = pool.slice().sort((a, b) => {
       const ra = usedInProgram.has(a.id) ? 1 : 0, rb = usedInProgram.has(b.id) ? 1 : 0;
       if (ra !== rb) return ra - rb;
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       return (totalUse[a.id] || 0) - (totalUse[b.id] || 0);
     });
     part.personId = sorted[0].id;
@@ -709,8 +836,13 @@ function officialUrl() {
 /* ---------- Eventos ---------- */
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => {
+    if (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') {
+      const mode = tab.dataset.tab === 'finde' ? 'finde' : 'entre';
+      if (state.viewMode !== mode || program().template !== modeTemplate()) setMode(mode);
+    }
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
-    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tab.dataset.tab));
+    const panelId = (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') ? 'tab-programa' : 'tab-' + tab.dataset.tab;
+    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === panelId));
     if (tab.dataset.tab === 'vista') renderPreview();
     if (tab.dataset.tab === 'mes') renderMonth();
     if (tab.dataset.tab === 'responsabilidades') renderRoles();
@@ -760,6 +892,11 @@ $('partsList').addEventListener('input', (e) => {
   const wrap = e.target.closest('.part'); if (!wrap) return;
   const part = program().parts.find((p) => p.id === wrap.dataset.id); if (!part) return;
   const field = e.target.dataset.field;
+  if (['personId','assistantId','auxPersonId','auxAssistantId'].includes(field) && e.target.value) {
+    const pub = state.publishers.find((x) => x.id === e.target.value);
+    const why = pub && assignmentViolation(pub, program(), part, field);
+    if (why) { alert('⛔ ' + pub.name + ': ' + why + '. No se asignó.'); renderParts(); return; }
+  }
   part[field] = field === 'minutes' ? Number(e.target.value) || 0 : e.target.value;
   save();
   if (field === 'category' || field === 'personId' || field === 'assistantId' || field === 'auxPersonId' || field === 'auxAssistantId' || field === 'section') renderParts();
@@ -779,7 +916,7 @@ $('partsList').addEventListener('click', (e) => {
 $('btnAddPub').addEventListener('click', () => {
   const name = $('pubName').value.trim();
   if (!name) { alert('Escribe el nombre del publicador.'); return; }
-  state.publishers.push({ id: uid(), name, category: $('pubCategory').value, group: $('pubGroup').value ? Number($('pubGroup').value) : '', marked: false });
+  state.publishers.push({ id: uid(), name, category: $('pubCategory').value, sex: $('pubSex') ? $('pubSex').value : sexByName(name), group: $('pubGroup').value ? Number($('pubGroup').value) : '', marked: false });
   $('pubName').value = '';
   save(); renderPublishers(); renderParts();
 });
@@ -800,14 +937,17 @@ $('publisherList').addEventListener('click', (e) => {
 $('publisherList').addEventListener('change', (e) => {
   const catSel = e.target.closest('[data-pub-cat]');
   const groupSel = e.target.closest('[data-pub-group]');
-  const id = catSel ? catSel.dataset.pubCat : (groupSel ? groupSel.dataset.pubGroup : '');
+  const sexSel = e.target.closest('[data-pub-sex]');
+  const id = catSel ? catSel.dataset.pubCat : (groupSel ? groupSel.dataset.pubGroup : (sexSel ? sexSel.dataset.pubSex : ''));
   const pub = state.publishers.find((x) => x.id === id);
   if (!pub) return;
   if (catSel) pub.category = catSel.value;
   if (groupSel) pub.group = groupSel.value ? Number(groupSel.value) : '';
+  if (sexSel) pub.sex = sexSel.value;
   save(); renderPublishers(); renderParts();
 });
 $('pubGroupFilter').addEventListener('change', renderPublishers);
+if ($('pubCatFilter')) $('pubCatFilter').addEventListener('change', renderPublishers);
 $('btnAddCategory').addEventListener('click', () => {
   const name = $('newCategory').value.trim();
   if (!name) return;
@@ -870,10 +1010,12 @@ $('backupFile').addEventListener('change', (e) => {
       responsibilities: datos.responsibilities,
       monthStart: datos.monthStart || '',
       monthTemplate: datos.monthTemplate || 'vida',
-      currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts
+      currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts, homeWeekStart: datos.homeWeekStart || ''
     });
     if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
+    if (datos.rolesV2) state.rolesV2 = true;
     ensureSeedMembers(state);
+    applyRoles(state);
     save(); renderAll();
     alert('Copia restaurada: ' + state.programs.length + ' programa(s) y ' + state.publishers.length + ' publicador(es).');
   }).catch(() => alert('No se pudo leer ese archivo.'));
@@ -886,8 +1028,11 @@ $('btnCreateMonth').addEventListener('click', createMonth);
 $('btnPngMonth').addEventListener('click', downloadMonthPNG);
 $('monthPreview').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-edit-program]'); if (!btn) return;
-  state.currentProgramId = btn.dataset.editProgram; save(); renderAll();
-  document.querySelector('[data-tab="programa"]').click();
+  state.currentProgramId = btn.dataset.editProgram;
+  const pr = program();
+  state.viewMode = pr.template === 'finde' ? 'finde' : 'entre';
+  save(); renderAll();
+  document.querySelector('[data-tab="' + (pr.template === 'finde' ? 'finde' : 'vida') + '"]').click();
 });
 $('roleSelect').addEventListener('change', (e) => { state.currentRole = e.target.value; save(); renderRoles(); });
 $('btnAddRoleTask').addEventListener('click', () => { state.responsibilities[state.currentRole].push(roleTask('Nueva tarea', '', 0)); save(); renderRoles(); });
@@ -953,13 +1098,15 @@ function startMins(prog) {
   const m = /^(\d{1,2}):(\d{2})/.exec(v);
   return m ? Number(m[1]) * 60 + Number(m[2]) : 19 * 60 + 30;
 }
-function nameHTML(prog, id, repeated) {
+function nameHTML(prog, id, repeated, part, field) {
   if (!id) return '<span class="unassigned">Sin asignar</span>';
-  return '<span' + (repeated.has(id) ? ' class="rep"' : '') + '>' + esc(publisherName(id)) + '</span>';
+  const pub = state.publishers.find((x) => x.id === id);
+  const viol = prog && part && pub && assignmentViolation(pub, prog, part, field || 'personId');
+  return '<span' + ((repeated.has(id) || viol) ? ' class="rep"' : '') + '>' + esc(publisherName(id)) + (viol ? ' ⛔' : '') + '</span>';
 }
-function pairHTML(prog, pid, aid, repeated) {
-  let h = nameHTML(prog, pid, repeated);
-  if (aid) h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated) + '</span>';
+function pairHTML(prog, pid, aid, repeated, part, field) {
+  let h = nameHTML(prog, pid, repeated, part, field || 'personId');
+  if (aid) h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated, part, field === 'auxPersonId' ? 'auxAssistantId' : 'assistantId') + '</span>';
   return h;
 }
 function taskWhoHTML(t, repeated) {
@@ -996,8 +1143,8 @@ function sheetHTML(prog) {
         (part.minutes ? ' <span class="mins">(' + esc(part.minutes) + ' min.)</span>' : '') + desc + '</span>';
       if (isSalaPart(part) && (opts.aux || opts.main)) {
         body += '<div class="line sala">' + title +
-          (opts.aux ? '<span class="who">' + pairHTML(prog, part.auxPersonId, part.auxAssistantId, repeated) + '</span>' : '') +
-          (opts.main ? '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated) + '</span>' : '') + '</div>';
+          (opts.aux ? '<span class="who">' + pairHTML(prog, part.auxPersonId, part.auxAssistantId, repeated, part, 'auxPersonId') + '</span>' : '') +
+          (opts.main ? '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated, part, 'personId') + '</span>' : '') + '</div>';
       } else {
         body += '<div class="line">' + title + '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated) + '</span></div>';
       }
@@ -1026,8 +1173,10 @@ function visibleSheetPrograms() {
 }
 function renderMainSheet() {
   const el = $('mainSheet'); if (!el) return;
-  $('segEntre').classList.toggle('active', state.viewMode !== 'finde');
-  $('segFinde').classList.toggle('active', state.viewMode === 'finde');
+  if ($('segEntre')) $('segEntre').classList.toggle('active', state.viewMode !== 'finde');
+  if ($('segFinde')) $('segFinde').classList.toggle('active', state.viewMode === 'finde');
+  if ($('pageTitle')) $('pageTitle').textContent =
+    state.viewMode === 'finde' ? 'Reunión fin de semana' : 'Reunión entre semana — Vida y Ministerio';
   $('showWeek1').checked = !!state.showWeeks.w1;
   $('showWeek2').checked = !!state.showWeeks.w2;
   const progs = visibleSheetPrograms();
@@ -1140,13 +1289,69 @@ function renderPreview() {
   document.querySelectorAll('#stylePicker button').forEach((b) => b.classList.toggle('active', b.dataset.style === state.style));
   renderWarnings(); renderMainSheet();
 }
+function homeWeek() {
+  return parseDate(state.homeWeekStart) || mondayOf(parseDate(program().weekStart || program().date) || new Date());
+}
+function ensureWeekPrograms(start) {
+  const monday = mondayOf(start);
+  let vida = programForWeek(monday, 'vida');
+  if (!vida) {
+    vida = newProgram(weekRangeLabel(monday), 'vida', fmtDate(monday));
+    vida.date = fmtDate(monday); vida.congregation = program().congregation || 'Pueblo Nuevo';
+    state.programs.push(vida);
+  }
+  let finde = programForWeek(monday, 'finde');
+  if (!finde) {
+    finde = newProgram(weekRangeLabel(monday), 'finde', fmtDate(monday));
+    finde.date = fmtDate(addDays(monday, 6)); finde.congregation = vida.congregation || 'Pueblo Nuevo';
+    state.programs.push(finde);
+  }
+  state.homeWeekStart = fmtDate(monday);
+  return { vida, finde, monday };
+}
+function openMeetingPage(mode) {
+  const { vida, finde } = ensureWeekPrograms(homeWeek());
+  state.viewMode = mode;
+  state.currentProgramId = (mode === 'finde' ? finde : vida).id;
+  save(); renderAll();
+  document.querySelector('[data-tab="' + (mode === 'finde' ? 'finde' : 'vida') + '"]').click();
+  window.scrollTo(0, 0);
+}
+function renderHome() {
+  const el = $('homeCards'); if (!el) return;
+  const monday = homeWeek();
+  if ($('homeWeek')) $('homeWeek').value = fmtDate(monday);
+  const vida = programForWeek(monday, 'vida');
+  const finde = programForWeek(monday, 'finde');
+  const summary = (prog) => {
+    if (!prog) return 'Semana sin generar todavía. Toca la tarjeta y se crea.';
+    const total = prog.parts.length;
+    const done = prog.parts.filter((x) => x.personId).length;
+    const viols = programViolations(prog).length;
+    return done + ' de ' + total + ' partes asignadas' + (viols ? ' · ⛔ ' + viols + ' asignación(es) no permitidas' : '');
+  };
+  el.innerHTML =
+    '<button class="home-card vida" type="button" id="homeVida">' +
+      '<span class="home-card-title">Reunión entre semana</span>' +
+      '<span class="home-card-sub">Vida y Ministerio · ' + esc(weekRangeLabel(monday)) + '</span>' +
+      '<span class="home-card-meta">' + esc(summary(vida)) + '</span>' +
+      '<span class="home-card-open">Tocar para abrir su página ›</span></button>' +
+    '<button class="home-card finde" type="button" id="homeFinde">' +
+      '<span class="home-card-title">Reunión fin de semana</span>' +
+      '<span class="home-card-sub">Discurso público y Atalaya · domingo ' +
+        esc(addDays(monday, 6).toLocaleDateString('es', { day: 'numeric', month: 'long' })) + '</span>' +
+      '<span class="home-card-meta">' + esc(summary(finde)) + '</span>' +
+      '<span class="home-card-open">Tocar para abrir su página ›</span></button>';
+  $('homeVida').addEventListener('click', () => openMeetingPage('entre'));
+  $('homeFinde').addEventListener('click', () => openMeetingPage('finde'));
+}
 function renderAll() {
   renderProgramFields(); renderPublishers(); renderPreview(); renderMonth(); renderRoles();
-  renderTaskEditors(); renderViewOpts(); renderHistory();
+  renderTaskEditors(); renderViewOpts(); renderHistory(); renderHome();
 }
-if ($('segEntre')) {
-  $('segEntre').addEventListener('click', () => setMode('entre'));
-  $('segFinde').addEventListener('click', () => setMode('finde'));
+if ($('btnPrintSheet')) {
+  if ($('segEntre')) $('segEntre').addEventListener('click', () => setMode('entre'));
+  if ($('segFinde')) $('segFinde').addEventListener('click', () => setMode('finde'));
   $('showWeek1').addEventListener('change', (e) => { state.showWeeks.w1 = e.target.checked; save(); renderMainSheet(); });
   $('showWeek2').addEventListener('change', (e) => { state.showWeeks.w2 = e.target.checked; save(); renderMainSheet(); });
   $('btnPrintSheet').addEventListener('click', () => printMode('print-sheet'));
@@ -1183,8 +1388,19 @@ if ($('segEntre')) {
   $('historySearch').addEventListener('input', renderHistory);
   document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
     if (tab.dataset.tab === 'historial') renderHistory();
-    if (tab.dataset.tab === 'programa') renderMainSheet();
+    if (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') renderMainSheet();
+    if (tab.dataset.tab === 'inicio') renderHome();
   }));
+  if ($('btnGenerateWeek')) $('btnGenerateWeek').addEventListener('click', () => {
+    const v = $('homeWeek').value;
+    const { vida } = ensureWeekPrograms(v ? parseDate(v) : new Date());
+    state.viewMode = 'entre'; state.currentProgramId = vida.id;
+    save(); renderAll();
+    alert('Semana generada: ya están la reunión entre semana y la de fin de semana. Toca una tarjeta para abrir su página.');
+  });
+  if ($('homeWeek')) $('homeWeek').addEventListener('change', (e) => {
+    if (e.target.value) { state.homeWeekStart = fmtDate(mondayOf(parseDate(e.target.value))); save(); renderHome(); }
+  });
   renderAll();
 }
 function renderProgramSelect() {

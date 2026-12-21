@@ -183,3 +183,18 @@ details.card summary{cursor:pointer;font-size:16px;color:var(--teal-dark)}
   body.print-slips .slips-grid{grid-template-columns:1fr 1fr}
   body.print-slips .slip{min-height:118mm}
 }
+
+/* ===== Inicio: dos tarjetas grandes ===== */
+.page-title{margin:2px 0 14px;font-size:22px;color:var(--teal-dark)}
+.btn-big{padding:14px 22px;font-size:17px}
+.home-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.home-card{appearance:none;text-align:left;border:0;border-radius:18px;padding:26px 22px;color:#fff;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:190px;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.home-card:active{transform:scale(.99)}
+.home-card.vida{background:linear-gradient(150deg,#0b5a6b,#12809a)}
+.home-card.finde{background:linear-gradient(150deg,#7a1f2b,#a83246)}
+.home-card-title{font-size:27px;font-weight:800;line-height:1.15}
+.home-card-sub{font-size:16px;opacity:.92}
+.home-card-meta{font-size:14px;opacity:.85}
+.home-card-open{margin-top:auto;font-size:17px;font-weight:700;background:rgba(255,255,255,.18);border-radius:10px;padding:11px 14px;text-align:center}
+@media(max-width:640px){.home-cards{grid-template-columns:1fr}.home-card{min-height:165px}.home-card-title{font-size:25px}}
+@media print{#tab-inicio{display:none!important}}
