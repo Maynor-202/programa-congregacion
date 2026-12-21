@@ -28,59 +28,85 @@
   <button class="tab" data-tab="publicadores" type="button">Publicadores</button>
   <button class="tab" data-tab="mes" type="button">Mes · 4 semanas</button>
   <button class="tab" data-tab="responsabilidades" type="button">Responsabilidades</button>
-  <button class="tab" data-tab="vista" type="button">Vista previa</button>
+  <button class="tab" data-tab="historial" type="button">Historial</button>
+  <button class="tab" data-tab="vista" type="button">Diseño de hoja</button>
 </nav>
 
 <main>
   <!-- PROGRAMA -->
   <section id="tab-programa" class="panel active">
-    <div class="card">
-      <label class="field">
-        <span>Programa</span>
-        <select id="programSelect"></select>
-      </label>
-      <label class="field">
-        <span>Plantilla de programa</span>
-        <select id="templateSelect">
-          <option value="vida">Vida y Ministerio (entre semana)</option>
-          <option value="finde">Fin de semana (discurso + Atalaya)</option>
-          <option value="tecnicas">Tareas técnicas</option>
-        </select>
-      </label>
+    <div class="segmented no-print" role="tablist" aria-label="Tipo de reunión">
+      <button id="segEntre" type="button" class="active">Entre Semana</button>
+      <button id="segFinde" type="button">Fin de Semana</button>
+    </div>
+    <div class="actionbar no-print">
+      <button id="btnPrintSheet" class="btn btn-primary" type="button">🖨 Descargar PDF</button>
+      <button id="btnPngSheet" class="btn" type="button">📷 Tomar foto</button>
+      <button id="btnSlips" class="btn" type="button">Hojas de asignación</button>
+      <button id="btnRotate" class="btn" type="button">🔄 Rotar tareas</button>
+      <button id="btnAuto2" class="btn" type="button">Asignar en automático</button>
+    </div>
+    <div class="card no-print weekbar">
+      <div class="row wrap" style="justify-content:space-between">
+        <div class="row wrap">
+          <label class="check"><input id="showWeek1" type="checkbox" checked> Semana 1</label>
+          <label class="check"><input id="showWeek2" type="checkbox"> Semana 2</label>
+        </div>
+        <span class="hint">Marca las dos para ver 2 semanas, una debajo de otra. Para 4 semanas usa la pestaña «Mes».</span>
+      </div>
+      <label class="field" style="margin:10px 0 0"><span>Semana (programa)</span><select id="programSelect"></select></label>
+      <div id="repeatWarning" class="warning" hidden></div>
+    </div>
+    <div id="mainSheet"></div>
+    <details class="card no-print" id="editorBox">
+      <summary><strong>✏️ Editar programa y asignaciones</strong></summary>
+      <div class="grid2" style="margin-top:12px">
+        <label class="field"><span>Plantilla de programa</span>
+          <select id="templateSelect">
+            <option value="vida">Vida y Ministerio (entre semana)</option>
+            <option value="finde">Fin de semana (discurso + Atalaya)</option>
+            <option value="tecnicas">Tareas técnicas</option>
+          </select>
+        </label>
+        <label class="field"><span>Título</span><input id="programTitle" type="text" placeholder="Ej.: Semana del 21 al 27 de diciembre"></label>
+        <label class="field"><span>Fecha de la reunión</span><input id="programDate" type="date"></label>
+        <label class="field"><span>Congregación</span><input id="programCong" type="text" placeholder="Nombre de la congregación"></label>
+        <label class="field"><span>Lectura bíblica de la semana</span><input id="programReading" type="text" placeholder="Ej.: Ezequiel 7-8"></label>
+        <label class="field"><span>Hora de inicio</span><input id="programStart" type="time"></label>
+      </div>
       <div class="row wrap">
         <button id="btnNewProgram" class="btn" type="button">＋ Nuevo con plantilla</button>
         <button id="btnApplyTemplate" class="btn" type="button">Aplicar plantilla a este programa</button>
         <button id="btnDuplicate" class="btn" type="button">Duplicar</button>
         <button id="btnDeleteProgram" class="btn btn-danger" type="button">Borrar</button>
-      </div>
-      <div class="grid2">
-        <label class="field">
-          <span>Título</span>
-          <input id="programTitle" type="text" placeholder="Ej.: Semana del 21 al 27 de diciembre">
-        </label>
-        <label class="field">
-          <span>Fecha de la reunión</span>
-          <input id="programDate" type="date">
-        </label>
-      </div>
-      <label class="field">
-        <span>Congregación</span>
-        <input id="programCong" type="text" placeholder="Nombre de la congregación">
-      </label>
-      <div class="row wrap">
         <button id="btnAuto" class="btn btn-primary" type="button">Asignar en automático</button>
         <button id="btnClearAssign" class="btn" type="button">Quitar asignaciones</button>
       </div>
-      <div id="repeatWarning" class="warning" hidden></div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
+      <div class="card-head" style="margin-top:16px">
         <h2>Partes de la reunión</h2>
         <button id="btnAddPart" class="btn btn-primary" type="button">＋ Agregar parte</button>
       </div>
+      <p class="hint">En la lectura y en Seamos mejores maestros puedes asignar también la Sala Auxiliar.</p>
       <div id="partsList"></div>
-    </div>
+      <div class="card-head" style="margin-top:16px"><h2>Tareas</h2><button id="btnAddTask" class="btn" type="button">＋ Tarea</button></div>
+      <div id="tasksList"></div>
+      <div class="card-head" style="margin-top:16px"><h2>Limpieza</h2><button id="btnAddClean" class="btn" type="button">＋ Limpieza</button></div>
+      <div id="cleanList"></div>
+    </details>
+    <details class="card no-print">
+      <summary><strong>⚙️ Ajustar vista y horas</strong></summary>
+      <div class="grid2" style="margin-top:12px">
+        <label class="check"><input id="optAux" type="checkbox" checked> Mostrar Sala Auxiliar</label>
+        <label class="check"><input id="optMain" type="checkbox" checked> Mostrar Sala Principal</label>
+        <label class="check"><input id="optDesc" type="checkbox" checked> Mostrar descripciones</label>
+        <label class="check"><input id="optTimes" type="checkbox" checked> Mostrar horas calculadas</label>
+        <label class="field"><span>Formato de hora</span>
+          <select id="optTimeFmt"><option value="12">12 horas (7:30 p. m.)</option><option value="24">24 horas (19:30)</option></select>
+        </label>
+        <label class="field"><span>Hora de inicio (todas las semanas)</span><input id="optStart" type="time"></label>
+      </div>
+    </details>
+    <div id="slipsArea"></div>
   </section>
 
   <!-- PUBLICADORES -->
@@ -202,10 +228,20 @@
     <div id="rolePreview"></div>
   </section>
 
+  <!-- HISTORIAL -->
+  <section id="tab-historial" class="panel">
+    <div class="card no-print">
+      <h2>Historial de asignaciones</h2>
+      <p class="hint">Se arma solo con los programas guardados: quién ha tenido cada parte y tarea, y cuándo.</p>
+      <label class="field"><span>Buscar por participante o asignación</span><input id="historySearch" type="text" placeholder="Ej.: Mario, lectura, micrófonos…"></label>
+    </div>
+    <div class="card"><div id="historyList"></div></div>
+  </section>
+
   <!-- VISTA PREVIA -->
   <section id="tab-vista" class="panel">
     <div class="card no-print">
-      <h2>Estilo del programa</h2>
+      <h2>Diseño de hoja</h2><p class="hint">Cuatro diseños para la hoja del programa. El diseño elegido se usa en la hoja principal y en la imagen.</p>
       <div class="styles" id="stylePicker">
         <button data-style="clasico" type="button">Clásico</button>
         <button data-style="bloques" type="button">Por bloques</button>

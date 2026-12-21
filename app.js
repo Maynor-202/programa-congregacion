@@ -3,6 +3,14 @@
 const STORE_KEY = 'programaCongregacion_v1';
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
 const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
+const SECTION_BAR = {
+  'Tesoros de la Biblia': 'bar-tesoros',
+  'Seamos mejores maestros': 'bar-maestros',
+  'Nuestra vida cristiana': 'bar-vida',
+  'Discurso público': 'bar-tesoros',
+  'Estudio de La Atalaya': 'bar-vida',
+  'Tareas técnicas': 'bar-maestros'
+};
 const DEFAULT_CATEGORIES = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Hermanas', 'Jóvenes'];
 
 
@@ -166,7 +174,7 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function part(section, title, minutes, category) {
-  return { id: uid(), section, title, minutes: minutes || 0, category: category || 'Todos', personId: '', assistantId: '' };
+  return { id: uid(), section, title, minutes: minutes || 0, category: category || 'Todos', personId: '', assistantId: '', auxPersonId: '', auxAssistantId: '', note: '' };
 }
 function templateParts(template) {
   if (template === 'finde') return [
@@ -214,14 +222,14 @@ function defaultParts() { return templateParts('vida'); }
 
 function newProgram(title, template, weekStart) {
   template = TEMPLATES[template] ? template : 'vida';
-  return { id: uid(), title: title || 'Programa de la semana', date: weekStart || '', weekStart: weekStart || '', template, congregation: 'Pueblo Nuevo', parts: templateParts(template) };
+  return { id: uid(), title: title || 'Programa de la semana', date: weekStart || '', weekStart: weekStart || '', template, congregation: 'Pueblo Nuevo', reading: '', startTime: '', parts: templateParts(template), tasks: defaultTasks(template), cleaning: defaultCleaning() };
 }
 
 /* Responsabilidades: listas propias, editables y asignables. semana: 0=mensual, 1-4. */
 const ROLE_INFO = {
-  coordinador: { name: 'Coordinador del cuerpo de ancianos', hint: 'Supervisa acomodadores, coordinador de discursos públicos, audio y video, presidentes del discurso público, lectores de La Atalaya y anuncios.' },
-  secretario: { name: 'Secretario', hint: 'Archivos, informes de servicio, tarjetas de publicador e informe mensual de la congregación.' },
-  servicio: { name: 'Superintendente de servicio', hint: 'Reuniones para el servicio del campo, grupos de predicación, territorios y publicaciones.' }
+  coordinador: { name: 'Coordinador del cuerpo de ancianos', hint: 'Programa y asignaciones: presidentes del discurso público, lectores de La Atalaya, rotación e historial. Supervisa acomodadores, discursos públicos, audio y video y anuncios.' },
+  secretario: { name: 'Secretario', hint: 'Participantes y respaldo: registro de publicadores, copia de seguridad, archivos, informes de servicio, tarjetas de publicador e informe mensual.' },
+  servicio: { name: 'Superintendente de servicio', hint: 'Tareas, limpieza y grupos: reuniones para el servicio del campo, grupos de predicación, territorios y publicaciones.' }
 };
 function roleTask(title, detail, week) { return { id: uid(), title, detail: detail || '', week: week || 0, personId: '', done: false }; }
 function defaultResponsibilities() {
@@ -267,6 +275,16 @@ function ensureState(st) {
   if (!st.monthStart) st.monthStart = '';
   if (!TEMPLATES[st.monthTemplate]) st.monthTemplate = 'vida';
   if (!ROLE_INFO[st.currentRole]) st.currentRole = 'coordinador';
+  if (!st.viewMode) st.viewMode = 'entre';
+  if (!st.showWeeks) st.showWeeks = { w1: true, w2: false };
+  if (!st.viewOpts) st.viewOpts = { aux: true, main: true, desc: true, times: true, fmt: '12', start: '19:30' };
+  (st.programs || []).forEach((pr) => {
+    if (!Array.isArray(pr.tasks)) pr.tasks = defaultTasks(pr.template);
+    if (!Array.isArray(pr.cleaning)) pr.cleaning = defaultCleaning();
+    if (pr.reading === undefined) pr.reading = '';
+    if (pr.startTime === undefined) pr.startTime = '';
+    (pr.parts || []).forEach((x) => { if (x.auxPersonId === undefined) x.auxPersonId = ''; if (x.auxAssistantId === undefined) x.auxAssistantId = ''; if (x.note === undefined) x.note = ''; });
+  });
   return st;
 }
 
@@ -296,8 +314,9 @@ function publisherName(id) { const p = state.publishers.find((x) => x.id === id)
 function repeatedIds(prog) {
   const count = {};
   prog.parts.forEach((part) => {
-    [part.personId, part.assistantId].forEach((id) => { if (id) count[id] = (count[id] || 0) + 1; });
+    [part.personId, part.assistantId, part.auxPersonId, part.auxAssistantId].forEach((id) => { if (id) count[id] = (count[id] || 0) + 1; });
   });
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId) count[t.personId] = (count[t.personId] || 0) + 1; });
   return new Set(Object.keys(count).filter((id) => count[id] > 1));
 }
 
@@ -340,6 +359,10 @@ function renderParts() {
         '<select data-field="personId" aria-label="Asignado">' + personOptions(part.personId, part.category) + '</select>' +
         '<select data-field="assistantId" aria-label="Ayudante">' + personOptions(part.assistantId, 'Todos') + '</select>' +
       '</div>' +
+      (isSalaPart(part) ? '<div class="part-grid" style="margin-top:8px"><span class="hint">Sala Auxiliar</span>' +
+        '<select data-field="auxPersonId" aria-label="Sala Auxiliar, participante">' + personOptions(part.auxPersonId, part.category) + '</select>' +
+        '<select data-field="auxAssistantId" aria-label="Sala Auxiliar, ayudante">' + personOptions(part.auxAssistantId, 'Todos') + '</select>' +
+        '<input data-field="note" type="text" value="' + esc(part.note || '') + '" placeholder="Nota / descripción" aria-label="Nota"></div>' : '') +
       '<div class="part-actions">' +
         '<button class="icon-btn" data-act="up" type="button" ' + (i === 0 ? 'disabled' : '') + '>↑ Subir</button>' +
         '<button class="icon-btn" data-act="down" type="button" ' + (i === prog.parts.length - 1 ? 'disabled' : '') + '>↓ Bajar</button>' +
@@ -713,7 +736,7 @@ $('btnApplyTemplate').addEventListener('click', () => {
 $('btnDuplicate').addEventListener('click', () => {
   const copy = JSON.parse(JSON.stringify(program()));
   copy.id = uid(); copy.title = (copy.title || 'Programa') + ' (copia)';
-  copy.parts.forEach((part) => { part.id = uid(); });
+  copy.parts.forEach((part) => { part.id = uid(); }); (copy.tasks || []).concat(copy.cleaning || []).forEach((t) => { t.id = uid(); });
   state.programs.push(copy); state.currentProgramId = copy.id; save(); renderAll();
 });
 $('btnDeleteProgram').addEventListener('click', () => {
@@ -729,7 +752,7 @@ $('btnAddPart').addEventListener('click', () => {
 });
 $('btnAuto').addEventListener('click', autoAssign);
 $('btnClearAssign').addEventListener('click', () => {
-  program().parts.forEach((p) => { p.personId = ''; p.assistantId = ''; });
+  program().parts.forEach((p) => { p.personId = ''; p.assistantId = ''; p.auxPersonId = ''; p.auxAssistantId = ''; });
   save(); renderParts(); renderPreview();
 });
 
@@ -739,7 +762,7 @@ $('partsList').addEventListener('input', (e) => {
   const field = e.target.dataset.field;
   part[field] = field === 'minutes' ? Number(e.target.value) || 0 : e.target.value;
   save();
-  if (field === 'category' || field === 'personId' || field === 'assistantId' || field === 'section') renderParts();
+  if (field === 'category' || field === 'personId' || field === 'assistantId' || field === 'auxPersonId' || field === 'auxAssistantId' || field === 'section') renderParts();
   renderPreview();
 });
 $('partsList').addEventListener('click', (e) => {
@@ -767,7 +790,10 @@ $('publisherList').addEventListener('click', (e) => {
   state.programs.forEach((pr) => pr.parts.forEach((part) => {
     if (part.personId === btn.dataset.delPub) part.personId = '';
     if (part.assistantId === btn.dataset.delPub) part.assistantId = '';
+    if (part.auxPersonId === btn.dataset.delPub) part.auxPersonId = '';
+    if (part.auxAssistantId === btn.dataset.delPub) part.auxAssistantId = '';
   }));
+  state.programs.forEach((pr) => (pr.tasks || []).concat(pr.cleaning || []).forEach((t) => { if (t.personId === btn.dataset.delPub) t.personId = ''; }));
   Object.values(state.responsibilities).forEach((list) => list.forEach((t) => { if (t.personId === btn.dataset.delPub) t.personId = ''; }));
   save(); renderPublishers(); renderParts(); renderPreview();
 });
@@ -844,7 +870,7 @@ $('backupFile').addEventListener('change', (e) => {
       responsibilities: datos.responsibilities,
       monthStart: datos.monthStart || '',
       monthTemplate: datos.monthTemplate || 'vida',
-      currentRole: datos.currentRole || 'coordinador'
+      currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts
     });
     if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
     ensureSeedMembers(state);
@@ -879,10 +905,10 @@ $('roleTasks').addEventListener('click', (e) => {
   save(); renderRoles();
 });
 function printMode(mode) {
-  document.body.classList.remove('print-month', 'print-role');
+  document.body.classList.remove('print-month', 'print-role', 'print-sheet', 'print-slips');
   if (mode) document.body.classList.add(mode);
   window.print();
-  setTimeout(() => document.body.classList.remove('print-month', 'print-role'), 500);
+  setTimeout(() => document.body.classList.remove('print-month', 'print-role', 'print-sheet', 'print-slips'), 500);
 }
 $('btnPrintMonth').addEventListener('click', () => printMode('print-month'));
 $('btnPrintRole').addEventListener('click', () => printMode('print-role'));
@@ -896,3 +922,282 @@ renderAll();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/* ===== Modelo hoja imprimible: entre semana / fin de semana ===== */
+function defaultTasks(template) {
+  const t = (title) => ({ id: uid(), title, personId: '', group: '' });
+  const base = ['Audio', 'Plataforma', 'Zoom / Telegram', 'Acomodador', 'Hospitalidad', 'Vídeo', 'Auditorio', 'Llaves', 'Micrófonos', 'Puerta'];
+  return base.map(t);
+}
+function defaultCleaning() {
+  return ['Limpieza ligera', 'Limpieza mensual', 'Limpieza a fondo', 'Limpieza mayor']
+    .map((title) => ({ id: uid(), title, personId: '', group: '' }));
+}
+function isSalaPart(part) {
+  return part.section === 'Seamos mejores maestros' || /lectura de la biblia/i.test(part.title || '');
+}
+function modeTemplate() { return state.viewMode === 'finde' ? 'finde' : 'vida'; }
+function sortedPrograms(template) {
+  return state.programs.filter((p) => p.template === template)
+    .slice().sort((a, b) => String(a.weekStart || a.date || '').localeCompare(String(b.weekStart || b.date || '')) || String(a.title).localeCompare(String(b.title)));
+}
+function fmtTime(mins) {
+  mins = ((mins % 1440) + 1440) % 1440;
+  const h = Math.floor(mins / 60), m = String(mins % 60).padStart(2, '0');
+  if (state.viewOpts.fmt === '24') return String(h).padStart(2, '0') + ':' + m;
+  const ap = h < 12 ? 'a. m.' : 'p. m.';
+  return (h % 12 || 12) + ':' + m + ' ' + ap;
+}
+function startMins(prog) {
+  const v = prog.startTime || state.viewOpts.start || '19:30';
+  const m = /^(\d{1,2}):(\d{2})/.exec(v);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 19 * 60 + 30;
+}
+function nameHTML(prog, id, repeated) {
+  if (!id) return '<span class="unassigned">Sin asignar</span>';
+  return '<span' + (repeated.has(id) ? ' class="rep"' : '') + '>' + esc(publisherName(id)) + '</span>';
+}
+function pairHTML(prog, pid, aid, repeated) {
+  let h = nameHTML(prog, pid, repeated);
+  if (aid) h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated) + '</span>';
+  return h;
+}
+function taskWhoHTML(t, repeated) {
+  if (t.group) return 'Grupo ' + esc(t.group);
+  return nameHTML(null, t.personId, repeated);
+}
+function sheetHTML(prog) {
+  const repeated = repeatedIds(prog);
+  const opts = state.viewOpts;
+  let clock = startMins(prog);
+  const d = parseDate(prog.weekStart || prog.date);
+  const monthName = d ? d.toLocaleDateString('es', { month: 'long', year: 'numeric' }) : '';
+  const weekStrip = prog.template === 'finde'
+    ? (prog.date ? 'Domingo ' + parseDate(prog.date).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : (prog.title || 'Fin de semana'))
+    : ((d ? weekRangeLabel(mondayOf(d)) : (prog.title || 'Semana')) + (prog.reading ? ' · ' + prog.reading : ''));
+  let body = '';
+  orderedSections(prog).forEach((sec) => {
+    const parts = prog.parts.filter((x) => x.section === sec);
+    if (!parts.length) return;
+    if (sec !== 'Apertura' && sec !== 'Cierre') {
+      body += '<div class="sec-bar ' + (SECTION_BAR[sec] || 'bar-tesoros') + '">' + esc(sec) + '</div>';
+    }
+    const salaHead = parts.some(isSalaPart) && (opts.aux || opts.main);
+    if (salaHead) {
+      body += '<div class="sala-head"><span></span>' +
+        (opts.aux ? '<span>Sala Auxiliar</span>' : '') +
+        (opts.main ? '<span>Sala Principal</span>' : '') + '</div>';
+    }
+    parts.forEach((part) => {
+      const time = opts.times && part.minutes ? '<span class="clock">[' + fmtTime(clock) + ']</span> ' : '';
+      if (part.minutes) clock += Number(part.minutes) || 0;
+      const desc = opts.desc && part.note ? '<div class="desc">' + esc(part.note) + '</div>' : '';
+      const title = '<span class="t">' + time + esc(part.title) +
+        (part.minutes ? ' <span class="mins">(' + esc(part.minutes) + ' min.)</span>' : '') + desc + '</span>';
+      if (isSalaPart(part) && (opts.aux || opts.main)) {
+        body += '<div class="line sala">' + title +
+          (opts.aux ? '<span class="who">' + pairHTML(prog, part.auxPersonId, part.auxAssistantId, repeated) + '</span>' : '') +
+          (opts.main ? '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated) + '</span>' : '') + '</div>';
+      } else {
+        body += '<div class="line">' + title + '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated) + '</span></div>';
+      }
+    });
+  });
+  const listBlock = (title, list) => !list || !list.length ? '' :
+    '<div class="sec-bar bar-tareas">' + title + '</div><div class="task-grid">' +
+    list.map((t) => '<div class="line"><span class="t">' + esc(t.title) + '</span><span class="who">' + taskWhoHTML(t, repeated) + '</span></div>').join('') + '</div>';
+  body += listBlock('Tareas', prog.tasks);
+  body += listBlock('Limpieza', prog.cleaning);
+  const head = '<div class="sheet-top"><span class="sheet-month">' + esc(monthName) + '</span>' +
+    '<span class="sheet-cong">' + esc(prog.congregation || 'Pueblo Nuevo') + '</span></div>' +
+    '<h2>' + esc(prog.template === 'finde' ? 'Fin de Semana' : 'Vida y Ministerio') + '</h2>' +
+    '<div class="week-strip">' + esc(weekStrip) + (opts.times ? ' · Inicio ' + fmtTime(startMins(prog)) : '') + '</div>';
+  if (state.style === 'ilustrado') return '<div class="sheet ilustrado"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
+  return '<div class="sheet ' + state.style + '">' + head + body + '</div>';
+}
+function visibleSheetPrograms() {
+  const list = sortedPrograms(modeTemplate());
+  const cur = list.find((p) => p.id === state.currentProgramId) || list[0] || program();
+  const idx = list.indexOf(cur);
+  const out = [];
+  if (state.showWeeks.w1 && cur) out.push(cur);
+  if (state.showWeeks.w2) { const next = list[idx + 1]; if (next) out.push(next); }
+  return out.length ? out : [cur];
+}
+function renderMainSheet() {
+  const el = $('mainSheet'); if (!el) return;
+  $('segEntre').classList.toggle('active', state.viewMode !== 'finde');
+  $('segFinde').classList.toggle('active', state.viewMode === 'finde');
+  $('showWeek1').checked = !!state.showWeeks.w1;
+  $('showWeek2').checked = !!state.showWeeks.w2;
+  const progs = visibleSheetPrograms();
+  el.innerHTML = progs.map(sheetHTML).join('') +
+    (state.showWeeks.w2 && progs.length < 2 ? '<p class="hint no-print">No hay una segunda semana creada de este tipo. Crea la siguiente con «Nuevo con plantilla» o en Mes · 4 semanas.</p>' : '');
+}
+function renderTaskEditors() {
+  const prog = program();
+  const row = (t, kind) => '<div class="task-row" data-kind="' + kind + '" data-id="' + t.id + '">' +
+    '<input data-tfield="title" type="text" value="' + esc(t.title) + '" aria-label="Tarea">' +
+    '<select data-tfield="personId" aria-label="Asignado">' + personOptions(t.personId, 'Todos') + '</select>' +
+    '<select data-tfield="group" aria-label="Grupo">' + '<option value="">Persona</option>' +
+      [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '"' + (Number(t.group) === g ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select>' +
+    '<button class="icon-btn" type="button" data-del-taskrow="' + t.id + '">Borrar</button></div>';
+  if ($('tasksList')) $('tasksList').innerHTML = (prog.tasks || []).map((t) => row(t, 'tasks')).join('') || '<p class="empty">Sin tareas.</p>';
+  if ($('cleanList')) $('cleanList').innerHTML = (prog.cleaning || []).map((t) => row(t, 'cleaning')).join('') || '<p class="empty">Sin limpieza.</p>';
+}
+function renderViewOpts() {
+  const o = state.viewOpts;
+  if (!$('optAux')) return;
+  $('optAux').checked = !!o.aux; $('optMain').checked = !!o.main;
+  $('optDesc').checked = !!o.desc; $('optTimes').checked = !!o.times;
+  $('optTimeFmt').value = o.fmt || '12'; $('optStart').value = o.start || '19:30';
+  const prog = program();
+  $('programReading').value = prog.reading || '';
+  $('programStart').value = prog.startTime || '';
+}
+function historyEntries() {
+  const out = [];
+  state.programs.slice().sort((a, b) => String(a.weekStart || a.date || '').localeCompare(String(b.weekStart || b.date || ''))).forEach((prog) => {
+    const when = prog.title || prog.weekStart || prog.date || '';
+    prog.parts.forEach((part) => {
+      [['personId', 'Sala Principal'], ['assistantId', 'Ayudante'], ['auxPersonId', 'Sala Auxiliar'], ['auxAssistantId', 'Ayudante sala auxiliar']].forEach(([f, sala]) => {
+        if (part[f]) out.push({ name: publisherName(part[f]), what: part.title, sala, when, type: TEMPLATES[prog.template] || '' });
+      });
+    });
+    (prog.tasks || []).forEach((t) => { if (t.personId) out.push({ name: publisherName(t.personId), what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
+    (prog.cleaning || []).forEach((t) => { if (t.personId) out.push({ name: publisherName(t.personId), what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
+  });
+  return out;
+}
+function renderHistory() {
+  const el = $('historyList'); if (!el) return;
+  const q = ($('historySearch').value || '').toLowerCase();
+  const list = historyEntries().filter((e) => !q || (e.name + ' ' + e.what + ' ' + e.when).toLowerCase().includes(q));
+  el.innerHTML = list.length ? list.slice().reverse().map((e) =>
+    '<div class="line hist-line"><span class="t"><strong>' + esc(e.name) + '</strong> — ' + esc(e.what) +
+    (e.sala ? ' · ' + esc(e.sala) : '') + '</span><span class="who">' + esc(e.when) + '</span></div>').join('')
+    : '<p class="empty">Todavía no hay asignaciones en el historial.</p>';
+}
+function renderSlips() {
+  const prog = program();
+  const slips = [];
+  prog.parts.forEach((part) => {
+    if (part.personId) slips.push({ name: publisherName(part.personId), asst: publisherName(part.assistantId), what: part.title, sala: isSalaPart(part) ? 'Sala Principal' : '', note: part.note || '' });
+    if (part.auxPersonId) slips.push({ name: publisherName(part.auxPersonId), asst: publisherName(part.auxAssistantId), what: part.title, sala: 'Sala Auxiliar', note: part.note || '' });
+  });
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
+    if (t.personId) slips.push({ name: publisherName(t.personId), asst: '', what: t.title, sala: '', note: '' });
+  });
+  const date = weekLabel(prog) || prog.title || '';
+  $('slipsArea').innerHTML = '<div class="slips-sheet"><h2 style="text-align:center">Hojas de asignación</h2>' +
+    '<p class="hint no-print">Cuatro por página al imprimir. <button class="btn btn-primary" type="button" id="btnPrintSlips">Imprimir hojas</button></p>' +
+    '<div class="slips-grid">' + (slips.length ? slips.map((s) =>
+      '<div class="slip"><div class="slip-head">Asignación · ' + esc(prog.congregation || 'Pueblo Nuevo') + '</div>' +
+      '<p><strong>Nombre:</strong> ' + esc(s.name) + '</p>' +
+      (s.asst ? '<p><strong>Ayudante:</strong> ' + esc(s.asst) + '</p>' : '') +
+      '<p><strong>Fecha:</strong> ' + esc(date) + '</p>' +
+      '<p><strong>Asignación:</strong> ' + esc(s.what) + '</p>' +
+      (s.sala ? '<p><strong>Sala:</strong> ' + esc(s.sala) + '</p>' : '') +
+      (s.note ? '<p><strong>Nota:</strong> ' + esc(s.note) + '</p>' : '') + '</div>').join('')
+      : '<p class="empty">Asigna personas primero y aquí saldrán sus hojas.</p>') + '</div></div>';
+  const b = $('btnPrintSlips');
+  if (b) b.addEventListener('click', () => printMode('print-slips'));
+  $('slipsArea').scrollIntoView({ behavior: 'smooth' });
+}
+function rotateTasks() {
+  const list = sortedPrograms(modeTemplate());
+  const withTasks = list.filter((p) => (p.tasks || []).length || (p.cleaning || []).length);
+  if (withTasks.length < 2) { alert('Para rotar necesitas al menos 2 semanas creadas de este tipo. Créalas en Mes · 4 semanas.'); return; }
+  if (!confirm('Se rotan las personas y grupos de Tareas y Limpieza entre las ' + withTasks.length + ' semanas de este tipo (cada semana recibe los de la anterior). ¿Continuar?')) return;
+  const snap = withTasks.map((p) => JSON.parse(JSON.stringify({ tasks: p.tasks || [], cleaning: p.cleaning || [] })));
+  withTasks.forEach((p, i) => {
+    const src = snap[(i + snap.length - 1) % snap.length];
+    const apply = (dst, srcList) => (dst || []).forEach((t, j) => {
+      const s = srcList.find((x) => x.title === t.title) || srcList[j];
+      if (s) { t.personId = s.personId || ''; t.group = s.group || ''; }
+    });
+    apply(p.tasks, src.tasks); apply(p.cleaning, src.cleaning);
+  });
+  save(); renderAll();
+  alert('Tareas y limpieza rotadas entre semanas.');
+}
+function setMode(mode) {
+  state.viewMode = mode;
+  const tpl = modeTemplate();
+  const list = sortedPrograms(tpl);
+  if (list.length && !list.some((p) => p.id === state.currentProgramId)) state.currentProgramId = list[0].id;
+  if (!list.length) {
+    const p = newProgram(mode === 'finde' ? 'Fin de semana' : 'Programa de la semana', tpl);
+    p.congregation = program().congregation || 'Pueblo Nuevo';
+    state.programs.push(p); state.currentProgramId = p.id;
+  }
+  save(); renderAll();
+}
+/* Sobrescribe la vista previa: la hoja nueva manda en principal y diseño */
+function previewHTML() { return sheetHTML(program()); }
+function renderPreview() {
+  if ($('preview')) $('preview').innerHTML = previewHTML();
+  document.querySelectorAll('#stylePicker button').forEach((b) => b.classList.toggle('active', b.dataset.style === state.style));
+  renderWarnings(); renderMainSheet();
+}
+function renderAll() {
+  renderProgramFields(); renderPublishers(); renderPreview(); renderMonth(); renderRoles();
+  renderTaskEditors(); renderViewOpts(); renderHistory();
+}
+if ($('segEntre')) {
+  $('segEntre').addEventListener('click', () => setMode('entre'));
+  $('segFinde').addEventListener('click', () => setMode('finde'));
+  $('showWeek1').addEventListener('change', (e) => { state.showWeeks.w1 = e.target.checked; save(); renderMainSheet(); });
+  $('showWeek2').addEventListener('change', (e) => { state.showWeeks.w2 = e.target.checked; save(); renderMainSheet(); });
+  $('btnPrintSheet').addEventListener('click', () => printMode('print-sheet'));
+  $('btnPngSheet').addEventListener('click', downloadPNG);
+  $('btnSlips').addEventListener('click', renderSlips);
+  $('btnRotate').addEventListener('click', rotateTasks);
+  $('btnAuto2').addEventListener('click', autoAssign);
+  $('programReading').addEventListener('input', (e) => { program().reading = e.target.value; save(); renderMainSheet(); });
+  $('programStart').addEventListener('change', (e) => { program().startTime = e.target.value; save(); renderMainSheet(); });
+  $('btnAddTask').addEventListener('click', () => { program().tasks.push({ id: uid(), title: 'Tarea personalizada', personId: '', group: '' }); save(); renderTaskEditors(); renderMainSheet(); });
+  $('btnAddClean').addEventListener('click', () => { program().cleaning.push({ id: uid(), title: 'Limpieza', personId: '', group: '' }); save(); renderTaskEditors(); renderMainSheet(); });
+  const taskInput = (e) => {
+    const wrap = e.target.closest('.task-row'); if (!wrap) return;
+    const list = program()[wrap.dataset.kind] || [];
+    const t = list.find((x) => x.id === wrap.dataset.id); if (!t) return;
+    t[e.target.dataset.tfield] = e.target.value;
+    save(); renderMainSheet(); renderWarnings();
+  };
+  $('tasksList').addEventListener('input', taskInput);
+  $('cleanList').addEventListener('input', taskInput);
+  const taskClick = (e) => {
+    const btn = e.target.closest('[data-del-taskrow]'); if (!btn) return;
+    const wrap = e.target.closest('.task-row');
+    program()[wrap.dataset.kind] = program()[wrap.dataset.kind].filter((x) => x.id !== btn.dataset.delTaskrow);
+    save(); renderTaskEditors(); renderMainSheet();
+  };
+  $('tasksList').addEventListener('click', taskClick);
+  $('cleanList').addEventListener('click', taskClick);
+  const opt = (id, key, isCheck) => $(id).addEventListener('change', (e) => {
+    state.viewOpts[key] = isCheck ? e.target.checked : e.target.value; save(); renderMainSheet();
+  });
+  opt('optAux', 'aux', true); opt('optMain', 'main', true); opt('optDesc', 'desc', true);
+  opt('optTimes', 'times', true); opt('optTimeFmt', 'fmt'); opt('optStart', 'start');
+  $('historySearch').addEventListener('input', renderHistory);
+  document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
+    if (tab.dataset.tab === 'historial') renderHistory();
+    if (tab.dataset.tab === 'programa') renderMainSheet();
+  }));
+  renderAll();
+}
+function renderProgramSelect() {
+  const tpl = program() && program().template === 'tecnicas' ? 'tecnicas' : modeTemplate();
+  const list = sortedPrograms(tpl);
+  const show = list.length ? list : state.programs;
+  $('programSelect').innerHTML = show
+    .map((p) => '<option value="' + p.id + '"' + (p.id === state.currentProgramId ? ' selected' : '') + '>' + esc(p.title || 'Sin título') + '</option>')
+    .join('');
+}
+if ($('programSelect')) $('programSelect').addEventListener('change', () => {
+  const p = program();
+  if (p.template === 'finde') state.viewMode = 'finde';
+  if (p.template === 'vida') state.viewMode = 'entre';
+  save(); renderAll();
+});

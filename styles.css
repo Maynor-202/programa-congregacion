@@ -130,3 +130,56 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font
   .week-box h3{font-size:14px}.month-sheet h2{font-size:20px}
   .role-grid{grid-template-columns:repeat(4,1fr)}
 }
+
+/* ===== Hoja imprimible estilo programa semanal ===== */
+.segmented{display:flex;background:#e3ebee;border-radius:12px;padding:4px;margin-bottom:12px}
+.segmented button{flex:1;border:0;background:transparent;padding:12px;border-radius:9px;font-size:16px;cursor:pointer;color:var(--muted)}
+.segmented button.active{background:#fff;color:var(--teal-dark);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.actionbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.check{display:inline-flex;align-items:center;gap:7px;font-size:15px}
+.check input{width:auto}
+.weekbar{padding:12px 16px}
+details.card summary{cursor:pointer;font-size:16px;color:var(--teal-dark)}
+#mainSheet .sheet{margin-bottom:18px}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:14px;text-transform:capitalize}
+.sheet-cong{text-transform:uppercase;letter-spacing:.04em}
+.week-strip{background:#eef3f5;border:1px solid #d5e2e7;border-radius:8px;text-align:center;padding:8px;margin:8px 0 14px;font-weight:600;color:var(--teal-dark)}
+.sec-bar{color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:14px;padding:7px 12px;border-radius:6px;margin:16px 0 6px}
+.bar-tesoros{background:#5b7a8c}
+.bar-maestros{background:#b8860b}
+.bar-vida{background:#7a1f2b}
+.bar-tareas{background:#4a6b5d}
+.sheet .clock{color:var(--muted);font-size:13px;white-space:nowrap}
+.sheet .desc{color:var(--muted);font-size:13px}
+.sala-head,.sheet .line.sala{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;align-items:start}
+.sala-head{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:2px 2px 4px}
+.sala-head span:nth-child(2),.sala-head span:nth-child(3){text-align:right}
+.sheet .line.sala .who{white-space:normal}
+.task-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.task-row{display:grid;grid-template-columns:1fr 1fr 130px auto;gap:8px;margin-bottom:8px}
+.hist-line{padding:8px 2px;border-bottom:1px dotted #d8d8d8}
+.slips-sheet{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+.slips-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.slip{border:1px dashed #9db8c0;border-radius:10px;padding:16px;break-inside:avoid}
+.slip p{margin:5px 0}
+.slip-head{font-weight:700;color:var(--teal-dark);border-bottom:2px solid var(--teal);padding-bottom:6px;margin-bottom:10px}
+@media(max-width:640px){
+  .sala-head,.sheet .line.sala{grid-template-columns:1fr 1fr}
+  .sala-head span:first-child{display:none}
+  .sheet .line.sala .t{grid-column:1/-1}
+  .task-grid{grid-template-columns:1fr}
+  .task-row{grid-template-columns:1fr 1fr}
+  .slips-grid{grid-template-columns:1fr}
+  .sheet{padding:20px 16px}
+  .sheet .line .who{white-space:normal}
+}
+@media print{
+  body.print-sheet #tab-programa{display:block!important}
+  body.print-sheet #tab-vista{display:none!important}
+  body.print-sheet #mainSheet .sheet{border:0;border-radius:0;page-break-after:always}
+  body.print-slips #tab-programa{display:block!important}
+  body.print-slips #tab-vista,body.print-slips #mainSheet{display:none!important}
+  body.print-slips .slips-sheet{border:0;padding:0}
+  body.print-slips .slips-grid{grid-template-columns:1fr 1fr}
+  body.print-slips .slip{min-height:118mm}
+}

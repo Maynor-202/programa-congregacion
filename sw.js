@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v4';
+const CACHE = 'programa-congregacion-v5';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
