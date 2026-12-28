@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v11-dos-meses-pagina-limpia';
+const CACHE = 'programa-congregacion-v12-s140-tema-visual';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

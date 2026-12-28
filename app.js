@@ -499,195 +499,6 @@ function repeatedIds(prog) {
 
 /* ---------- Render: programa ---------- */
 const $ = (id) => document.getElementById(id);
-
-function renderProgramSelect() {
-  $('programSelect').innerHTML = state.programs
-    .map((p) => '<option value="' + p.id + '"' + (p.id === state.currentProgramId ? ' selected' : '') + '>' + esc(p.title || 'Sin título') + '</option>')
-    .join('');
-}
-
-function personOptions(selected, category, prog, part, field) {
-  const groups = ['Ancianos', 'Siervos ministeriales', 'Publicadores', 'Publicadoras'];
-  const pool = state.publishers.filter((p) => !category || category === 'Todos' || p.category === category);
-  const opt = (p) => {
-    let why = (prog && part) ? assignmentViolation(p, prog, part, field || 'personId') : '';
-    if (!why && prog && part && needsVerify(p) && isRestrictedPart(prog, part)) why = 'por verificar';
-    const dis = why && p.id !== selected;
-    const tags = [ageLabel(p), needsVerify(p) ? '⚠ verificar' : ''].filter(Boolean).join(' · ');
-    return '<option value="' + p.id + '"' + (p.id === selected ? ' selected' : '') + (dis ? ' disabled' : '') + '>' +
-      esc(p.name) + (p.group ? ' · Grupo ' + esc(p.group) : '') + (tags ? ' · ' + esc(tags) : '') + (why ? ' — no puede esta parte' : '') + '</option>';
-  };
-  let html = '<option value="">— Sin asignar —</option>';
-  const used = new Set();
-  groups.forEach((g) => {
-    const list = pool.filter((p) => p.category === g).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-    if (!list.length) return;
-    list.forEach((p) => used.add(p.id));
-    html += '<optgroup label="' + esc(g) + '">' + list.map(opt).join('') + '</optgroup>';
-  });
-  const rest = pool.filter((p) => !used.has(p.id)).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  if (rest.length) html += '<optgroup label="Otros">' + rest.map(opt).join('') + '</optgroup>';
-  if (selected && !pool.some((p) => p.id === selected)) {
-    html += '<option value="' + selected + '" selected>' + esc(publisherName(selected)) + '</option>';
-  }
-  return html;
-}
-
-function renderParts() {
-  const prog = program();
-  const repeated = repeatedIds(prog);
-  $('partsList').innerHTML = prog.parts.map((part, i) => {
-    const isRep = repeated.has(part.personId) || repeated.has(part.assistantId);
-    const viol = ['personId','assistantId','auxPersonId','auxAssistantId'].some((f) => {
-      const pub = state.publishers.find((x) => x.id === part[f]);
-      return pub && assignmentViolation(pub, prog, part, f);
-    });
-    const catOptions = ['Todos'].concat(state.categories)
-      .map((c) => '<option' + (c === part.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
-    const secOptions = SECTIONS.map((s) => '<option' + (s === part.section ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
-    return '<div class="part' + ((isRep || viol) ? ' repeated' : '') + '" data-id="' + part.id + '">' +
-      '<div class="part-top">' +
-        '<select class="section" data-field="section" aria-label="Sección">' + secOptions + '</select>' +
-        '<input class="title" data-field="title" type="text" value="' + esc(part.title) + '" placeholder="Título de la parte" aria-label="Título">' +
-        (isRep ? '<span class="badge">Repetido</span>' : '') +
-        (viol ? '<span class="badge">No puede esta parte</span>' : '') +
-      '</div>' +
-      '<div class="part-grid">' +
-        '<input data-field="minutes" type="number" min="0" value="' + esc(part.minutes) + '" aria-label="Minutos" title="Minutos">' +
-        '<select data-field="category" aria-label="Categoría">' + catOptions + '</select>' +
-        '<select data-field="personId" aria-label="Asignado">' + personOptions(part.personId, part.category, prog, part, 'personId') + '</select>' +
-        '<select data-field="assistantId" aria-label="Ayudante">' + personOptions(part.assistantId, 'Todos', prog, part, 'assistantId') + '</select>' +
-      '</div>' +
-      (isSalaPart(part) ? '<div class="part-grid sala-grid" style="margin-top:8px"><span class="hint">Sala Auxiliar</span>' +
-        '<select data-field="auxPersonId" aria-label="Sala Auxiliar, participante">' + personOptions(part.auxPersonId, part.category, prog, part, 'auxPersonId') + '</select>' +
-        '<select data-field="auxAssistantId" aria-label="Sala Auxiliar, ayudante">' + personOptions(part.auxAssistantId, 'Todos', prog, part, 'auxAssistantId') + '</select>' +
-        '<input data-field="note" type="text" value="' + esc(part.note || '') + '" placeholder="Nota / descripción" aria-label="Nota"></div>' : '') +
-      (Object.keys(part.freeNames || {}).filter((f) => part.freeNames[f]).length
-        ? '<p class="hint">Nombre libre escrito en la hoja: ' + esc(Object.keys(part.freeNames).filter((f) => part.freeNames[f]).map((f) => part.freeNames[f]).join(', ')) + '</p>' : '') +
-      '<div class="part-actions">' +
-        '<button class="icon-btn" data-act="up" type="button" ' + (i === 0 ? 'disabled' : '') + '>↑ Subir</button>' +
-        '<button class="icon-btn" data-act="down" type="button" ' + (i === prog.parts.length - 1 ? 'disabled' : '') + '>↓ Bajar</button>' +
-        '<button class="icon-btn" data-act="del" type="button">Borrar parte</button>' +
-      '</div></div>';
-  }).join('') || '<p class="empty">No hay partes. Agrega la primera con «Agregar parte».</p>';
-  renderWarnings();
-}
-
-function renderWarnings() {
-  const prog = program();
-  const names = Array.from(repeatedIds(prog)).map(publisherName).filter(Boolean);
-  const viols = programViolations(prog);
-  let html = names.length
-    ? '⚠ Repetido en este programa: <strong>' + names.map(esc).join(', ') + '</strong>. Revisa las partes marcadas en rojo.'
-    : '';
-  if (viols.length) html += (html ? '<br>' : '') + '⛔ No puede: ' +
-    viols.map((v) => '<strong>' + esc(v.name) + '</strong> en «' + esc(v.title) + '» (' + esc(v.why) + ')').join('; ') + '.';
-  ['repeatWarning', 'repeatWarning2'].forEach((id) => { const el = $(id); el.innerHTML = html; el.hidden = !names.length; });
-}
-
-function renderProgramFields() {
-  const prog = program();
-  $('programTitle').value = prog.title || '';
-  $('programDate').value = prog.date || '';
-  $('programCong').value = prog.congregation || '';
-  if ($('templateSelect')) $('templateSelect').value = prog.template || 'vida';
-  renderProgramSelect();
-  renderParts();
-}
-
-/* ---------- Render: publicadores ---------- */
-function renderPublishers() {
-  $('pubCategory').innerHTML = state.categories.map((c) => '<option>' + esc(c) + '</option>').join('');
-  $('categoryList').innerHTML = state.categories.map((c) =>
-    '<span class="chip">' + esc(c) + '<button type="button" data-cat="' + esc(c) + '" aria-label="Borrar categoría">×</button></span>').join('');
-  const filterEl = $('pubGroupFilter');
-  const filter = filterEl ? filterEl.value : '';
-  const catFilterEl = $('pubCatFilter');
-  const catFilter = catFilterEl ? catFilterEl.value : '';
-  const groupOptions = (selected) => '<option value="">Sin grupo</option>' + [1, 2, 3, 4, 5, 6, 7]
-    .map((g) => '<option value="' + g + '"' + (Number(selected) === g ? ' selected' : '') + '>Grupo ' + g + '</option>').join('');
-  const visible = state.publishers
-    .filter((p) => !filter || Number(p.group) === Number(filter))
-    .filter((p) => !catFilter || (catFilter === 'Jóvenes' ? p.ageGroup === 'joven' : catFilter === 'Menores' ? p.ageGroup === 'menor' : p.category === catFilter))
-    .slice()
-    .sort((a, b) => ((Number(a.group) || 99) - (Number(b.group) || 99)) || a.name.localeCompare(b.name, 'es'));
-  $('publisherList').innerHTML = visible.length
-    ? visible.map((p) =>
-        '<div class="pub-row"><div class="pub-main">' +
-          '<div class="pub-name' + (p.marked ? ' marked' : '') + '">' + esc(p.name) + '</div>' +
-          '<div class="pub-cat">' + esc(p.category) + (p.sex ? ' · ' + (p.sex === 'mujer' ? 'Mujer' : 'Hombre') : ' · Sin marcar hombre/mujer') + (ageLabel(p) ? ' · ' + ageLabel(p) : '') + (needsVerify(p) ? ' · ⚠ Por verificar' : '') + (p.group ? ' · Grupo de predicación ' + esc(p.group) : '') + '</div>' +
-          '<div class="pub-controls">' +
-            '<select data-pub-cat="' + p.id + '" aria-label="Categoría de ' + esc(p.name) + '">' +
-              state.categories.map((c) => '<option' + (c === p.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
-            '</select>' +
-            '<select data-pub-sex="' + p.id + '" aria-label="Hombre o mujer, ' + esc(p.name) + '">' +
-              '<option value=""' + (!p.sex ? ' selected' : '') + '>Sin marcar</option>' +
-              '<option value="hombre"' + (p.sex === 'hombre' ? ' selected' : '') + '>Hombre</option>' +
-              '<option value="mujer"' + (p.sex === 'mujer' ? ' selected' : '') + '>Mujer</option></select>' +
-            '<select data-pub-age="' + p.id + '" aria-label="Edad de ' + esc(p.name) + '">' +
-              '<option value=""' + (!p.ageGroup ? ' selected' : '') + '>Edad sin marcar</option>' +
-              '<option value="adulto"' + (p.ageGroup === 'adulto' ? ' selected' : '') + '>Adulto</option>' +
-              '<option value="joven"' + (p.ageGroup === 'joven' ? ' selected' : '') + '>Joven</option>' +
-              '<option value="menor"' + (p.ageGroup === 'menor' ? ' selected' : '') + '>Menor</option></select>' +
-            '<select data-pub-group="' + p.id + '" aria-label="Grupo de predicación de ' + esc(p.name) + '">' + groupOptions(p.group) + '</select>' +
-          '</div></div>' +
-        '<button class="icon-btn" type="button" data-del-pub="' + p.id + '">Borrar</button></div>').join('')
-    : '<p class="empty">' + (state.publishers.length ? 'Nadie en ese grupo todavía.' : 'Todavía no hay publicadores. Agrega el primero arriba.') + '</p>';
-  const countEl = $('pubCount');
-  if (countEl) {
-    const byCat = DEFAULT_CATEGORIES.map((c) => c + ': ' + state.publishers.filter((x) => x.category === c).length).join(' · ');
-    const jovenes = state.publishers.filter((x) => x.ageGroup === 'joven').length;
-    const menores = state.publishers.filter((x) => x.ageGroup === 'menor').length;
-    countEl.textContent = state.publishers.length + ' en total · ' + byCat +
-      (jovenes ? ' · Jóvenes: ' + jovenes : '') + (menores ? ' · Menores: ' + menores : '') +
-      ((filter || catFilter) ? ' · se ven ' + visible.length : '');
-  }
-  renderVerify();
-}
-
-/* ---------- Vista previa ---------- */
-function weekLabel(prog) {
-  if (!prog.date) return '';
-  const d = new Date(prog.date + 'T12:00:00');
-  return d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-function previewHTML() {
-  const prog = program();
-  const repeated = repeatedIds(prog);
-  const who = (part) => {
-    if (!part.personId) return '<span class="unassigned">Sin asignar</span>';
-    const pubV = state.publishers.find((x) => x.id === part.personId);
-  const violV = pubV && assignmentViolation(pubV, prog, part, 'personId');
-  let h = '<span' + ((repeated.has(part.personId) || violV) ? ' class="rep"' : '') + '>' + esc(publisherName(part.personId)) + (violV ? ' ⛔' : '') + '</span>';
-    if (part.assistantId) h += ' <span class="asst">con <span' + (repeated.has(part.assistantId) ? ' class="rep"' : '') + '>' + esc(publisherName(part.assistantId)) + '</span></span>';
-    return h;
-  };
-  let body = '';
-  orderedSections(prog).forEach((sec) => {
-    const parts = prog.parts.filter((p) => p.section === sec);
-    if (!parts.length) return;
-    body += '<div class="sec"><h3>' + esc(sec) + '</h3>' + parts.map((part) =>
-      '<div class="line"><span class="t">' + esc(part.title) + (part.minutes ? ' <span class="mins">(' + esc(part.minutes) + ' min.)</span>' : '') + '</span>' +
-      '<span class="who">' + who(part) + '</span></div>').join('') + '</div>';
-  });
-  const head = (prog.congregation ? '<div class="cong">' + esc(prog.congregation) + '</div>' : '') +
-    '<h2>' + esc(TEMPLATES[prog.template] || 'Vida y Ministerio') + '</h2><p class="week">' + esc(prog.title || '') + (weekLabel(prog) ? ' · ' + esc(weekLabel(prog)) : '') + '</p>';
-  if (state.style === 'ilustrado') {
-    return '<div class="sheet ilustrado"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
-  }
-  return '<div class="sheet ' + state.style + '">' + head + body + '</div>';
-}
-
-function renderPreview() {
-  $('preview').innerHTML = previewHTML();
-  document.querySelectorAll('#stylePicker button').forEach((b) => b.classList.toggle('active', b.dataset.style === state.style));
-  renderWarnings();
-}
-
-function renderAll() { renderProgramFields(); renderPublishers(); renderPreview(); renderMonth(); renderRoles(); }
-
-
 function orderedSections(prog) {
   const present = [];
   prog.parts.forEach((p) => { if (!present.includes(p.section)) present.push(p.section); });
@@ -892,314 +703,6 @@ async function autoAssignGuideMonths(infos, label) {
   alert('Asignación automática lista (' + label + '): ' + totF + ' de ' + totT + ' asignadas.' +
     (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. No se usaron en partes restringidas; están en Publicadores, tarjeta «Verificar».' : ''));
 }
-/* Título corto solo para la hoja del mes (el dato guardado no cambia),
-   para que el mes completo quepa en una página impresa. */
-function shortMonthTitle(title) {
-  return String(title || '')
-    .replace(/Estudio bíblico de la congregación/g, 'Estudio bíblico')
-    .replace(/Conductor de La Atalaya/g, 'Conductor Atalaya')
-    .replace(/Lector de La Atalaya/g, 'Lector Atalaya')
-    .replace(/Palabras de introducción/g, 'Introducción')
-    .replace(/Palabras de conclusión/g, 'Conclusión')
-    .replace(/Busquemos perlas escondidas/g, 'Perlas escondidas')
-    .replace(/Discursante y congregación/g, 'Discursante');
-}
-function plainPairHTML(prog, part, field) {
-  const asstField = field === 'auxPersonId' ? 'auxAssistantId' : 'assistantId';
-  let h = esc(slotName(part, field) || 'Sin asignar');
-  if (autoKind(prog, part) === 'maestros' || slotName(part, asstField))
-    h += ' con ' + esc(slotName(part, asstField) || 'Sin asignar');
-  return h;
-}
-function compactTasksHTML(prog, editable) {
-  const repeated = repeatedIds(prog);
-  const who = (t, kind) => editable
-    ? taskWhoHTML(t, repeated, prog, kind)
-    : esc(t.group ? 'Grupo ' + t.group : (taskName(t) || 'Sin asignar'));
-  let h = '';
-  if ((prog.tasks || []).length) {
-    h += '<div class="mp-tasks"><strong>Tareas:</strong> ' + prog.tasks.map((t) =>
-      esc(t.title) + ': ' + who(t, 'tasks')).join(' · ') + '</div>';
-  }
-  const cleaning = prog.cleaning || [];
-  if (cleaning.length) {
-    const groups = Array.from(new Set(cleaning.map((t) => Number(t.group) || 0)));
-    const allGroup = cleaning.every((t) => t.group && !t.personId && !t.freeName) && groups.length === 1;
-    h += '<div class="mp-tasks"><strong>Limpieza:</strong> ' + (allGroup
-      ? who(cleaning[0], 'cleaning')
-      : cleaning.map((t) => esc(t.title) + ': ' + who(t, 'cleaning')).join(' · ')) + '</div>';
-  }
-  return h;
-}
-function compactMeetingHTML(prog, heading, editable) {
-  const repeated = repeatedIds(prog);
-  let lines = '';
-  prog.parts.forEach((part) => {
-    const kind = autoKind(prog, part);
-    const t = normName(part.title || '');
-    if (kind === 'manual' && /cancion/.test(t)) return; /* la canción sola no necesita asignado */
-    let title = shortMonthTitle(part.title);
-    let who;
-    if (/tema del discurso/.test(t)) {
-      title = part.note ? 'Tema: ' + part.note : (t === 'tema del discurso publico' ? 'Tema del discurso: por escribir' : part.title);
-      who = '';
-    } else if (editable) {
-      who = pairHTML(prog, part.personId, part.assistantId, repeated, part, 'personId');
-      if (isSalaPart(part)) {
-        who += '<span class="mp-aux">Auxiliar: ' + pairHTML(prog, part.auxPersonId, part.auxAssistantId, repeated, part, 'auxPersonId') + '</span>';
-      }
-    } else {
-      who = plainPairHTML(prog, part, 'personId');
-      if (isSalaPart(part)) who += '<span class="mp-aux">Auxiliar: ' + plainPairHTML(prog, part, 'auxPersonId') + '</span>';
-    }
-    lines += '<div class="mp-line"><span class="mp-title">' + esc(title) +
-      (part.minutes ? ' <span class="mp-mins">(' + esc(part.minutes) + ' min.)</span>' : '') + '</span>' +
-      (who ? '<span class="mp-who">' + who + '</span>' : '') + '</div>';
-  });
-  return '<div class="mp-meeting"><h4>' + esc(heading) + '</h4>' + lines + compactTasksHTML(prog, editable) + '</div>';
-}
-/* Hoja de un mes. En la página limpia (clean) y sin modo edición no hay
-   botones ni nombres tocables: solo el programa del mes, ordenado. */
-function monthSheetHTML(info, clean) {
-  const editable = !clean || monthEditMode;
-  const status = monthStatus(info);
-  const savedTxt = status.saved
-    ? '✓ Guardado en la aplicación' + (status.saved.savedAt ? ' (' + new Date(status.saved.savedAt).toLocaleDateString('es', { day: 'numeric', month: 'long' }) + ')' : '')
-    : 'Sin guardar todavía';
-  const cols = info.weeks.map((start) => {
-    const { vida, finde } = monthWeekPrograms(fmtDate(start));
-    const head = '<h3>' + esc(shortWeekLabel(start)) + (vida && vida.reading ? ' · ' + esc(vida.reading) : '') + '</h3>';
-    if (!vida || !finde) {
-      return '<div class="mp-week">' + head + '<p class="empty">Semana sin generar.' +
-        (editable ? ' Toca «Generar y guardar este mes».' : '') + '</p></div>';
-    }
-    return '<div class="mp-week">' + head +
-      compactMeetingHTML(vida, 'Entre semana', editable) +
-      compactMeetingHTML(finde, 'Fin de semana', editable) +
-      (editable
-        ? '<p class="no-print mp-edit"><button class="btn" type="button" data-edit-program="' + vida.id + '">Editar entre semana</button> ' +
-          '<button class="btn" type="button" data-edit-program="' + finde.id + '">Editar fin de semana</button></p>'
-        : '') + '</div>';
-  }).join('');
-  const sub = info.weeks.length + ' semanas de guía · ' + esc(shortWeekLabel(info.weeks[0])) + ' a ' +
-    esc(shortWeekLabel(info.weeks[info.weeks.length - 1])) +
-    (clean && !monthEditMode ? '' : ' · 1 página impresa · ' + esc(savedTxt) + ' · asignadas ' + status.filled + ' de ' + status.total);
-  return '<div class="month-page' + (clean ? ' month-page-clean' : '') + '" data-month-start="' + info.startMonday + '" data-month-key="' + info.key + '">' +
-    '<div class="mp-cong">' + esc(program().congregation || 'Pueblo Nuevo') + '</div>' +
-    '<h2>' + esc(info.label) + '</h2>' +
-    '<p class="mp-sub">' + sub + '</p>' +
-    (editable
-      ? '<div class="row wrap no-print mp-actions">' +
-          '<button class="btn btn-primary" type="button" data-month-action="generate" data-month-start="' + info.startMonday + '">Generar y guardar este mes</button>' +
-          '<button class="btn btn-primary" type="button" data-month-action="auto" data-month-start="' + info.startMonday + '">🤖 Asignar este mes en automático</button>' +
-          '<button class="btn" type="button" data-month-action="print" data-month-start="' + info.startMonday + '">🖨️ Guardar PDF de este mes (1 página)</button>' +
-          '<button class="btn" type="button" data-month-action="png" data-month-start="' + info.startMonday + '">Descargar PNG de este mes</button>' +
-        '</div>'
-      : '') +
-    '<div class="month-page-grid" style="--weeks:' + info.weeks.length + '">' + cols + '</div></div>';
-}
-function renderMonth() {
-  const startEl = $('twoMonthsStart');
-  if (!startEl) return;
-  if (!state.twoMonthsStart) state.twoMonthsStart = fmtDate(firstMondayOfGuideMonth(new Date()));
-  /* Página independiente y limpia de un mes guardado. */
-  document.body.classList.toggle('clean-month-page', !!cleanMonthStart);
-  const card = $('twoMonthsCard');
-  if (cleanMonthStart) {
-    if (card) card.hidden = true;
-    const info = guideMonthFromStart(cleanMonthStart);
-    $('monthPreview').innerHTML =
-      '<div class="clean-month-bar no-print">' +
-        '<button class="btn" type="button" data-month-action="back">← Volver a la lista de meses</button>' +
-        '<span class="clean-month-bar-spacer"></span>' +
-        '<button class="btn" type="button" data-month-action="print" data-month-start="' + info.startMonday + '">🖨️ Imprimir / PDF</button>' +
-        '<button class="btn" type="button" data-month-action="png" data-month-start="' + info.startMonday + '">PNG</button>' +
-        '<button class="btn" type="button" data-month-action="toggle-edit">' + (monthEditMode ? '✓ Terminar de editar' : '✏️ Editar') + '</button>' +
-      '</div>' +
-      (monthEditMode ? '<p class="hint no-print" style="margin:0 0 10px">Modo edición: toca un nombre para cambiarlo (solo salen los que pueden hacer esa parte). Al terminar, la página vuelve a verse limpia.</p>' : '') +
-      monthSheetHTML(info, true);
-    return;
-  }
-  if (card) card.hidden = false;
-  startEl.value = state.twoMonthsStart;
-  const [m1, m2] = twoGuideMonths();
-  const infoEl = $('twoMonthsInfo');
-  if (infoEl) infoEl.innerHTML = 'Mes 1: <strong>' + esc(m1.label) + '</strong>, ' + m1.weeks.length + ' semana(s) (' +
-    esc(shortWeekLabel(m1.weeks[0])) + ' a ' + esc(shortWeekLabel(m1.weeks[m1.weeks.length - 1])) + '). ' +
-    'Mes 2: <strong>' + esc(m2.label) + '</strong>, ' + m2.weeks.length + ' semana(s) (' +
-    esc(shortWeekLabel(m2.weeks[0])) + ' a ' + esc(shortWeekLabel(m2.weeks[m2.weeks.length - 1])) + '). ' +
-    'Impresos: 1 página por mes, 2 páginas en total.';
-  const b1 = $('btnGenerateMonth1'), b2 = $('btnGenerateMonth2');
-  if (b1) b1.textContent = '1. Generar y guardar ' + m1.label + ' (' + m1.weeks.length + ' semanas)';
-  if (b2) b2.textContent = '2. Generar y guardar ' + m2.label + ' (' + m2.weeks.length + ' semanas)';
-  const savedEl = $('savedMonthsList');
-  if (savedEl) {
-    const saved = (state.savedMonths || []).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)));
-    savedEl.innerHTML = '<h3 style="margin:16px 0 8px;color:var(--teal-dark)">Meses guardados</h3>' +
-      '<p class="hint" style="margin:0 0 8px">Toca el nombre de un mes para abrir su página limpia, solo el programa, listo para ver, imprimir o guardar en PDF.</p>' +
-      (saved.length
-        ? saved.map((rec) =>
-            '<div class="saved-month-row">' +
-              '<button class="saved-month-name" type="button" data-month-action="reopen" data-month-start="' + rec.startMonday + '">' +
-                '<span class="saved-month-title">' + esc(rec.label) + '</span>' +
-                '<span class="saved-month-meta">' + rec.weekMondays.length + ' semana(s)' +
-                (rec.savedAt ? ' · guardado el ' + esc(new Date(rec.savedAt).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })) : '') +
-                '</span><span class="saved-month-open">Abrir ›</span></button>' +
-              '<div class="row wrap saved-month-actions">' +
-                '<button class="btn" type="button" data-month-action="auto" data-month-start="' + rec.startMonday + '">🤖 Automático</button>' +
-                '<button class="btn" type="button" data-month-action="print" data-month-start="' + rec.startMonday + '">🖨️ PDF (1 página)</button>' +
-                '<button class="btn" type="button" data-month-action="png" data-month-start="' + rec.startMonday + '">PNG</button>' +
-              '</div></div>').join('')
-        : '<p class="hint">Todavía no hay meses guardados. Genera el primer mes y quedará aquí, en la lista por nombre, para abrirlo cuando quieras.</p>');
-  }
-  $('monthPreview').innerHTML = monthSheetHTML(m1) + monthSheetHTML(m2);
-}
-function openCleanMonth(startMonday) {
-  cleanMonthStart = fmtDate(mondayOf(parseDate(startMonday) || new Date()));
-  monthEditMode = false;
-  renderMonth();
-  window.scrollTo(0, 0);
-}
-function closeCleanMonth() {
-  cleanMonthStart = '';
-  monthEditMode = false;
-  renderMonth();
-  window.scrollTo(0, 0);
-}
-function reopenSavedMonth(startMonday) { openCleanMonth(startMonday); }
-function printGuideMonth(startMonday) {
-  let sheet = document.querySelector('.month-page[data-month-start="' + startMonday + '"]');
-  if (!sheet) { openCleanMonth(startMonday); sheet = document.querySelector('.month-page[data-month-start="' + cleanMonthStart + '"]'); }
-  document.querySelectorAll('.month-page').forEach((el) => el.classList.toggle('print-target', el === sheet));
-  printMode('print-two-one');
-}
-function printBothGuideMonths() {
-  document.querySelectorAll('.month-page').forEach((el) => el.classList.remove('print-target'));
-  printMode('print-two-both');
-}
-function monthPlainLines(info) {
-  return info.weeks.map((start) => {
-    const { vida, finde } = monthWeekPrograms(fmtDate(start));
-    const entries = [{ text: shortWeekLabel(start) + (vida && vida.reading ? ' · ' + vida.reading : ''), bold: true, color: '#0b5a6b', size: 17 }];
-    const addMeeting = (prog, heading) => {
-      if (!prog) { entries.push({ text: heading + ': sin generar' }); return; }
-      entries.push({ text: heading.toUpperCase(), bold: true, color: '#08424f', size: 15 });
-      prog.parts.forEach((part) => {
-        const kind = autoKind(prog, part);
-        const t = normName(part.title || '');
-        if (kind === 'manual' && /cancion/.test(t)) return;
-        if (/tema del discurso/.test(t)) {
-          entries.push({ text: part.note ? 'Tema: ' + part.note : 'Tema del discurso: por escribir' });
-          return;
-        }
-        let who = slotName(part, 'personId') || 'Sin asignar';
-        if (slotName(part, 'assistantId')) who += ' con ' + slotName(part, 'assistantId');
-        if (isSalaPart(part)) {
-          who += ' · Auxiliar: ' + (slotName(part, 'auxPersonId') || 'Sin asignar') +
-            (slotName(part, 'auxAssistantId') ? ' con ' + slotName(part, 'auxAssistantId') : '');
-        }
-        entries.push({ text: shortMonthTitle(part.title) + ': ' + who });
-      });
-      if ((prog.tasks || []).length) {
-        entries.push({ text: 'Tareas: ' + prog.tasks.map((x) => x.title + ': ' + (x.group ? 'Grupo ' + x.group : (taskName(x) || 'Sin asignar'))).join(' · ') });
-      }
-      const cleaning = prog.cleaning || [];
-      if (cleaning.length) {
-        const allGroup = cleaning.every((x) => x.group && !x.personId && !x.freeName) &&
-          new Set(cleaning.map((x) => Number(x.group))).size === 1;
-        entries.push({ text: 'Limpieza: ' + (allGroup ? 'Grupo ' + cleaning[0].group
-          : cleaning.map((x) => x.title + ': ' + (x.group ? 'Grupo ' + x.group : (taskName(x) || 'Sin asignar'))).join(' · ')) });
-      }
-    };
-    addMeeting(vida, 'Entre semana');
-    addMeeting(finde, 'Fin de semana');
-    return entries;
-  });
-}
-function downloadGuideMonthPNG(info) {
-  const cols = monthPlainLines(info);
-  const colW = 380, pad = 30, gap = 12;
-  const W = pad * 2 + cols.length * colW + (cols.length - 1) * gap;
-  const measure = document.createElement('canvas').getContext('2d');
-  const wrap = (entry) => {
-    measure.font = (entry.bold ? 'bold ' : '') + (entry.size || 15) + 'px Arial';
-    const words = String(entry.text).split(/\s+/);
-    const lines = [];
-    let line = '';
-    words.forEach((word) => {
-      const test = line ? line + ' ' + word : word;
-      if (measure.measureText(test).width > colW - 18 && line) { lines.push(line); line = word; }
-      else line = test;
-    });
-    if (line) lines.push(line);
-    return lines.map((text) => ({ text, bold: entry.bold, color: entry.color, size: entry.size || 15 }));
-  };
-  const wrapped = cols.map((entries) => entries.flatMap(wrap));
-  const lineH = 21;
-  const H = 150 + Math.max.apply(null, wrapped.map((c) => c.length)) * lineH + 40;
-  const scale = 1.5;
-  const canvas = document.createElement('canvas');
-  canvas.width = W * scale; canvas.height = H * scale;
-  const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#08424f'; ctx.textAlign = 'center'; ctx.font = 'bold 34px Arial';
-  ctx.fillText(info.label, W / 2, 56);
-  ctx.font = '19px Arial'; ctx.fillStyle = '#666';
-  ctx.fillText((program().congregation || 'Pueblo Nuevo') + ' · ' + info.weeks.length + ' semanas · 1 página', W / 2, 90);
-  ctx.textAlign = 'left';
-  wrapped.forEach((lines, ci) => {
-    const x = pad + ci * (colW + gap);
-    let y = 138;
-    ctx.strokeStyle = '#cfdde2'; ctx.strokeRect(x - 8, 112, colW, H - 140);
-    lines.forEach((line) => {
-      ctx.fillStyle = line.color || '#1a1a1a';
-      ctx.font = (line.bold ? 'bold ' : '') + line.size + 'px Arial';
-      ctx.fillText(line.text, x, y);
-      y += lineH;
-    });
-  });
-  const slug = normName(info.label).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const a = document.createElement('a');
-  a.download = 'programa-' + slug + '.png';
-  a.href = canvas.toDataURL('image/png');
-  a.click();
-}
-
-/* ---------- Responsabilidades ---------- */
-function renderRoles(previewOnly) {
-  const sel = $('roleSelect'); if (!sel) return;
-  sel.value = state.currentRole;
-  $('roleHint').textContent = ROLE_INFO[state.currentRole].hint;
-  const tasks = state.responsibilities[state.currentRole];
-  if (!previewOnly) $('roleTasks').innerHTML = tasks.length ? tasks.map((t) =>
-    '<div class="role-task" data-task="' + t.id + '">' +
-      '<div class="role-task-grid">' +
-        '<input data-rfield="title" type="text" value="' + esc(t.title) + '" placeholder="Tarea" aria-label="Tarea">' +
-        '<input data-rfield="detail" type="text" value="' + esc(t.detail) + '" placeholder="Detalle" aria-label="Detalle">' +
-        '<select data-rfield="week" aria-label="Semana">' +
-          '<option value="0"' + (!t.week ? ' selected' : '') + '>Mensual / continuo</option>' +
-          [1,2,3,4].map((w) => '<option value="' + w + '"' + (Number(t.week) === w ? ' selected' : '') + '>Semana ' + w + '</option>').join('') +
-        '</select>' +
-        '<select data-rfield="personId" aria-label="Asignado">' + personOptions(t.personId, 'Todos') + '</select>' +
-      '</div>' +
-      '<div class="row wrap" style="margin-top:8px"><label><input data-rfield="done" type="checkbox"' + (t.done ? ' checked' : '') + ' style="width:auto"> Hecho</label>' +
-      '<button class="icon-btn" type="button" data-del-task="' + t.id + '">Borrar tarea</button></div>' +
-    '</div>').join('') : '<p class="empty">No hay tareas. Agrega la primera.</p>';
-  const weeks = monthWeeks();
-  const box = (title, list) => '<div class="week-box"><h3>' + esc(title) + '</h3>' +
-    (list.length ? list.map((t) => '<div class="line"><span class="' + (t.done ? 'done' : '') + '">' + esc(t.title) + (t.detail ? ' — ' + esc(t.detail) : '') + '</span><span class="who">' + (t.personId ? esc(publisherName(t.personId)) : '<span class="unassigned">Sin asignar</span>') + '</span></div>').join('') : '<p class="empty">Sin tareas</p>') + '</div>';
-  $('rolePreview').innerHTML = '<div class="role-sheet"><h2>' + esc(ROLE_INFO[state.currentRole].name) + '</h2>' +
-    '<p style="text-align:center;color:#666;margin:0">4 semanas · ' + esc(weekRangeLabel(weeks[0])) + '</p>' +
-    '<div class="role-grid">' + [1,2,3,4].map((w) => box('Semana ' + w + ' · ' + weeks[w-1].getDate() + '/' + (weeks[w-1].getMonth()+1), tasks.filter((t) => Number(t.week) === w))).join('') + '</div>' +
-    '<div style="margin-top:12px">' + box('Mensual / continuo', tasks.filter((t) => !Number(t.week))) + '</div></div>';
-}
-
-/* ---------- Asignación automática de verdad ----------
-   El programa detecta quién es anciano, siervo ministerial, publicador,
-   publicadora o joven/menor (marcado) y reparte todas las partes según
-   la parte y las reglas. Si tiene duda con alguien, lo manda a Verificar
-   y no lo usa en partes restringidas. Tocar un nombre en la hoja abre la
-   ventana con solo los que pueden hacer esa parte. */
 function autoKind(prog, part) {
   const t = normName(part.title || '');
   if (/tema del discurso/.test(t)) return 'manual';
@@ -1561,375 +1064,6 @@ if ($('pickerOverlay')) {
   });
 }
 
-/* ---------- Imagen PNG de alta resolución ---------- */
-function downloadPNG(progArg) {
-  const prog = progArg || program();
-  const repeated = repeatedIds(prog);
-  const scale = 3, W = 900, pad = 56;
-  const lines = [];
-  orderedSections(prog).forEach((sec) => {
-    const parts = prog.parts.filter((p) => p.section === sec);
-    if (!parts.length) return;
-    lines.push({ type: 'sec', text: sec.toUpperCase() });
-    parts.forEach((part) => {
-      const who = slotName(part, 'personId')
-        ? slotName(part, 'personId') + (slotName(part, 'assistantId') ? ' con ' + slotName(part, 'assistantId') : '')
-        : 'Sin asignar';
-      lines.push({ type: 'part', text: part.title + (part.minutes ? ' (' + part.minutes + ' min.)' : ''), who, rep: repeated.has(part.personId) || repeated.has(part.assistantId) });
-    });
-  });
-  const headH = state.style === 'ilustrado' ? 210 : 170;
-  const H = headH + lines.reduce((h, l) => h + (l.type === 'sec' ? 58 : 40), 0) + 60;
-  const canvas = document.createElement('canvas');
-  canvas.width = W * scale; canvas.height = H * scale;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(scale, scale);
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-  const accent = { clasico: '#0b5a6b', bloques: '#0b5a6b', moderno: '#0b5a6b', ilustrado: '#b97e00' }[state.style];
-  if (state.style === 'ilustrado') {
-    const g = ctx.createLinearGradient(0, 0, W, headH);
-    g.addColorStop(0, '#0b5a6b'); g.addColorStop(1, '#12809a');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, headH);
-    ctx.fillStyle = '#ffffff';
-  } else {
-    ctx.fillStyle = '#08424f';
-  }
-  ctx.textAlign = 'center';
-  let y = 58;
-  if (prog.congregation) { ctx.font = '600 19px Arial'; ctx.fillText(prog.congregation.toUpperCase(), W / 2, y); y += 14; }
-  ctx.font = 'bold 40px Arial'; ctx.fillText(TEMPLATES[prog.template] || 'Vida y Ministerio', W / 2, y + 34);
-  ctx.font = '21px Arial';
-  ctx.fillStyle = state.style === 'ilustrado' ? 'rgba(255,255,255,.9)' : '#666666';
-  ctx.fillText((prog.title || '') + (weekLabel(prog) ? ' · ' + weekLabel(prog) : ''), W / 2, y + 72);
-  y = headH + 10;
-  ctx.textAlign = 'left';
-  lines.forEach((l) => {
-    if (l.type === 'sec') {
-      y += 38;
-      if (state.style === 'bloques') { ctx.fillStyle = '#eef5f7'; ctx.fillRect(pad - 16, y - 30, W - 2 * pad + 32, 46); }
-      ctx.fillStyle = accent; ctx.font = 'bold 21px Arial';
-      ctx.fillText(l.text, pad, y);
-      if (state.style === 'clasico') { ctx.fillRect(pad, y + 10, W - 2 * pad, 2); }
-      y += 20;
-    } else {
-      y += 34;
-      ctx.fillStyle = '#1a1a1a'; ctx.font = '21px Arial';
-      ctx.fillText(l.text, pad, y);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = l.rep ? '#c62828' : (l.who === 'Sin asignar' ? '#b26a00' : '#1a1a1a');
-      ctx.font = 'bold 21px Arial';
-      ctx.fillText(l.who, W - pad, y);
-      ctx.textAlign = 'left';
-      ctx.strokeStyle = '#e4e4e4'; ctx.beginPath(); ctx.moveTo(pad, y + 12); ctx.lineTo(W - pad, y + 12); ctx.stroke();
-      y += 6;
-    }
-  });
-  const a = document.createElement('a');
-  a.download = 'programa-' + String(prog.title || prog.template || 'semana').toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-') + '.png';
-  a.href = canvas.toDataURL('image/png');
-  a.click();
-}
-
-/* ---------- Programa oficial en jw.org ---------- */
-function officialUrl() {
-  const prog = program();
-  const d = prog.date ? new Date(prog.date + 'T12:00:00') : new Date();
-  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dayNum = (date.getUTCDay() + 6) % 7;
-  date.setUTCDate(date.getUTCDate() - dayNum + 3);
-  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
-  const week = 1 + Math.round(((date - firstThursday) / 86400000 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
-  return 'https://wol.jw.org/es/wol/meetings/r4/lp-s/' + date.getUTCFullYear() + '/' + week;
-}
-
-/* ---------- Eventos ---------- */
-document.querySelectorAll('.tab').forEach((tab) => {
-  tab.addEventListener('click', () => {
-    if (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') {
-      const mode = tab.dataset.tab === 'finde' ? 'finde' : 'entre';
-      if (state.viewMode !== mode || program().template !== modeTemplate()) setMode(mode);
-    }
-    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
-    const panelId = (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') ? 'tab-programa' : 'tab-' + tab.dataset.tab;
-    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === panelId));
-    if (tab.dataset.tab === 'vista') renderPreview();
-    if (tab.dataset.tab === 'mes') renderMonth();
-    if (tab.dataset.tab === 'responsabilidades') renderRoles();
-  });
-});
-
-$('programSelect').addEventListener('change', (e) => { state.currentProgramId = e.target.value; save(); renderProgramFields(); renderPreview(); });
-$('programTitle').addEventListener('input', (e) => { program().title = e.target.value; save(); renderProgramSelect(); renderPreview(); });
-$('programDate').addEventListener('change', (e) => { program().date = e.target.value; save(); renderPreview(); });
-$('programCong').addEventListener('input', (e) => { program().congregation = e.target.value; save(); renderPreview(); });
-
-$('btnNewProgram').addEventListener('click', () => {
-  const p = newProgram('Programa de la semana', $('templateSelect').value);
-  p.congregation = program().congregation || '';
-  state.programs.push(p); state.currentProgramId = p.id; save(); renderAll();
-});
-$('btnApplyTemplate').addEventListener('click', () => {
-  const tpl = $('templateSelect').value;
-  if (!confirm('Se reemplazan las partes de este programa por la plantilla «' + TEMPLATES[tpl] + '» y se pierden las asignaciones de estas partes. ¿Continuar?')) return;
-  program().template = tpl; program().parts = templateParts(tpl);
-  save(); renderAll();
-});
-$('btnDuplicate').addEventListener('click', () => {
-  const copy = JSON.parse(JSON.stringify(program()));
-  copy.id = uid(); copy.title = (copy.title || 'Programa') + ' (copia)';
-  copy.parts.forEach((part) => { part.id = uid(); }); (copy.tasks || []).concat(copy.cleaning || []).forEach((t) => { t.id = uid(); });
-  state.programs.push(copy); state.currentProgramId = copy.id; save(); renderAll();
-});
-$('btnDeleteProgram').addEventListener('click', () => {
-  if (state.programs.length === 1) { alert('Debe quedar al menos un programa.'); return; }
-  if (!confirm('¿Borrar este programa?')) return;
-  state.programs = state.programs.filter((p) => p.id !== state.currentProgramId);
-  state.currentProgramId = state.programs[0].id; save(); renderAll();
-});
-
-$('btnAddPart').addEventListener('click', () => {
-  program().parts.push({ id: uid(), section: 'Seamos mejores maestros', title: 'Nueva parte', minutes: 5, category: 'Todos', personId: '', assistantId: '', auxPersonId: '', auxAssistantId: '', note: '', freeNames: {} });
-  save(); renderParts(); renderPreview();
-});
-$('btnAuto').addEventListener('click', autoAssign);
-if ($('btnAutoAll')) $('btnAutoAll').addEventListener('click', autoAssign);
-if ($('btnAutoWeekHome')) $('btnAutoWeekHome').addEventListener('click', () => {
-  const { vida, finde, monday } = ensureWeekPrograms(homeWeek());
-  autoAssignAll([vida, finde], weekRangeLabel(monday));
-});
-$('btnClearAssign').addEventListener('click', () => {
-  program().parts.forEach((p) => { p.personId = ''; p.assistantId = ''; p.auxPersonId = ''; p.auxAssistantId = ''; p.freeNames = {}; });
-  save(); renderParts(); renderPreview();
-});
-
-$('partsList').addEventListener('input', (e) => {
-  const wrap = e.target.closest('.part'); if (!wrap) return;
-  const part = program().parts.find((p) => p.id === wrap.dataset.id); if (!part) return;
-  const field = e.target.dataset.field;
-  if (['personId','assistantId','auxPersonId','auxAssistantId'].includes(field) && e.target.value) {
-    const pub = state.publishers.find((x) => x.id === e.target.value);
-    const why = pub && assignmentViolation(pub, program(), part, field);
-    if (why) { alert('⛔ ' + pub.name + ': ' + why + '. No se asignó.'); renderParts(); return; }
-  }
-  part[field] = field === 'minutes' ? Number(e.target.value) || 0 : e.target.value;
-  if (['personId','assistantId','auxPersonId','auxAssistantId'].includes(field) && part.freeNames) part.freeNames[field] = '';
-  save();
-  if (field === 'category' || field === 'personId' || field === 'assistantId' || field === 'auxPersonId' || field === 'auxAssistantId' || field === 'section') renderParts();
-  renderPreview();
-});
-$('partsList').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-act]'); if (!btn) return;
-  const wrap = e.target.closest('.part');
-  const parts = program().parts;
-  const i = parts.findIndex((p) => p.id === wrap.dataset.id);
-  if (btn.dataset.act === 'del') parts.splice(i, 1);
-  if (btn.dataset.act === 'up' && i > 0) [parts[i - 1], parts[i]] = [parts[i], parts[i - 1]];
-  if (btn.dataset.act === 'down' && i < parts.length - 1) [parts[i + 1], parts[i]] = [parts[i], parts[i + 1]];
-  save(); renderParts(); renderPreview();
-});
-
-$('btnAddPub').addEventListener('click', () => {
-  const name = $('pubName').value.trim();
-  if (!name) { alert('Escribe el nombre del publicador.'); return; }
-  state.publishers.push({ id: uid(), name, category: $('pubCategory').value, sex: $('pubSex') ? $('pubSex').value : sexByName(name), ageGroup: $('pubAge') ? $('pubAge').value : '', group: $('pubGroup').value ? Number($('pubGroup').value) : '', marked: false });
-  $('pubName').value = '';
-  save(); renderPublishers(); renderParts();
-});
-$('publisherList').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-del-pub]'); if (!btn) return;
-  if (!confirm('¿Borrar este publicador? Se quitará de las asignaciones.')) return;
-  state.publishers = state.publishers.filter((p) => p.id !== btn.dataset.delPub);
-  state.programs.forEach((pr) => pr.parts.forEach((part) => {
-    if (part.personId === btn.dataset.delPub) part.personId = '';
-    if (part.assistantId === btn.dataset.delPub) part.assistantId = '';
-    if (part.auxPersonId === btn.dataset.delPub) part.auxPersonId = '';
-    if (part.auxAssistantId === btn.dataset.delPub) part.auxAssistantId = '';
-  }));
-  state.programs.forEach((pr) => (pr.tasks || []).concat(pr.cleaning || []).forEach((t) => { if (t.personId === btn.dataset.delPub) t.personId = ''; }));
-  Object.values(state.responsibilities).forEach((list) => list.forEach((t) => { if (t.personId === btn.dataset.delPub) t.personId = ''; }));
-  save(); renderPublishers(); renderParts(); renderPreview();
-});
-$('publisherList').addEventListener('change', (e) => {
-  const catSel = e.target.closest('[data-pub-cat]');
-  const groupSel = e.target.closest('[data-pub-group]');
-  const sexSel = e.target.closest('[data-pub-sex]');
-  const ageSel = e.target.closest('[data-pub-age]');
-  const id = catSel ? catSel.dataset.pubCat : (groupSel ? groupSel.dataset.pubGroup : (sexSel ? sexSel.dataset.pubSex : (ageSel ? ageSel.dataset.pubAge : '')));
-  const pub = state.publishers.find((x) => x.id === id);
-  if (!pub) return;
-  if (catSel) pub.category = catSel.value;
-  if (groupSel) pub.group = groupSel.value ? Number(groupSel.value) : '';
-  if (sexSel) { pub.sex = sexSel.value; if (pub.sex) pub.verified = true; }
-  if (ageSel) pub.ageGroup = ageSel.value;
-  save(); renderPublishers(); renderParts();
-});
-$('pubGroupFilter').addEventListener('change', renderPublishers);
-if ($('pubCatFilter')) $('pubCatFilter').addEventListener('change', renderPublishers);
-$('btnAddCategory').addEventListener('click', () => {
-  const name = $('newCategory').value.trim();
-  if (!name) return;
-  if (!state.categories.includes(name)) state.categories.push(name);
-  $('newCategory').value = '';
-  save(); renderPublishers(); renderParts();
-});
-$('categoryList').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-cat]'); if (!btn) return;
-  if (state.publishers.some((p) => p.category === btn.dataset.cat)) { alert('Esa categoría tiene publicadores; primero cámbialos o bórralos.'); return; }
-  state.categories = state.categories.filter((c) => c !== btn.dataset.cat);
-  save(); renderPublishers(); renderParts();
-});
-
-$('stylePicker').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-style]'); if (!btn) return;
-  state.style = btn.dataset.style; save(); renderPreview();
-});
-/* ---------- Copia de seguridad ---------- */
-$('btnBackup').addEventListener('click', () => {
-  const copia = {
-    app: 'Programa Congregación — Vida y Ministerio',
-    version: 1,
-    guardada: new Date().toISOString(),
-    datos: state
-  };
-  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'programa-congregacion-copia-' + new Date().toISOString().slice(0, 10) + '.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
-$('btnRestore').addEventListener('click', () => $('backupFile').click());
-$('backupFile').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  file.text().then((text) => {
-    let datos;
-    try {
-      const parsed = JSON.parse(text);
-      datos = parsed && parsed.datos ? parsed.datos : parsed;
-    } catch (err) {
-      alert('Ese archivo no es una copia válida de esta aplicación.');
-      return;
-    }
-    if (!datos || !Array.isArray(datos.programs) || !datos.programs.length) {
-      alert('Ese archivo no es una copia válida de esta aplicación.');
-      return;
-    }
-    const pubs = Array.isArray(datos.publishers) ? datos.publishers.length : 0;
-    if (!confirm('La copia trae ' + datos.programs.length + ' programa(s) y ' + pubs + ' publicador(es). Al restaurarla se reemplaza lo que hay ahora en este teléfono. ¿Continuar?')) return;
-    state = ensureState({
-      programs: datos.programs,
-      publishers: Array.isArray(datos.publishers) ? datos.publishers : [],
-      categories: Array.isArray(datos.categories) && datos.categories.length ? datos.categories : DEFAULT_CATEGORIES.slice(),
-      currentProgramId: datos.programs.some((p) => p.id === datos.currentProgramId) ? datos.currentProgramId : datos.programs[0].id,
-      style: ['clasico', 'bloques', 'moderno', 'ilustrado'].includes(datos.style) ? datos.style : 'clasico',
-      responsibilities: datos.responsibilities,
-      monthStart: datos.monthStart || '',
-      monthTemplate: datos.monthTemplate || 'vida', twoMonthsStart: datos.twoMonthsStart || '', savedMonths: Array.isArray(datos.savedMonths) ? datos.savedMonths : [],
-      currentRole: datos.currentRole || 'coordinador', viewMode: datos.viewMode, showWeeks: datos.showWeeks, viewOpts: datos.viewOpts, homeWeekStart: datos.homeWeekStart || '', lastAutoSummary: datos.lastAutoSummary || null
-    });
-    if (datos[SEED_FLAG]) state[SEED_FLAG] = true;
-    if (datos.rolesV2) state.rolesV2 = true;
-    ensureSeedMembers(state);
-    applyRoles(state);
-    save(); renderAll();
-    alert('Copia restaurada: ' + state.programs.length + ' programa(s) y ' + state.publishers.length + ' publicador(es).');
-  }).catch(() => alert('No se pudo leer ese archivo.'));
-});
-
-
-/* ---------- 2 meses: controles, lista de meses guardados y página limpia ---------- */
-async function withBusyButton(btn, busyText, fn) {
-  const old = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = busyText; }
-  try { return await fn(); }
-  finally { if (btn) { btn.disabled = false; renderMonth(); } }
-}
-if ($('twoMonthsStart')) $('twoMonthsStart').addEventListener('change', (e) => {
-  if (!e.target.value) return;
-  state.twoMonthsStart = fmtDate(mondayOf(parseDate(e.target.value)));
-  state.monthStart = state.twoMonthsStart;
-  save(); renderMonth(); renderRoles();
-});
-if ($('btnGenerateMonth1')) $('btnGenerateMonth1').addEventListener('click', (e) =>
-  withBusyButton(e.currentTarget, 'Generando y guardando…', () => { state.monthStart = twoGuideMonths()[0].startMonday; return generateGuideMonth(twoGuideMonths()[0]); }));
-if ($('btnGenerateMonth2')) $('btnGenerateMonth2').addEventListener('click', (e) =>
-  withBusyButton(e.currentTarget, 'Generando y guardando…', () => generateGuideMonth(twoGuideMonths()[1])));
-if ($('btnGenerateBothMonths')) $('btnGenerateBothMonths').addEventListener('click', (e) =>
-  withBusyButton(e.currentTarget, 'Generando los 2 meses…', () => { state.monthStart = twoGuideMonths()[0].startMonday; return generateBothGuideMonths(); }));
-if ($('btnAutoBothMonths')) $('btnAutoBothMonths').addEventListener('click', (e) => {
-  const [m1, m2] = twoGuideMonths();
-  return withBusyButton(e.currentTarget, 'Asignando los 2 meses…',
-    () => autoAssignGuideMonths([m1, m2], m1.label + ' y ' + m2.label));
-});
-if ($('btnPrintBothMonths')) $('btnPrintBothMonths').addEventListener('click', printBothGuideMonths);
-if ($('tab-mes')) $('tab-mes').addEventListener('click', async (e) => {
-  const editBtn = e.target.closest('[data-edit-program]');
-  if (editBtn) {
-    state.currentProgramId = editBtn.dataset.editProgram;
-    const pr = program();
-    state.viewMode = pr.template === 'finde' ? 'finde' : 'entre';
-    save(); renderAll();
-    document.querySelector('[data-tab="' + (pr.template === 'finde' ? 'finde' : 'vida') + '"]').click();
-    return;
-  }
-  const btn = e.target.closest('[data-month-action]');
-  if (!btn) return;
-  const action = btn.dataset.monthAction;
-  const start = btn.dataset.monthStart;
-  if (action === 'back') { closeCleanMonth(); return; }
-  if (action === 'toggle-edit') { monthEditMode = !monthEditMode; renderMonth(); return; }
-  if (action === 'reopen') { openCleanMonth(start); return; }
-  if (action === 'print') { printGuideMonth(start); return; }
-  if (action === 'png') { downloadGuideMonthPNG(guideMonthFromStart(start)); return; }
-  if (action === 'generate') {
-    await withBusyButton(btn, 'Generando y guardando…', () => generateGuideMonth(guideMonthFromStart(start)));
-    return;
-  }
-  if (action === 'auto') {
-    const info = guideMonthFromStart(start);
-    await withBusyButton(btn, 'Asignando…', () => autoAssignGuideMonths([info], info.label));
-  }
-});
-$('roleSelect').addEventListener('change', (e) => { state.currentRole = e.target.value; save(); renderRoles(); });
-$('btnAddRoleTask').addEventListener('click', () => { state.responsibilities[state.currentRole].push(roleTask('Nueva tarea', '', 0)); save(); renderRoles(); });
-$('roleTasks').addEventListener('input', (e) => {
-  const wrap = e.target.closest('[data-task]'); if (!wrap) return;
-  const t = state.responsibilities[state.currentRole].find((x) => x.id === wrap.dataset.task); if (!t) return;
-  const f = e.target.dataset.rfield;
-  t[f] = f === 'week' ? Number(e.target.value) : (f === 'done' ? e.target.checked : e.target.value);
-  save(); renderRoles(f === 'title' || f === 'detail');
-});
-$('roleTasks').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-del-task]'); if (!btn) return;
-  if (!confirm('¿Borrar esta tarea?')) return;
-  state.responsibilities[state.currentRole] = state.responsibilities[state.currentRole].filter((t) => t.id !== btn.dataset.delTask);
-  save(); renderRoles();
-});
-function printMode(mode) {
-  const classes = ['print-month', 'print-role', 'print-sheet', 'print-slips', 'print-two-one', 'print-two-both'];
-  document.body.classList.remove.apply(document.body.classList, classes);
-  if (mode) document.body.classList.add(mode);
-  window.print();
-  setTimeout(() => {
-    document.body.classList.remove.apply(document.body.classList, classes);
-    document.querySelectorAll('.month-page.print-target').forEach((el) => el.classList.remove('print-target'));
-  }, 500);
-}
-$('btnPrintRole').addEventListener('click', () => printMode('print-role'));
-
-$('btnPrint').addEventListener('click', () => printMode(''));
-$('btnPng').addEventListener('click', downloadPNG);
-$('btnOfficial').addEventListener('click', () => window.open(officialUrl(), '_blank', 'noopener'));
-
-renderAll();
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
-
-/* ===== Modelo hoja imprimible: entre semana / fin de semana ===== */
 function defaultTasks(template) {
   const t = (title) => ({ id: uid(), title, personId: '', group: '' });
   const base = ['Audio', 'Plataforma', 'Zoom / Telegram', 'Acomodador', 'Hospitalidad', 'Vídeo', 'Auditorio', 'Llaves', 'Micrófonos', 'Puerta'];
@@ -1943,384 +1077,6 @@ function isSalaPart(part) {
   return part.section === 'Seamos mejores maestros' || /lectura de la biblia/i.test(part.title || '');
 }
 function modeTemplate() { return state.viewMode === 'finde' ? 'finde' : 'vida'; }
-function sortedPrograms(template) {
-  return state.programs.filter((p) => p.template === template)
-    .slice().sort((a, b) => String(a.weekStart || a.date || '').localeCompare(String(b.weekStart || b.date || '')) || String(a.title).localeCompare(String(b.title)));
-}
-function fmtTime(mins) {
-  mins = ((mins % 1440) + 1440) % 1440;
-  const h = Math.floor(mins / 60), m = String(mins % 60).padStart(2, '0');
-  if (state.viewOpts.fmt === '24') return String(h).padStart(2, '0') + ':' + m;
-  const ap = h < 12 ? 'a. m.' : 'p. m.';
-  return (h % 12 || 12) + ':' + m + ' ' + ap;
-}
-function startMins(prog) {
-  const v = prog.startTime || state.viewOpts.start || '19:30';
-  const m = /^(\d{1,2}):(\d{2})/.exec(v);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : 19 * 60 + 30;
-}
-function nameHTML(prog, id, repeated, part, field) {
-  field = field || 'personId';
-  const name = part ? slotName(part, field) : publisherName(id);
-  const pub = state.publishers.find((x) => x.id === id);
-  const viol = prog && part && pub && assignmentViolation(pub, prog, part, field);
-  const cls = 'name-btn' + ((repeated.has(id) || viol) ? ' rep' : '') + (!name ? ' unassigned' : '');
-  const label = esc(name || 'Sin asignar') + (viol ? ' ⛔' : '');
-  if (prog && part) return '<button class="' + cls + '" type="button" data-pick-prog="' + prog.id + '" data-pick-part="' + part.id + '" data-pick-field="' + field + '" title="Tocar para cambiar el nombre">' + label + '</button>';
-  return '<span class="' + cls + '">' + label + '</span>';
-}
-function pairHTML(prog, pid, aid, repeated, part, field) {
-  field = field || 'personId';
-  let h = nameHTML(prog, pid, repeated, part, field);
-  const asstField = field === 'auxPersonId' ? 'auxAssistantId' : 'assistantId';
-  if (part && autoKind(prog, part) === 'maestros')
-    h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated, part, asstField) + '</span>';
-  else if (aid || (part && slotName(part, asstField)))
-    h += ' <span class="asst">con ' + nameHTML(prog, aid, repeated, part, asstField) + '</span>';
-  return h;
-}
-function taskWhoHTML(t, repeated, prog, kind) {
-  const label = t.group ? 'Grupo ' + t.group : (taskName(t) || 'Sin asignar');
-  const cls = 'name-btn' + (repeated.has(t.personId) ? ' rep' : '') + (!t.group && !taskName(t) ? ' unassigned' : '');
-  if (prog) return '<button class="' + cls + '" type="button" data-pick-prog="' + prog.id + '" data-pick-task="' + t.id + '" data-pick-kind="' + kind + '" title="Tocar para cambiar el nombre">' + esc(label) + '</button>';
-  return '<span class="' + cls + '">' + esc(label) + '</span>';
-}
-function sheetHTML(prog) {
-  const repeated = repeatedIds(prog);
-  const opts = state.viewOpts;
-  let clock = startMins(prog);
-  const d = parseDate(prog.weekStart || prog.date);
-  const monthName = d ? d.toLocaleDateString('es', { month: 'long', year: 'numeric' }) : '';
-  const weekStrip = prog.template === 'finde'
-    ? (prog.date ? 'Domingo ' + parseDate(prog.date).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : (prog.title || 'Fin de semana'))
-    : ((d ? weekRangeLabel(mondayOf(d)) : (prog.title || 'Semana')) + (prog.reading ? ' · ' + prog.reading : ''));
-  let body = '';
-  orderedSections(prog).forEach((sec) => {
-    const parts = prog.parts.filter((x) => x.section === sec);
-    if (!parts.length) return;
-    if (sec !== 'Apertura' && sec !== 'Cierre') {
-      body += '<div class="sec-bar ' + (SECTION_BAR[sec] || 'bar-tesoros') + '">' + esc(sec) + '</div>';
-    }
-    const salaHead = parts.some(isSalaPart) && (opts.aux || opts.main);
-    if (salaHead) {
-      body += '<div class="sala-head"><span></span>' +
-        (opts.aux ? '<span>Sala Auxiliar</span>' : '') +
-        (opts.main ? '<span>Sala Principal</span>' : '') + '</div>';
-    }
-    parts.forEach((part) => {
-      const time = opts.times && part.minutes ? '<span class="clock">[' + fmtTime(clock) + ']</span> ' : '';
-      if (part.minutes) clock += Number(part.minutes) || 0;
-      const desc = opts.desc && part.note ? '<div class="desc">' + esc(part.note) + '</div>' : '';
-      const title = '<span class="t">' + time + esc(part.title) +
-        (part.minutes ? ' <span class="mins">(' + esc(part.minutes) + ' min.)</span>' : '') + desc + '</span>';
-      if (isSalaPart(part) && (opts.aux || opts.main)) {
-        body += '<div class="line sala">' + title +
-          (opts.aux ? '<span class="who">' + pairHTML(prog, part.auxPersonId, part.auxAssistantId, repeated, part, 'auxPersonId') + '</span>' : '') +
-          (opts.main ? '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated, part, 'personId') + '</span>' : '') + '</div>';
-      } else {
-        body += '<div class="line">' + title + '<span class="who">' + pairHTML(prog, part.personId, part.assistantId, repeated) + '</span></div>';
-      }
-    });
-  });
-  const listBlock = (title, list) => !list || !list.length ? '' :
-    '<div class="sec-bar bar-tareas">' + title + '</div><div class="task-grid">' +
-    list.map((t) => '<div class="line"><span class="t">' + esc(t.title) + '</span><span class="who">' + taskWhoHTML(t, repeated, prog, title === 'Limpieza' ? 'cleaning' : 'tasks') + '</span></div>').join('') + '</div>';
-  body += listBlock('Tareas', prog.tasks);
-  body += listBlock('Limpieza', prog.cleaning);
-  const head = '<div class="sheet-top"><span class="sheet-month">' + esc(monthName) + '</span>' +
-    '<span class="sheet-cong">' + esc(prog.congregation || 'Pueblo Nuevo') + '</span></div>' +
-    '<h2>' + esc(prog.template === 'finde' ? 'Fin de Semana' : 'Vida y Ministerio') + '</h2>' +
-    '<div class="week-strip">' + esc(weekStrip) + (opts.times ? ' · Inicio ' + fmtTime(startMins(prog)) : '') + '</div>';
-  if (state.style === 'ilustrado') return '<div class="sheet ilustrado"><div class="head">' + head + '</div><div class="body">' + body + '</div></div>';
-  return '<div class="sheet ' + state.style + '">' + head + body + '</div>';
-}
-function visibleSheetPrograms() {
-  const list = sortedPrograms(modeTemplate());
-  const cur = list.find((p) => p.id === state.currentProgramId) || list[0] || program();
-  const idx = list.indexOf(cur);
-  const out = [];
-  if (state.showWeeks.w1 && cur) out.push(cur);
-  if (state.showWeeks.w2) { const next = list[idx + 1]; if (next) out.push(next); }
-  return out.length ? out : [cur];
-}
-function renderMainSheet() {
-  const el = $('mainSheet'); if (!el) return;
-  if ($('segEntre')) $('segEntre').classList.toggle('active', state.viewMode !== 'finde');
-  if ($('segFinde')) $('segFinde').classList.toggle('active', state.viewMode === 'finde');
-  if ($('pageTitle')) $('pageTitle').textContent =
-    state.viewMode === 'finde' ? 'Reunión fin de semana' : 'Reunión entre semana — Vida y Ministerio';
-  $('showWeek1').checked = !!state.showWeeks.w1;
-  $('showWeek2').checked = !!state.showWeeks.w2;
-  const progs = visibleSheetPrograms();
-  el.innerHTML = progs.map(sheetHTML).join('') +
-    (state.showWeeks.w2 && progs.length < 2 ? '<p class="hint no-print">No hay una segunda semana creada de este tipo. Crea la siguiente con «Nuevo con plantilla» o en «2 meses».</p>' : '');
-}
-function renderTaskEditors() {
-  const prog = program();
-  const row = (t, kind) => '<div class="task-row" data-kind="' + kind + '" data-id="' + t.id + '">' +
-    '<input data-tfield="title" type="text" value="' + esc(t.title) + '" aria-label="Tarea">' +
-    '<select data-tfield="personId" aria-label="Asignado">' + personOptions(t.personId, 'Todos') + '</select>' +
-    '<select data-tfield="group" aria-label="Grupo">' + '<option value="">Persona</option>' +
-      [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '"' + (Number(t.group) === g ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select>' +
-    '<button class="icon-btn" type="button" data-del-taskrow="' + t.id + '">Borrar</button></div>';
-  if ($('tasksList')) $('tasksList').innerHTML = (prog.tasks || []).map((t) => row(t, 'tasks')).join('') || '<p class="empty">Sin tareas.</p>';
-  if ($('cleanList')) $('cleanList').innerHTML = (prog.cleaning || []).map((t) => row(t, 'cleaning')).join('') || '<p class="empty">Sin limpieza.</p>';
-}
-function renderViewOpts() {
-  const o = state.viewOpts;
-  if (!$('optAux')) return;
-  $('optAux').checked = !!o.aux; $('optMain').checked = !!o.main;
-  $('optDesc').checked = !!o.desc; $('optTimes').checked = !!o.times;
-  $('optTimeFmt').value = o.fmt || '12'; $('optStart').value = o.start || '19:30';
-  const prog = program();
-  $('programReading').value = prog.reading || '';
-  $('programStart').value = prog.startTime || '';
-}
-function historyEntries() {
-  const out = [];
-  state.programs.slice().sort((a, b) => String(a.weekStart || a.date || '').localeCompare(String(b.weekStart || b.date || ''))).forEach((prog) => {
-    const when = prog.title || prog.weekStart || prog.date || '';
-    prog.parts.forEach((part) => {
-      [['personId', 'Sala Principal'], ['assistantId', 'Ayudante'], ['auxPersonId', 'Sala Auxiliar'], ['auxAssistantId', 'Ayudante sala auxiliar']].forEach(([f, sala]) => {
-        if (slotName(part, f)) out.push({ name: slotName(part, f), what: part.title, sala, when, type: TEMPLATES[prog.template] || '' });
-      });
-    });
-    (prog.tasks || []).forEach((t) => { if (taskName(t)) out.push({ name: taskName(t), what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: 'Tarea: ' + t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
-    (prog.cleaning || []).forEach((t) => { if (taskName(t)) out.push({ name: taskName(t), what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); if (t.group) out.push({ name: 'Grupo ' + t.group, what: t.title, sala: '', when, type: TEMPLATES[prog.template] || '' }); });
-  });
-  return out;
-}
-function renderHistory() {
-  const el = $('historyList'); if (!el) return;
-  const q = ($('historySearch').value || '').toLowerCase();
-  const list = historyEntries().filter((e) => !q || (e.name + ' ' + e.what + ' ' + e.when).toLowerCase().includes(q));
-  el.innerHTML = list.length ? list.slice().reverse().map((e) =>
-    '<div class="line hist-line"><span class="t"><strong>' + esc(e.name) + '</strong> — ' + esc(e.what) +
-    (e.sala ? ' · ' + esc(e.sala) : '') + '</span><span class="who">' + esc(e.when) + '</span></div>').join('')
-    : '<p class="empty">Todavía no hay asignaciones en el historial.</p>';
-}
-function renderSlips() {
-  const prog = program();
-  const slips = [];
-  prog.parts.forEach((part) => {
-    if (slotName(part, 'personId')) slips.push({ name: slotName(part, 'personId'), asst: slotName(part, 'assistantId'), what: part.title, sala: isSalaPart(part) ? 'Sala Principal' : '', note: part.note || '' });
-    if (slotName(part, 'auxPersonId')) slips.push({ name: slotName(part, 'auxPersonId'), asst: slotName(part, 'auxAssistantId'), what: part.title, sala: 'Sala Auxiliar', note: part.note || '' });
-  });
-  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
-    if (taskName(t)) slips.push({ name: taskName(t), asst: '', what: t.title, sala: '', note: '' });
-  });
-  const date = weekLabel(prog) || prog.title || '';
-  $('slipsArea').innerHTML = '<div class="slips-sheet"><h2 style="text-align:center">Hojas de asignación</h2>' +
-    '<p class="hint no-print">Cuatro por página al imprimir. <button class="btn btn-primary" type="button" id="btnPrintSlips">Imprimir hojas</button></p>' +
-    '<div class="slips-grid">' + (slips.length ? slips.map((s) =>
-      '<div class="slip"><div class="slip-head">Asignación · ' + esc(prog.congregation || 'Pueblo Nuevo') + '</div>' +
-      '<p><strong>Nombre:</strong> ' + esc(s.name) + '</p>' +
-      (s.asst ? '<p><strong>Ayudante:</strong> ' + esc(s.asst) + '</p>' : '') +
-      '<p><strong>Fecha:</strong> ' + esc(date) + '</p>' +
-      '<p><strong>Asignación:</strong> ' + esc(s.what) + '</p>' +
-      (s.sala ? '<p><strong>Sala:</strong> ' + esc(s.sala) + '</p>' : '') +
-      (s.note ? '<p><strong>Nota:</strong> ' + esc(s.note) + '</p>' : '') + '</div>').join('')
-      : '<p class="empty">Asigna personas primero y aquí saldrán sus hojas.</p>') + '</div></div>';
-  const b = $('btnPrintSlips');
-  if (b) b.addEventListener('click', () => printMode('print-slips'));
-  $('slipsArea').scrollIntoView({ behavior: 'smooth' });
-}
-function rotateTasks() {
-  const list = sortedPrograms(modeTemplate());
-  const withTasks = list.filter((p) => (p.tasks || []).length || (p.cleaning || []).length);
-  if (withTasks.length < 2) { alert('Para rotar necesitas al menos 2 semanas creadas de este tipo. Créalas en «2 meses».'); return; }
-  if (!confirm('Se rotan las personas y grupos de Tareas y Limpieza entre las ' + withTasks.length + ' semanas de este tipo (cada semana recibe los de la anterior). ¿Continuar?')) return;
-  const snap = withTasks.map((p) => JSON.parse(JSON.stringify({ tasks: p.tasks || [], cleaning: p.cleaning || [] })));
-  withTasks.forEach((p, i) => {
-    const src = snap[(i + snap.length - 1) % snap.length];
-    const apply = (dst, srcList) => (dst || []).forEach((t, j) => {
-      const s = srcList.find((x) => x.title === t.title) || srcList[j];
-      if (s) { t.personId = s.personId || ''; t.group = s.group || ''; }
-    });
-    apply(p.tasks, src.tasks); apply(p.cleaning, src.cleaning);
-  });
-  save(); renderAll();
-  alert('Tareas y limpieza rotadas entre semanas.');
-}
-function setMode(mode) {
-  state.viewMode = mode;
-  const tpl = modeTemplate();
-  const list = sortedPrograms(tpl);
-  if (list.length && !list.some((p) => p.id === state.currentProgramId)) state.currentProgramId = list[0].id;
-  if (!list.length) {
-    const p = newProgram(mode === 'finde' ? 'Fin de semana' : 'Programa de la semana', tpl);
-    p.congregation = program().congregation || 'Pueblo Nuevo';
-    state.programs.push(p); state.currentProgramId = p.id;
-  }
-  save(); renderAll();
-}
-/* Sobrescribe la vista previa: la hoja nueva manda en principal y diseño */
-function previewHTML() { return sheetHTML(program()); }
-function renderPreview() {
-  if ($('preview')) $('preview').innerHTML = previewHTML();
-  document.querySelectorAll('#stylePicker button').forEach((b) => b.classList.toggle('active', b.dataset.style === state.style));
-  renderWarnings(); renderMainSheet();
-}
-function homeWeek() {
-  return parseDate(state.homeWeekStart) || mondayOf(parseDate(program().weekStart || program().date) || new Date());
-}
-function ensureWeekPrograms(start) {
-  const monday = mondayOf(start);
-  let vida = programForWeek(monday, 'vida');
-  if (!vida) {
-    vida = newProgram(weekRangeLabel(monday), 'vida', fmtDate(monday));
-    vida.date = fmtDate(monday); vida.congregation = program().congregation || 'Pueblo Nuevo';
-    state.programs.push(vida);
-  }
-  let finde = programForWeek(monday, 'finde');
-  if (!finde) {
-    finde = newProgram(weekRangeLabel(monday), 'finde', fmtDate(monday));
-    finde.date = fmtDate(addDays(monday, 6)); finde.congregation = vida.congregation || 'Pueblo Nuevo';
-    state.programs.push(finde);
-  }
-  state.homeWeekStart = fmtDate(monday);
-  return { vida, finde, monday };
-}
-function openMeetingPage(mode) {
-  const { vida, finde } = ensureWeekPrograms(homeWeek());
-  state.viewMode = mode;
-  state.currentProgramId = (mode === 'finde' ? finde : vida).id;
-  save(); renderAll();
-  document.querySelector('[data-tab="' + (mode === 'finde' ? 'finde' : 'vida') + '"]').click();
-  window.scrollTo(0, 0);
-  maybeLoadCurrentGuide();
-}
-function renderHome() {
-  const el = $('homeCards'); if (!el) return;
-  const monday = homeWeek();
-  if ($('homeWeek')) $('homeWeek').value = fmtDate(monday);
-  const vida = programForWeek(monday, 'vida');
-  const finde = programForWeek(monday, 'finde');
-  const summary = (prog) => {
-    if (!prog) return 'Semana sin generar todavía. Toca la tarjeta y se crea.';
-    const total = prog.parts.length;
-    const done = prog.parts.filter((x) => slotName(x, 'personId')).length;
-    const viols = programViolations(prog).length;
-    const guide = prog.guideLoadedFor === fmtDate(monday) ? ' · ✓ guía cargada' : ' · guía sin cargar';
-    return done + ' de ' + total + ' partes asignadas' + guide + (viols ? ' · ⛔ ' + viols + ' asignación(es) no permitidas' : '');
-  };
-  el.innerHTML =
-    '<button class="home-card vida" type="button" id="homeVida">' +
-      '<span class="home-card-title">Reunión entre semana</span>' +
-      '<span class="home-card-sub">Vida y Ministerio · ' + esc(weekRangeLabel(monday)) + '</span>' +
-      '<span class="home-card-meta">' + esc(summary(vida)) + '</span>' +
-      '<span class="home-card-open">Tocar para abrir su página ›</span></button>' +
-    '<button class="home-card finde" type="button" id="homeFinde">' +
-      '<span class="home-card-title">Reunión fin de semana</span>' +
-      '<span class="home-card-sub">Discurso público y Atalaya · domingo ' +
-        esc(addDays(monday, 6).toLocaleDateString('es', { day: 'numeric', month: 'long' })) + '</span>' +
-      '<span class="home-card-meta">' + esc(summary(finde)) + '</span>' +
-      '<span class="home-card-open">Tocar para abrir su página ›</span></button>';
-  $('homeVida').addEventListener('click', () => openMeetingPage('entre'));
-  $('homeFinde').addEventListener('click', () => openMeetingPage('finde'));
-}
-function renderAll() {
-  renderProgramFields(); renderPublishers(); renderPreview(); renderMonth(); renderRoles();
-  renderTaskEditors(); renderViewOpts(); renderHistory(); renderHome(); renderAutoSummary(); renderVerify();
-}
-if ($('btnPrintSheet')) {
-  if ($('segEntre')) $('segEntre').addEventListener('click', () => setMode('entre'));
-  if ($('segFinde')) $('segFinde').addEventListener('click', () => setMode('finde'));
-  $('showWeek1').addEventListener('change', (e) => { state.showWeeks.w1 = e.target.checked; save(); renderMainSheet(); });
-  $('showWeek2').addEventListener('change', (e) => { state.showWeeks.w2 = e.target.checked; save(); renderMainSheet(); });
-  const goTab = (name) => { const t = document.querySelector('[data-tab="' + name + '"]'); if (t) t.click(); window.scrollTo(0, 0); };
-  const openBox = (id, focusId) => { const b = $(id); if (!b) return; b.open = true; b.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (focusId && $(focusId)) setTimeout(() => $(focusId).focus(), 350); };
-  const segGo = (mode) => { setMode(mode); document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === (mode === 'finde' ? 'finde' : 'vida'))); maybeLoadCurrentGuide(); };
-  if ($('segEntre')) $('segEntre').onclick = () => segGo('entre');
-  if ($('segFinde')) $('segFinde').onclick = () => segGo('finde');
-  if ($('btnConfig')) $('btnConfig').addEventListener('click', () => openBox('viewBox'));
-  if ($('btnView')) $('btnView').addEventListener('click', () => openBox('viewBox'));
-  if ($('btnHours')) $('btnHours').addEventListener('click', () => openBox('viewBox', 'optStart'));
-  if ($('btnNews')) $('btnNews').addEventListener('click', () => { const b = $('newsBox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); });
-  if ($('btnNewsClose')) $('btnNewsClose').addEventListener('click', () => { $('newsBox').hidden = true; });
-  if ($('btnRegister')) $('btnRegister').addEventListener('click', () => goTab('publicadores'));
-  if ($('btnHistory')) $('btnHistory').addEventListener('click', () => goTab('historial'));
-  if ($('btnDesign')) $('btnDesign').addEventListener('click', () => goTab('vista'));
-  if ($('btnExport')) $('btnExport').addEventListener('click', () => $('btnBackup').click());
-  if ($('btnImport')) $('btnImport').addEventListener('click', () => $('btnRestore').click());
-  if ($('btnExit')) $('btnExit').addEventListener('click', () => goTab('inicio'));
-  if ($('photoScope')) $('photoScope').addEventListener('change', (e) => {
-    const v = e.target.value;
-    state.showWeeks = v === 'semana2' ? { w1: false, w2: true } : (v === 'ambas' ? { w1: true, w2: true } : { w1: true, w2: false });
-    save(); renderMainSheet();
-  });
-  $('btnPrintSheet').addEventListener('click', () => printMode('print-sheet'));
-  $('btnPngSheet').addEventListener('click', () => {
-    const scope = $('photoScope') ? $('photoScope').value : 'actual';
-    const list = sortedPrograms(modeTemplate());
-    const cur = program(); const idx = list.indexOf(cur);
-    if (scope === 'semana2') { if (list[idx + 1]) downloadPNG(list[idx + 1]); else alert('No hay una segunda semana creada de este tipo.'); return; }
-    if (scope === 'ambas') { downloadPNG(cur); if (list[idx + 1]) setTimeout(() => downloadPNG(list[idx + 1]), 600); return; }
-    downloadPNG(cur);
-  });
-  $('btnSlips').addEventListener('click', renderSlips);
-  $('btnRotate').addEventListener('click', rotateTasks);
-  if ($('btnAuto2')) $('btnAuto2').addEventListener('click', autoAssign);
-  $('programReading').addEventListener('input', (e) => { program().reading = e.target.value; save(); renderMainSheet(); });
-  $('programStart').addEventListener('change', (e) => { program().startTime = e.target.value; save(); renderMainSheet(); });
-  $('btnAddTask').addEventListener('click', () => { program().tasks.push({ id: uid(), title: 'Tarea personalizada', personId: '', group: '' }); save(); renderTaskEditors(); renderMainSheet(); });
-  $('btnAddClean').addEventListener('click', () => { program().cleaning.push({ id: uid(), title: 'Limpieza', personId: '', group: '' }); save(); renderTaskEditors(); renderMainSheet(); });
-  const taskInput = (e) => {
-    const wrap = e.target.closest('.task-row'); if (!wrap) return;
-    const list = program()[wrap.dataset.kind] || [];
-    const t = list.find((x) => x.id === wrap.dataset.id); if (!t) return;
-    t[e.target.dataset.tfield] = e.target.value;
-    save(); renderMainSheet(); renderWarnings();
-  };
-  $('tasksList').addEventListener('input', taskInput);
-  $('cleanList').addEventListener('input', taskInput);
-  const taskClick = (e) => {
-    const btn = e.target.closest('[data-del-taskrow]'); if (!btn) return;
-    const wrap = e.target.closest('.task-row');
-    program()[wrap.dataset.kind] = program()[wrap.dataset.kind].filter((x) => x.id !== btn.dataset.delTaskrow);
-    save(); renderTaskEditors(); renderMainSheet();
-  };
-  $('tasksList').addEventListener('click', taskClick);
-  $('cleanList').addEventListener('click', taskClick);
-  const opt = (id, key, isCheck) => $(id).addEventListener('change', (e) => {
-    state.viewOpts[key] = isCheck ? e.target.checked : e.target.value; save(); renderMainSheet();
-  });
-  opt('optAux', 'aux', true); opt('optMain', 'main', true); opt('optDesc', 'desc', true);
-  opt('optTimes', 'times', true); opt('optTimeFmt', 'fmt'); opt('optStart', 'start');
-  $('historySearch').addEventListener('input', renderHistory);
-  document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
-    if (tab.dataset.tab === 'historial') renderHistory();
-    if (tab.dataset.tab === 'vida' || tab.dataset.tab === 'finde') { renderMainSheet(); maybeLoadCurrentGuide(); }
-    if (tab.dataset.tab === 'inicio') renderHome();
-  }));
-  if ($('btnGenerateWeek')) $('btnGenerateWeek').addEventListener('click', async () => {
-    const btn = $('btnGenerateWeek');
-    const v = $('homeWeek').value;
-    const { vida, finde, monday } = ensureWeekPrograms(v ? parseDate(v) : new Date());
-    state.viewMode = 'entre'; state.currentProgramId = vida.id;
-    save(); renderAll();
-    btn.disabled = true; btn.textContent = 'Cargando guía…';
-    setGuideStatus('Cargando la semana desde la Guía de actividades oficial…', 'loading');
-    const results = await Promise.all([loadGuideForProgram(vida), loadGuideForProgram(finde)]);
-    btn.disabled = false; btn.textContent = 'Generar semana';
-    renderAll();
-    const loaded = results.filter((r) => r && (r.loaded || r.already)).length;
-    if (loaded === 2) {
-      alert('Semana generada y cargada desde la guía: ' + guideWeekLabel(fmtDate(monday)) + '. Ya están la reunión entre semana y la de fin de semana; toca una tarjeta para abrir su página y asignar a las personas.');
-    } else {
-      const why = (results.find((r) => r && r.error) || {}).error || '';
-      alert('Semana generada: ya están la reunión entre semana y la de fin de semana. No se pudo cargar la guía' + (why ? ' (' + why + ')' : '') + ' Puedes llenarla a mano o reintentar con «Cargar desde la guía».');
-    }
-  });
-  if ($('homeWeek')) $('homeWeek').addEventListener('change', (e) => {
-    if (e.target.value) { state.homeWeekStart = fmtDate(mondayOf(parseDate(e.target.value))); save(); renderHome(); }
-  });
-  renderAll();
-}
-/* ===== Carga automática desde la Guía de actividades oficial =====
-   Trae de /api/guia las fechas, la lectura, las canciones y los títulos
-   de la semana y rellena las partes conservando asignados, tareas y
-   limpieza. Solo títulos, referencias y estructura; nada de texto largo. */
 const guideCache = {};
 const guideLoading = {};
 const GUIDE_GENERIC_TITLES = new Set([
@@ -2537,28 +1293,430 @@ function maybeLoadCurrentGuide() {
   const prog = program();
   if (prog && prog.template !== 'tecnicas') loadGuideForProgram(prog);
 }
-if ($('btnLoadGuide')) $('btnLoadGuide').addEventListener('click', async () => {
-  const btn = $('btnLoadGuide');
-  btn.disabled = true; btn.textContent = 'Cargando guía…';
-  const result = await loadGuideForProgram(program(), { force: true });
-  btn.disabled = false; btn.textContent = '⬇ Cargar desde la guía';
-  if (result && result.loaded) alert('Guía cargada: ' + guideWeekLabel(result.monday) + '. Se conservaron los asignados que ya tenías.');
-  else if (result && result.skipped) alert('Las tareas técnicas no vienen en la Guía de actividades; se llenan a mano.');
-  else alert('No se pudo cargar la guía. ' + ((result && result.error) || 'Puedes llenar la semana a mano.'));
-});
-
-function renderProgramSelect() {
-  const tpl = program() && program().template === 'tecnicas' ? 'tecnicas' : modeTemplate();
-  const list = sortedPrograms(tpl);
-  const show = list.length ? list : state.programs;
-  $('programSelect').innerHTML = show
-    .map((p) => '<option value="' + p.id + '"' + (p.id === state.currentProgramId ? ' selected' : '') + '>' + esc(p.title || 'Sin título') + '</option>')
-    .join('');
+/* ===== Interfaz nueva 2026-12-28: Inicio por meses, hoja S-140,
+   pestañas Secretario / Coordinador / SP / VYMC y tuerca con base de datos.
+   Los datos viven en el mismo localStorage de siempre: nada se pierde. */
+const VERSION = 'v12';
+let uiTab = 'inicio';
+let uiMonthKey = state.uiMonth || '';
+let dbQuery = '';
+function congName() { return state.congregation || (program() && program().congregation) || 'Pueblo Nuevo'; }
+function startTime() { return (state.viewOpts && state.viewOpts.start) || '19:30'; }
+function setGuideStatus(message, kind) {
+  const el = document.getElementById('guideStatus');
+  if (!el) return;
+  el.hidden = !message;
+  el.className = 'guide-status no-print ' + (kind || '');
+  el.textContent = message || '';
 }
-if ($('programSelect')) $('programSelect').addEventListener('change', () => {
-  const p = program();
-  if (p.template === 'finde') state.viewMode = 'finde';
-  if (p.template === 'vida') state.viewMode = 'entre';
+function monthInfoByKey(key) {
+  const m = /^(\d{4})-(\d{2})$/.exec(key || '');
+  if (!m) return guideMonthFromStart(fmtDate(firstMondayOfGuideMonth(new Date())));
+  return guideMonthFromStart(fmtDate(firstMondayOfGuideMonth(new Date(+m[1], +m[2] - 1, 15, 12))));
+}
+function monthLabelShort(info) {
+  const thu = addDays(info.weeks[0], 3);
+  return thu.toLocaleDateString('es', { month: 'short' }).replace('.', '') + '. de ' + thu.getFullYear();
+}
+function monthList() {
+  const out = [];
+  const seen = new Set();
+  const base = firstMondayOfGuideMonth(new Date());
+  for (let i = -2; i <= 6; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth() + i, 15, 12);
+    const info = guideMonthFromStart(fmtDate(firstMondayOfGuideMonth(d)));
+    if (!seen.has(info.key)) { seen.add(info.key); out.push(info); }
+  }
+  (state.savedMonths || []).forEach((rec) => {
+    if (!seen.has(rec.key)) { seen.add(rec.key); out.push(monthInfoByKey(rec.key)); }
+  });
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+function currentMonthInfo() {
+  if (!uiMonthKey) uiMonthKey = guideMonthKey(new Date());
+  return monthInfoByKey(uiMonthKey);
+}
+async function openMonth(key) {
+  uiMonthKey = key; state.uiMonth = key; save();
+  const info = currentMonthInfo();
+  renderAll();
+  setGuideStatus('Cargando ' + info.label + ' desde la Guía de actividades oficial…', 'loading');
+  const { progs } = ensureGuideMonthPrograms(info);
+  upsertSavedMonth(info, {});
   save(); renderAll();
-  maybeLoadCurrentGuide();
+  const results = await Promise.all(progs.map((p) => loadGuideForProgram(p)));
+  const status = monthStatus(info);
+  upsertSavedMonth(info, { guideWeeks: status.guideWeeks });
+  save(); renderAll();
+  const failed = results.filter((r) => r && r.loaded === false).length;
+  setGuideStatus(failed
+    ? '⚠ ' + info.label + ': la guía cargó en ' + status.guideWeeks + ' de ' + info.weeks.length + ' semanas. Las que faltan puede que aún no estén publicadas o falte conexión; toca el mes otra vez para reintentar.'
+    : '✓ ' + info.label + ' listo: guía cargada en las ' + info.weeks.length + ' semanas, con todos los temas.', failed ? 'error' : 'ok');
+}
+function fmtClock(mins) {
+  let h = Math.floor(mins / 60) % 24; const m = mins % 60;
+  const ap = h >= 12 ? 'p. m.' : 'a. m.'; h = h % 12 || 12;
+  return h + ':' + String(m).padStart(2, '0') + ' ' + ap;
+}
+function nameBtn(prog, part, field, placeholder) {
+  const name = slotName(part, field);
+  const repeated = repeatedIds(prog);
+  const pub = state.publishers.find((x) => x.id === part[field]);
+  const viol = pub && assignmentViolation(pub, prog, part, field);
+  const cls = 'name-btn' + (name ? '' : ' empty') + ((part[field] && repeated.has(part[field])) || viol ? ' rep' : '');
+  return '<button type="button" class="' + cls + '" data-pick-prog="' + prog.id + '" data-pick-part="' + part.id +
+    '" data-pick-field="' + field + '">' + esc(name || placeholder || 'Tocar para asignar') + (viol ? ' ⛔' : '') + '</button>';
+}
+function pairBtns(prog, part, mainField, asstField) {
+  let h = nameBtn(prog, part, mainField);
+  if (autoKind(prog, part) === 'maestros') h += '<span class="pair-sep">/</span>' + nameBtn(prog, part, asstField, 'Ayudante');
+  return h;
+}
+const RIBBON = {
+  'Tesoros de la Biblia': 'ribbon-tesoros',
+  'Seamos mejores maestros': 'ribbon-maestros',
+  'Nuestra vida cristiana': 'ribbon-vida',
+  'Discurso público': 'ribbon-tesoros',
+  'Estudio de La Atalaya': 'ribbon-vida'
+};
+function sheetHTML(prog) {
+  const start = parseDate(prog.weekStart) || mondayOf(new Date());
+  const fecha = prog.template === 'finde'
+    ? addDays(start, 6).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : weekRangeLabel(start).replace('Semana del ', '');
+  const presidente = prog.parts.find((p) => /^presidente/i.test(p.title));
+  if (!prog.consejeroTask) prog.consejeroTask = { id: uid(), title: 'Consejero de la sala auxiliar', personId: '', group: '', freeName: '' };
+  const cons = prog.consejeroTask;
+  const consName = taskName(cons);
+  let mins = (() => { const p = startTime().split(':'); return (+p[0] || 19) * 60 + (+p[1] || 30); })();
+  let body = '';
+  let lastSec = '';
+  prog.parts.forEach((part) => {
+    if (/^presidente/i.test(part.title)) return;
+    if (part.section !== lastSec) {
+      lastSec = part.section;
+      if (RIBBON[part.section]) {
+        body += '<div class="ribbon ' + RIBBON[part.section] + '"><span>' + esc(part.section.toUpperCase()) + '</span>' +
+          (isSalaPart(part) || part.section !== 'Nuestra vida cristiana' && part.section !== 'Estudio de La Atalaya'
+            ? '<span class="ribbon-cols"><span>Sala auxiliar</span><span>Auditorio principal</span></span>' : '') + '</div>';
+      }
+    }
+    const time = fmtClock(mins);
+    mins += part.minutes || 0;
+    const isSong = /cancion/i.test(normName(part.title));
+    let who = '';
+    if (isSalaPart(part)) {
+      who = '<span class="who aux">' + pairBtns(prog, part, 'auxPersonId', 'auxAssistantId') + '</span>' +
+            '<span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
+    } else if (!isSong) {
+      who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
+    }
+    body += '<div class="srow"><span class="stime">' + time + '</span>' +
+      '<span class="stitle">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
+      (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
+  });
+  const tasks = (prog.tasks || []).concat(prog.cleaning || []);
+  const tasksHTML = tasks.length
+    ? '<div class="ribbon ribbon-tareas"><span>TAREAS Y LIMPIEZA</span></div>' + tasks.map((t) =>
+        '<div class="srow"><span class="stime"></span><span class="stitle">' + esc(t.title) + '</span>' +
+        '<span class="who aux"></span><span class="who main"><button type="button" class="name-btn' + (taskName(t) || t.group ? '' : ' empty') +
+        '" data-pick-prog="' + prog.id + '" data-pick-task="' + t.id + '" data-pick-kind="' +
+        ((prog.cleaning || []).includes(t) ? 'cleaning' : 'tasks') + '">' +
+        esc(taskName(t) || (t.group ? 'Grupo ' + t.group : 'Tocar para asignar')) + '</button></span></div>').join('')
+    : '';
+  return '<article class="sheet">' +
+    '<div class="sheet-head"><span class="sheet-cong">' + esc(congName()) + '</span>' +
+    '<span class="sheet-kind">' + (prog.template === 'finde' ? 'Programa para la reunión de fin de semana' : 'Programa para la reunión de entre semana') + '</span></div>' +
+    '<div class="sheet-sub"><span class="sheet-fecha">' + esc(fecha) + (prog.reading ? ' | ' + esc(prog.reading.toUpperCase()) : '') + '</span>' +
+    '<span class="sheet-pres">Presidente: ' + (presidente ? nameBtn(prog, presidente, 'personId') : '') + '</span></div>' +
+    (prog.template === 'vida'
+      ? '<div class="sheet-sub2"><span></span><span class="sheet-pres">Consejero de la sala auxiliar: ' +
+        '<button type="button" class="name-btn' + (consName ? '' : ' empty') + '" data-consejero="' + prog.id + '">' +
+        esc(consName || 'Tocar para asignar') + '</button></span></div>' : '') +
+    body + tasksHTML + '</article>';
+}
+function monthSheetsHTML(info) {
+  return info.weeks.map((start) => {
+    const { vida, finde } = monthWeekPrograms(fmtDate(start));
+    if (!vida) return '<article class="sheet"><p class="empty">Semana del ' + esc(shortWeekLabel(start)) + ' sin cargar todavía.</p></article>';
+    return sheetHTML(vida) + (finde ? sheetHTML(finde) : '');
+  }).join('');
+}
+function roleTasksHTML(key) {
+  const list = state.responsibilities[key] || [];
+  return '<div class="card"><h3>Tareas</h3>' + list.map((t) =>
+    '<div class="task-row"><label class="task-check"><input type="checkbox" data-role-done="' + key + ':' + t.id + '"' + (t.done ? ' checked' : '') + '></label>' +
+    '<span class="task-main"><strong>' + esc(t.title) + '</strong>' + (t.detail ? '<small>' + esc(t.detail) + '</small>' : '') +
+    (t.week ? '<small>Semana ' + t.week + '</small>' : '<small>Mensual</small>') + '</span>' +
+    '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-role-pick="' + key + ':' + t.id + '">' +
+    esc(taskName(t) || 'Asignar') + '</button>' +
+    '<button type="button" class="icon-btn" data-role-del="' + key + ':' + t.id + '" aria-label="Borrar tarea">×</button></div>').join('') +
+    '<button type="button" class="btn" data-role-add="' + key + '">+ Agregar tarea</button></div>';
+}
+function groupsHTML() {
+  const groups = {};
+  state.publishers.forEach((p) => { const g = p.group || '—'; (groups[g] = groups[g] || []).push(p); });
+  return '<div class="card"><h3>Grupos de predicación</h3>' + Object.keys(groups).sort().map((g) =>
+    '<p class="group-line"><strong>Grupo ' + esc(g) + '</strong> · ' + groups[g].length + ' publicadores<br><small>' +
+    esc(groups[g].map((p) => p.name).join(', ')) + '</small></p>').join('') + '</div>';
+}
+function viewInicio() {
+  const info = currentMonthInfo();
+  const status = monthStatus(info);
+  return '<h2 class="view-title">Programa</h2><p class="hint">Elige el mes para trabajar. La guía se carga sola con todos los temas.</p>' +
+    '<div class="month-list">' + monthList().map((m) =>
+      '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
+      '<span class="dot">●</span> ' + esc(monthLabelShort(m)) +
+      (savedMonthFor(m) ? '<small>guardado</small>' : '') + '</button>').join('') + '</div>' +
+    '<div class="month-head"><h3>' + esc(info.label) + '</h3><span class="hint">' + info.weeks.length + ' semanas · asignadas ' +
+    status.filled + ' de ' + status.total + '</span></div>' +
+    '<div class="actions no-print">' +
+    '<button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
+    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button>' +
+    '<button type="button" class="btn" data-act="png-month">PNG</button></div>' +
+    '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
+}
+function viewSecretario() {
+  const byCat = {};
+  state.publishers.forEach((p) => { byCat[p.category] = (byCat[p.category] || 0) + 1; });
+  return '<h2 class="view-title">Secretario</h2>' +
+    '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
+    Object.keys(byCat).map((c) => esc(c) + ' ' + byCat[c]).join(' · ') + '.</p>' +
+    '<button type="button" class="btn btn-primary" data-act="open-db">Abrir base de datos</button> ' +
+    '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
+    groupsHTML() + roleTasksHTML('secretario');
+}
+function viewCoordinador() {
+  const info = currentMonthInfo();
+  return '<h2 class="view-title">Coordinador</h2><p class="hint">Programa de ' + esc(info.label) + ', entre semana y fin de semana.</p>' +
+    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
+    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
+    roleTasksHTML('coordinador') + '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
+}
+function viewSP() {
+  return '<h2 class="view-title">Superintendente de servicio</h2>' + groupsHTML() + roleTasksHTML('servicio');
+}
+function viewVYMC() {
+  const info = currentMonthInfo();
+  const sheets = info.weeks.map((start) => {
+    const { vida } = monthWeekPrograms(fmtDate(start));
+    return vida ? sheetHTML(vida) : '';
+  }).join('');
+  return '<h2 class="view-title">Vida y Ministerio</h2><p class="hint">Asignaciones de la guía de ' + esc(info.label) + '. Toca un nombre para cambiarlo; solo salen los que pueden hacer esa parte.</p>' +
+    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
+    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
+    '<div id="monthSheets">' + sheets + '</div>';
+}
+const THEMES = [
+  { id: 'esmeralda', name: 'Cuaderno esmeralda y dorado' },
+  { id: 'crema', name: 'Crema verde azulado' },
+  { id: 'blanco', name: 'Blanco frío' },
+  { id: 'noche', name: 'Azul noche y coral' }
+];
+function applyTheme() {
+  document.documentElement.dataset.theme = state.uiTheme || 'esmeralda';
+  document.documentElement.dataset.mode = state.uiMode || 'claro';
+}
+function viewConfig() {
+  const q = normName(dbQuery);
+  const list = state.publishers.filter((p) => !q || normName(p.name).includes(q))
+    .slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const verify = verifyList();
+  return '<h2 class="view-title">Configuración</h2>' +
+    '<div class="card"><h3>Congregación</h3>' +
+    '<label class="field"><span>Nombre</span><input id="cfgCong" type="text" value="' + esc(congName()) + '"></label>' +
+    '<label class="field"><span>Hora de inicio de la reunión</span><input id="cfgStart" type="time" value="' + esc(startTime()) + '"></label>' +
+    '<p class="hint">Versión ' + VERSION + '. Los datos se guardan en este teléfono.</p></div>' +
+    '<div class="card"><h3>Tema visual</h3><p class="hint">Elige cómo se ve el programa. Se guarda en este teléfono. Las cintas de color al imprimir no cambian.</p>' +
+    '<div class="theme-list">' + THEMES.map((t) =>
+      '<button type="button" class="theme-chip theme-' + t.id + ((state.uiTheme || 'esmeralda') === t.id ? ' active' : '') +
+      '" data-theme-pick="' + t.id + '"><span class="theme-swatch"></span>' + esc(t.name) + '</button>').join('') + '</div>' +
+    '<div class="actions"><button type="button" class="btn' + ((state.uiMode || 'claro') === 'claro' ? ' btn-primary' : '') + '" data-mode-pick="claro">Claro</button>' +
+    '<button type="button" class="btn' + (state.uiMode === 'oscuro' ? ' btn-primary' : '') + '" data-mode-pick="oscuro">Oscuro</button></div></div>' +
+    '<div class="card"><h3>Copia de seguridad</h3><p class="hint">Guarda una copia de nombres, meses y asignaciones, o restaura una copia anterior.</p>' +
+    '<button type="button" class="btn" data-act="backup">Exportar copia</button> ' +
+    '<button type="button" class="btn" data-act="restore">Importar copia</button>' +
+    '<input id="backupFile" type="file" accept="application/json" hidden></div>' +
+    (verify.length ? '<div class="card warn"><h3>⚠ Por verificar</h3><p class="hint">Estas personas no entran en partes restringidas hasta que confirmes quiénes son:</p><p>' +
+      verify.map((x) => esc(x.pub.name)).join(', ') + '</p></div>' : '') +
+    '<div class="card"><h3>Base de datos de publicadores (' + state.publishers.length + ')</h3>' +
+    '<input id="dbSearch" type="search" placeholder="Buscar nombre…" value="' + esc(dbQuery) + '">' +
+    '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
+    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
+    '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
+    '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
+    list.map((p) =>
+      '<div class="db-row"><span class="db-name">' + esc(p.name) + (needsVerify(p) ? ' <small>⚠</small>' : '') + '</span>' +
+      '<select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
+        '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
+      '<select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
+        '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>G' + g + '</option>').join('') + '</select>' +
+      '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>').join('') +
+    '</div>';
+}
+const VIEWS = { inicio: viewInicio, secretario: viewSecretario, coordinador: viewCoordinador, sp: viewSP, vymc: viewVYMC, config: viewConfig };
+function renderAll() {
+  const el = document.getElementById('view');
+  if (!el) return;
+  el.innerHTML = (VIEWS[uiTab] || viewInicio)();
+  document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
+  const cfgCong = document.getElementById('cfgCong');
+  if (cfgCong) cfgCong.addEventListener('change', (e) => { state.congregation = e.target.value.trim() || 'Pueblo Nuevo'; save(); renderAll(); });
+  const cfgStart = document.getElementById('cfgStart');
+  if (cfgStart) cfgStart.addEventListener('change', (e) => { state.viewOpts.start = e.target.value || '19:30'; save(); renderAll(); });
+  const dbSearch = document.getElementById('dbSearch');
+  if (dbSearch) dbSearch.addEventListener('input', (e) => { dbQuery = e.target.value; const pos = e.target.selectionStart; renderAll(); const s = document.getElementById('dbSearch'); s.focus(); s.setSelectionRange(pos, pos); });
+  const backupFile = document.getElementById('backupFile');
+  if (backupFile) backupFile.addEventListener('change', importBackup);
+}
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'programa-congregacion-copia.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function importBackup(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  file.text().then((txt) => {
+    const datos = JSON.parse(txt);
+    if (!datos || !Array.isArray(datos.programs) || !Array.isArray(datos.publishers)) throw new Error('formato');
+    if (!confirm('¿Restaurar esta copia? Se reemplazan los datos de este teléfono.')) return;
+    ensureSeedMembers(datos); applyRoles(datos); ensureState(datos);
+    state = datos; save(); renderAll();
+    alert('Copia restaurada: ' + state.publishers.length + ' publicadores.');
+  }).catch(() => alert('Ese archivo no es una copia válida de Programa Congregación.'));
+}
+function printMonth() {
+  const info = currentMonthInfo();
+  const area = document.getElementById('printArea');
+  area.innerHTML = monthSheetsHTML(info);
+  document.body.classList.add('printing');
+  setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 60);
+}
+function pngMonth() {
+  const info = currentMonthInfo();
+  const lines = [];
+  info.weeks.forEach((start) => {
+    const { vida, finde } = monthWeekPrograms(fmtDate(start));
+    [vida, finde].forEach((prog) => {
+      if (!prog) return;
+      lines.push({ t: congName() + ' — ' + (prog.template === 'finde' ? 'Fin de semana' : 'Entre semana') + ' · ' + shortWeekLabel(start), head: true });
+      let sec = '';
+      prog.parts.forEach((part) => {
+        if (/^presidente/i.test(part.title)) { lines.push({ t: 'Presidente: ' + (slotName(part, 'personId') || '—') }); return; }
+        if (part.section !== sec) { sec = part.section; if (RIBBON[sec]) lines.push({ t: sec.toUpperCase(), ribbon: sec }); }
+        const who = slotName(part, 'personId');
+        const aux = isSalaPart(part) ? slotName(part, 'auxPersonId') : '';
+        lines.push({ t: part.title + (who ? '  —  ' + who : '') + (aux ? '  ·  Auxiliar: ' + aux : '') });
+      });
+      lines.push({ t: '' });
+    });
+  });
+  const W = 1100, lh = 34, H = lines.length * lh + 60;
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'middle';
+  const colors = { 'Tesoros de la Biblia': '#0e6b7a', 'Seamos mejores maestros': '#b8860b', 'Nuestra vida cristiana': '#a52a2a', 'Discurso público': '#0e6b7a', 'Estudio de La Atalaya': '#a52a2a' };
+  lines.forEach((line, i) => {
+    const y = 40 + i * lh;
+    if (line.ribbon) {
+      ctx.fillStyle = colors[line.ribbon] || '#555'; ctx.fillRect(30, y - 15, W - 60, 30);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(line.t, 44, y);
+    } else if (line.head) {
+      ctx.fillStyle = '#0e4d3a'; ctx.font = 'bold 24px sans-serif'; ctx.fillText(line.t, 30, y);
+    } else {
+      ctx.fillStyle = '#222'; ctx.font = '20px sans-serif'; ctx.fillText(line.t.slice(0, 95), 44, y);
+    }
+  });
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'programa-' + info.key + '.png';
+  a.click();
+}
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('.bottom-nav button[data-tab]');
+  if (nav) { uiTab = nav.dataset.tab; renderAll(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('#btnGear')) { uiTab = 'config'; renderAll(); window.scrollTo(0, 0); return; }
+  const monthBtn = e.target.closest('[data-month]');
+  if (monthBtn) { openMonth(monthBtn.dataset.month); return; }
+  const cons = e.target.closest('[data-consejero]');
+  if (cons) {
+    const prog = state.programs.find((x) => x.id === cons.dataset.consejero);
+    if (prog) openPicker({ prog, task: prog.consejeroTask, kind: 'tasks', field: 'personId' });
+    return;
+  }
+  const rolePick = e.target.closest('[data-role-pick]');
+  if (rolePick) {
+    const [key, id] = rolePick.dataset.rolePick.split(':');
+    const task = (state.responsibilities[key] || []).find((t) => t.id === id);
+    if (task) openPicker({ prog: program(), task, kind: 'tasks', field: 'personId' });
+    return;
+  }
+  const roleAdd = e.target.closest('[data-role-add]');
+  if (roleAdd) {
+    const title = prompt('Nombre de la tarea:');
+    if (title) { state.responsibilities[roleAdd.dataset.roleAdd].push(roleTask(title, '', 0)); save(); renderAll(); }
+    return;
+  }
+  const roleDel = e.target.closest('[data-role-del]');
+  if (roleDel) {
+    const [key, id] = roleDel.dataset.roleDel.split(':');
+    if (confirm('¿Borrar esta tarea?')) {
+      state.responsibilities[key] = state.responsibilities[key].filter((t) => t.id !== id);
+      save(); renderAll();
+    }
+    return;
+  }
+  const dbDel = e.target.closest('[data-db-del]');
+  if (dbDel) {
+    const pub = state.publishers.find((p) => p.id === dbDel.dataset.dbDel);
+    if (pub && confirm('¿Borrar a ' + pub.name + ' de la base de datos?')) {
+      state.publishers = state.publishers.filter((p) => p.id !== pub.id);
+      save(); renderAll();
+    }
+    return;
+  }
+  const themePick = e.target.closest('[data-theme-pick]');
+  if (themePick) { state.uiTheme = themePick.dataset.themePick; save(); applyTheme(); renderAll(); return; }
+  const modePick = e.target.closest('[data-mode-pick]');
+  if (modePick) { state.uiMode = modePick.dataset.modePick; save(); applyTheme(); renderAll(); return; }
+  const act = e.target.closest('[data-act]');
+  if (!act) return;
+  const a = act.dataset.act;
+  if (a === 'auto-month') autoAssignGuideMonths([currentMonthInfo()], currentMonthInfo().label).then(renderAll);
+  else if (a === 'print-month') printMonth();
+  else if (a === 'png-month') pngMonth();
+  else if (a === 'open-db') { uiTab = 'config'; renderAll(); window.scrollTo(0, 0); }
+  else if (a === 'backup') exportBackup();
+  else if (a === 'restore') { const f = document.getElementById('backupFile'); if (f) f.click(); }
+  else if (a === 'db-add') {
+    const name = document.getElementById('dbNewName').value.trim();
+    if (!name) { alert('Escribe el nombre primero.'); return; }
+    state.publishers.push({ id: uid(), name, category: document.getElementById('dbNewCat').value,
+      group: document.getElementById('dbNewGroup').value, sex: sexByName(name), ageGroup: '' });
+    save(); renderAll();
+  }
 });
+document.addEventListener('change', (e) => {
+  const done = e.target.closest('[data-role-done]');
+  if (done) {
+    const [key, id] = done.dataset.roleDone.split(':');
+    const task = (state.responsibilities[key] || []).find((t) => t.id === id);
+    if (task) { task.done = done.checked; save(); }
+    return;
+  }
+  const cat = e.target.closest('[data-db-cat]');
+  if (cat) { const p = state.publishers.find((x) => x.id === cat.dataset.dbCat); if (p) { p.category = cat.value; save(); } return; }
+  const grp = e.target.closest('[data-db-group]');
+  if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); } }
+});
+if (typeof document !== 'undefined' && document.getElementById('view')) {
+  applyTheme();
+  renderAll();
+  openMonth(uiMonthKey || guideMonthKey(new Date()));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}

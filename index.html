@@ -1,370 +1,52 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="esmeralda" data-mode="claro">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b5a6b">
-<meta name="description" content="Programa Congregación — Vida y Ministerio: crea y edita el programa semanal, asigna publicadores y compártelo en PDF o imagen.">
-<title>Programa Congregación — Vida y Ministerio</title>
+<meta name="theme-color" content="#0e4d3a">
+<meta name="description" content="Programa Congregación: programa de las reuniones por mes, hoja S-140, asignaciones automáticas e impresión con cintas de color.">
+<title>Programa Congregación</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar">
+<header class="topbar no-print">
   <div class="brand">
-    <img src="icon-192.png" alt="" width="40" height="40">
-    <div>
-      <h1>Programa Congregación</h1>
-      <p>Vida y Ministerio</p>
-    </div>
+    <img src="icon-192.png" alt="" width="38" height="38">
+    <div><h1>Programa Congregación</h1><p>Pueblo Nuevo</p></div>
   </div>
-  <button id="btnOfficial" class="btn btn-light" type="button">Programa oficial en jw.org ↗</button>
+  <button id="btnGear" class="gear" type="button" aria-label="Configuración">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+  </button>
 </header>
-
-<nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="inicio" type="button">Inicio</button>
-  <button class="tab" data-tab="vida" type="button">Entre semana</button>
-  <button class="tab" data-tab="finde" type="button">Fin de semana</button>
-  <button class="tab" data-tab="publicadores" type="button">Publicadores</button>
-  <button class="tab" data-tab="mes" type="button">2 meses</button>
-  <button class="tab" data-tab="responsabilidades" type="button">Responsabilidades</button>
-  <button class="tab" data-tab="historial" type="button">Historial</button>
-  <button class="tab" data-tab="vista" type="button">Diseño de hoja</button>
-</nav>
-
-<main>
-  <!-- INICIO -->
-  <section id="tab-inicio" class="panel active">
-    <div class="card">
-      <h2>Generar la semana</h2>
-      <p class="hint">Elige el lunes de la semana y genera las dos reuniones: las fechas, la lectura, las canciones y los títulos se cargan solos desde la Guía de actividades oficial. Después toca una tarjeta para abrir su página y asignar a las personas.</p>
-      <div class="row wrap">
-        <label class="field" style="flex:1;min-width:200px;margin:0"><span>Lunes de la semana</span><input id="homeWeek" type="date"></label>
-        <button id="btnGenerateWeek" class="btn btn-primary btn-big" type="button">Generar semana</button>
-      </div>
-    </div>
-    <div class="card no-print">
-      <button id="btnAutoWeekHome" class="btn btn-primary btn-big" type="button" style="width:100%">🤖 Asignar todo en automático (esta semana)</button>
-      <p class="hint" style="margin:8px 0 0">Reparte entre semana y fin de semana según quién es anciano, siervo ministerial, publicador, publicadora o joven. No tienes que llenar parte por parte; si algo no puede cubrirse o hay una duda, te lo avisa. Tocar un nombre en la hoja permite cambiarlo.</p>
-      <div id="autoSummaryHome" class="auto-summary" hidden></div>
-      <div id="homeVerify" class="warning" hidden></div>
-    </div>
-    <div id="homeGuideStatus" class="guide-status" hidden></div>
-    <div id="homeCards" class="home-cards"></div>
-    <p class="hint" style="text-align:center">Cada reunión tiene su propia página. Nada mezclado.</p>
-  </section>
-
-  <!-- PROGRAMA: página de cada reunión -->
-  <section id="tab-programa" class="panel">
-    <div class="segmented no-print" role="tablist" aria-label="Tipo de reunión">
-      <button id="segEntre" type="button">Entre Semana</button>
-      <button id="segFinde" type="button">Fin de Semana</button>
-    </div>
-    <h2 id="pageTitle" class="page-title no-print">Reunión entre semana — Vida y Ministerio</h2>
-    <div class="toolbar no-print" aria-label="Herramientas del programa">
-      <label class="tool tool-week"><span>📅 Semana</span><select id="programSelect" aria-label="Selector de semana"></select></label>
-      <button id="btnConfig" class="tool tool-gray" type="button"><span>⚙️</span>Configuración</button>
-      <button id="btnView" class="tool tool-darkgray" type="button"><span>👁️</span>Ajustar Vista</button>
-      <button id="btnHours" class="tool tool-orange-dark" type="button"><span>🕒</span>CONF. HORAS</button>
-      <button id="btnNews" class="tool tool-pink" type="button"><span>✨</span>Próximas Novedades</button>
-      <button id="btnRegister" class="tool tool-blue" type="button"><span>👥</span>Registrar</button>
-      <button id="btnRotate" class="tool tool-red" type="button"><span>🔄</span>Rotar Asignación</button>
-      <button id="btnHistory" class="tool tool-turquoise" type="button"><span>🗂️</span>Historial</button>
-      <button id="btnPrintSheet" class="tool tool-pdf" type="button"><span>🖨️</span>Descargar PDF</button>
-      <div class="tool tool-photo">
-        <button id="btnPngSheet" type="button"><span>📷</span>Tomar Foto</button>
-        <select id="photoScope" aria-label="Alcance de la foto">
-          <option value="actual">Vista actual</option>
-          <option value="semana1">Semana 1</option>
-          <option value="semana2">Semana 2</option>
-          <option value="ambas">Ambas semanas</option>
-        </select>
-      </div>
-      <button id="btnSlips" class="tool tool-darkgray" type="button"><span>📄</span>HOJA DE ASIGNACIÓN</button>
-      <button id="btnLoadGuide" class="tool tool-yellow" type="button"><span>⬇️</span>CARGAR GUÍA</button>
-      <button id="btnDesign" class="tool tool-lilac" type="button"><span>🎨</span>DISEÑO DE HOJA</button>
-      <button id="btnExport" class="tool tool-green" type="button"><span>⬆️</span>Exportar Datos</button>
-      <button id="btnImport" class="tool tool-indigo" type="button"><span>⬇️</span>Importar Datos</button>
-      <button id="btnExit" class="tool tool-gray" type="button"><span>🚪</span>Salir</button>
-    </div>
-    <div id="newsBox" class="card no-print" hidden>
-      <h2>Próximas novedades</h2>
-      <p class="hint">La semana se carga sola desde la Guía de actividades oficial. Desde Inicio puedes generar la semana, abrir cada reunión en su página y ver el mes de 4 semanas.</p>
-      <button id="btnNewsClose" class="btn" type="button">Cerrar</button>
-    </div>
-    <div id="guideStatus" class="guide-status no-print" hidden></div>
-    <div class="card no-print auto-card">
-      <button id="btnAutoAll" class="btn btn-primary btn-big" type="button" style="width:100%">🤖 Asignar todo en automático</button>
-      <p class="hint" style="margin:8px 0 0">Asigna todas las partes de esta reunión (ayudantes y sala auxiliar incluidos) según categoría y reglas, sin repetir en la semana y rotando con el historial. Para cambiar a alguien, toca su nombre en la hoja.</p>
-      <div id="autoSummary" class="auto-summary" hidden></div>
-    </div>
-    <div class="card no-print weekbar">
-      <div class="row wrap" style="justify-content:space-between">
-        <div class="row wrap">
-          <label class="check"><input id="showWeek1" type="checkbox" checked> Semana 1</label>
-          <label class="check"><input id="showWeek2" type="checkbox"> Semana 2</label>
-        </div>
-        <span class="hint">Marca las dos para ver 2 semanas, una debajo de otra. Para 4 semanas usa la pestaña «Mes».</span>
-      </div>
-      <div id="repeatWarning" class="warning" hidden></div>
-    </div>
-    <div id="mainSheet"></div>
-    <details class="card no-print" id="editorBox">
-      <summary><strong>✏️ Editar partes y asignaciones</strong> <span class="hint">— toca para abrir</span></summary>
-      <div class="grid2" style="margin-top:12px">
-        <label class="field"><span>Plantilla de programa</span>
-          <select id="templateSelect">
-            <option value="vida">Vida y Ministerio (entre semana)</option>
-            <option value="finde">Fin de semana (discurso + Atalaya)</option>
-            <option value="tecnicas">Tareas técnicas</option>
-          </select>
-        </label>
-        <label class="field"><span>Título</span><input id="programTitle" type="text" placeholder="Ej.: Semana del 21 al 27 de diciembre"></label>
-        <label class="field"><span>Fecha de la reunión</span><input id="programDate" type="date"></label>
-        <label class="field"><span>Congregación</span><input id="programCong" type="text" placeholder="Nombre de la congregación"></label>
-        <label class="field"><span>Lectura bíblica de la semana</span><input id="programReading" type="text" placeholder="Ej.: Ezequiel 7-8"></label>
-        <label class="field"><span>Hora de inicio</span><input id="programStart" type="time"></label>
-      </div>
-      <div class="row wrap">
-        <button id="btnNewProgram" class="btn" type="button">Nuevo con plantilla</button>
-        <button id="btnApplyTemplate" class="btn" type="button">Aplicar plantilla a este programa</button>
-        <button id="btnDuplicate" class="btn" type="button">Duplicar</button>
-        <button id="btnDeleteProgram" class="btn btn-danger" type="button">Borrar</button>
-        <button id="btnAuto" class="btn btn-primary" type="button">🤖 Asignar todo en automático</button>
-        <button id="btnClearAssign" class="btn" type="button">Quitar asignaciones</button>
-      </div>
-      <div class="card-head" style="margin-top:16px">
-        <h2>Partes de la reunión</h2>
-        <button id="btnAddPart" class="btn btn-primary" type="button">Agregar parte</button>
-      </div>
-      <p class="hint">En la lectura y en Seamos mejores maestros puedes asignar también la Sala Auxiliar.</p>
-      <div id="partsList"></div>
-      <div class="card-head" style="margin-top:16px"><h2>Tareas</h2><button id="btnAddTask" class="btn" type="button">Tarea</button></div>
-      <div id="tasksList"></div>
-      <div class="card-head" style="margin-top:16px"><h2>Limpieza</h2><button id="btnAddClean" class="btn" type="button">Limpieza</button></div>
-      <div id="cleanList"></div>
-    </details>
-    <details class="card no-print" id="viewBox">
-      <summary><strong>⚙️ Configuración — ajustar vista y horas</strong></summary>
-      <div class="grid2" style="margin-top:12px">
-        <label class="check"><input id="optAux" type="checkbox" checked> Mostrar Sala Auxiliar</label>
-        <label class="check"><input id="optMain" type="checkbox" checked> Mostrar Sala Principal</label>
-        <label class="check"><input id="optDesc" type="checkbox" checked> Mostrar descripciones</label>
-        <label class="check"><input id="optTimes" type="checkbox" checked> Mostrar horas calculadas</label>
-        <label class="field"><span>Formato de hora</span>
-          <select id="optTimeFmt"><option value="12">12 horas (7:30 p. m.)</option><option value="24">24 horas (19:30)</option></select>
-        </label>
-        <label class="field"><span>Hora de inicio (todas las semanas)</span><input id="optStart" type="time"></label>
-      </div>
-    </details>
-    <div id="slipsArea"></div>
-  </section>
-
-  <!-- PUBLICADORES -->
-  <section id="tab-publicadores" class="panel">
-    <div class="card">
-      <h2>Agregar publicador</h2>
-      <div class="grid2">
-        <label class="field">
-          <span>Nombre</span>
-          <input id="pubName" type="text" placeholder="Nombre y apellido">
-        </label>
-        <label class="field">
-          <span>Categoría</span>
-          <select id="pubCategory"></select>
-        </label>
-        <label class="field">
-          <span>Hombre o mujer</span>
-          <select id="pubSex">
-            <option value="">Sin marcar</option>
-            <option value="hombre">Hombre</option>
-            <option value="mujer">Mujer</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Edad</span>
-          <select id="pubAge">
-            <option value="">Sin marcar</option>
-            <option value="adulto">Adulto</option>
-            <option value="joven">Joven</option>
-            <option value="menor">Menor</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Grupo de predicación</span>
-          <select id="pubGroup">
-            <option value="">Sin grupo</option>
-            <option value="1">Grupo 1</option>
-            <option value="2">Grupo 2</option>
-            <option value="3">Grupo 3</option>
-            <option value="4">Grupo 4</option>
-            <option value="5">Grupo 5</option>
-            <option value="6">Grupo 6</option>
-            <option value="7">Grupo 7</option>
-          </select>
-        </label>
-      </div>
-      <button id="btnAddPub" class="btn btn-primary" type="button">Agregar publicador</button>
-      <p class="hint">Los nombres se guardan solo en este teléfono por ahora. Marca «Joven» o «Menor» solo si lo sabes; no se inventan edades.</p>
-    </div>
-
-    <div class="card">
-      <h2>Categorías</h2>
-      <div class="row">
-        <input id="newCategory" type="text" placeholder="Nueva categoría">
-        <button id="btnAddCategory" class="btn" type="button">Agregar</button>
-      </div>
-      <div id="categoryList" class="chips"></div>
-    </div>
-
-    <div class="card" id="verifyCard"></div>
-
-    <div class="card">
-      <h2>Publicadores</h2>
-      <p class="hint">Ya vienen cargados los 121 miembros de la Congregación Pueblo Nuevo, distinguidos en ancianos, siervos ministeriales, publicadores y publicadoras. Los nombres en rojo se conservaron tal como venían en la lista original.</p>
-      <div class="row wrap">
-        <label class="field" style="flex:1;min-width:180px;margin:0">
-          <span>Ver grupo</span>
-          <select id="pubGroupFilter">
-            <option value="">Todos los grupos</option>
-            <option value="1">Grupo 1</option>
-            <option value="2">Grupo 2</option>
-            <option value="3">Grupo 3</option>
-            <option value="4">Grupo 4</option>
-            <option value="5">Grupo 5</option>
-            <option value="6">Grupo 6</option>
-            <option value="7">Grupo 7</option>
-          </select>
-        </label>
-        <label class="field" style="flex:1;min-width:180px;margin:0">
-          <span>Ver categoría</span>
-          <select id="pubCatFilter">
-            <option value="">Todas las categorías</option>
-            <option>Ancianos</option>
-            <option>Siervos ministeriales</option>
-            <option>Publicadores</option>
-            <option>Publicadoras</option>
-            <option value="Jóvenes">Jóvenes</option>
-            <option value="Menores">Menores</option>
-          </select>
-        </label>
-      </div>
-      <p class="hint" id="pubCount"></p>
-      <div id="publisherList"></div>
-    </div>
-
-    <div class="card">
-      <h2>Copia de seguridad</h2>
-      <p class="hint">Guarda una copia de tus programas y publicadores en un archivo. Si cambias de teléfono o se borran los datos de la aplicación, puedes restaurarla aquí.</p>
-      <div class="row wrap">
-        <button id="btnBackup" class="btn btn-primary" type="button">Guardar copia</button>
-        <button id="btnRestore" class="btn" type="button">Restaurar copia</button>
-        <input id="backupFile" type="file" accept=".json,application/json" hidden>
-      </div>
-    </div>
-  </section>
-
-  <!-- 2 MESES DE LA GUÍA: 1 PÁGINA POR MES -->
-  <section id="tab-mes" class="panel">
-    <div class="card no-print" id="twoMonthsCard">
-      <h2>2 meses de la guía · 1 página por mes</h2>
-      <p class="hint">Elige el lunes de la primera semana de guía del primer mes. Por ejemplo, para diciembre de 2026 elige el <strong>30 de noviembre de 2026</strong>: diciembre trae 5 semanas (30 nov.–3 ene.) y enero trae 4 (4–31 ene.). Genera primero un mes y queda guardado; después genera el otro y también queda guardado, aunque cierres la aplicación. Cada mes completo se imprime o se guarda en PDF en <strong>una sola página horizontal</strong>; los 2 meses juntos son 2 páginas. Los meses guardados quedan en una lista por nombre —«Diciembre 2026», «Enero 2027»— y al tocar un nombre se abre su página limpia, solo el programa del mes, lista para ver, imprimir o guardar en PDF.</p>
-      <label class="field"><span>Lunes de la primera semana del primer mes</span><input id="twoMonthsStart" type="date"></label>
-      <p class="hint" id="twoMonthsInfo"></p>
-      <div class="row wrap">
-        <button id="btnGenerateMonth1" class="btn btn-primary" type="button">1. Generar y guardar el primer mes</button>
-        <button id="btnGenerateMonth2" class="btn btn-primary" type="button">2. Generar y guardar el segundo mes</button>
-        <button id="btnGenerateBothMonths" class="btn" type="button">Generar los 2 meses</button>
-      </div>
-      <div class="row wrap" style="margin-top:10px">
-        <button id="btnAutoBothMonths" class="btn btn-primary btn-big" type="button">🤖 Asignar los 2 meses en automático</button>
-        <button id="btnPrintBothMonths" class="btn" type="button">🖨️ Imprimir los 2 meses (2 páginas) / PDF</button>
-      </div>
-      <p class="hint">La automática respeta ancianos, siervos ministeriales, publicadores, publicadoras y jóvenes, las reglas y las dudas por verificar; no repite a la misma persona en la misma reunión y rota entre semanas. Toca cualquier nombre de la hoja del mes para cambiarlo: solo salen los que pueden hacer esa parte.</p>
-      <div id="monthsGuideStatus" class="guide-status" hidden></div>
-      <div id="autoSummaryMonths" class="auto-summary" hidden></div>
-      <div id="savedMonthsList"></div>
-    </div>
-    <div id="monthPreview"></div>
-  </section>
-
-  <!-- RESPONSABILIDADES -->
-  <section id="tab-responsabilidades" class="panel">
-    <div class="card no-print">
-      <h2>Programas por responsabilidad</h2>
-      <label class="field"><span>Responsabilidad</span>
-        <select id="roleSelect">
-          <option value="coordinador">Coordinador del cuerpo de ancianos</option>
-          <option value="secretario">Secretario</option>
-          <option value="servicio">Superintendente de servicio</option>
-        </select>
-      </label>
-      <p class="hint" id="roleHint"></p>
-      <div class="row wrap">
-        <button id="btnAddRoleTask" class="btn btn-primary" type="button">Agregar tarea</button>
-        <button id="btnPrintRole" class="btn" type="button">Imprimir / PDF</button>
-      </div>
-    </div>
-    <div class="card no-print"><h2>Tareas y asignados</h2><div id="roleTasks"></div></div>
-    <div id="rolePreview"></div>
-  </section>
-
-  <!-- HISTORIAL -->
-  <section id="tab-historial" class="panel">
-    <div class="card no-print">
-      <h2>Historial de asignaciones</h2>
-      <p class="hint">Se arma solo con los programas guardados: quién ha tenido cada parte y tarea, y cuándo.</p>
-      <label class="field"><span>Buscar por participante o asignación</span><input id="historySearch" type="text" placeholder="Ej.: Mario, lectura, micrófonos…"></label>
-    </div>
-    <div class="card"><div id="historyList"></div></div>
-  </section>
-
-  <!-- VISTA PREVIA -->
-  <section id="tab-vista" class="panel">
-    <div class="card no-print">
-      <h2>Diseño de hoja</h2><p class="hint">Cuatro diseños para la hoja del programa. El diseño elegido se usa en la hoja principal y en la imagen.</p>
-      <div class="styles" id="stylePicker">
-        <button data-style="clasico" type="button">Clásico</button>
-        <button data-style="bloques" type="button">Por bloques</button>
-        <button data-style="moderno" type="button">Moderno</button>
-        <button data-style="ilustrado" type="button">Ilustrado</button>
-      </div>
-      <div class="row wrap">
-        <button id="btnPrint" class="btn btn-primary" type="button">Imprimir / Guardar PDF</button>
-        <button id="btnPng" class="btn btn-primary" type="button">Descargar imagen PNG</button>
-      </div>
-      <div id="repeatWarning2" class="warning" hidden></div>
-    </div>
-    <div id="preview"></div>
-  </section>
-</main>
+<div id="guideStatus" class="guide-status no-print" hidden></div>
+<main id="view" class="no-print"></main>
+<div id="printArea"></div>
 
 <div id="pickerOverlay" class="picker-overlay no-print" hidden>
-  <div class="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
-    <div class="picker-head">
-      <div>
-        <h2 id="pickerTitle">Elegir nombre</h2>
-        <p id="pickerRule" class="hint"></p>
-      </div>
-      <button id="pickerClose" class="icon-btn" type="button">✕ Cerrar</button>
-    </div>
-    <input id="pickerSearch" type="search" placeholder="🔎 Escribe para buscar un nombre…" aria-label="Buscar nombre">
+  <div class="picker">
+    <div class="picker-head"><h3 id="pickerTitle">Asignar</h3>
+      <button id="pickerClose" class="icon-btn" type="button" aria-label="Cerrar">×</button></div>
+    <p id="pickerRule" class="hint"></p>
+    <input id="pickerSearch" type="search" placeholder="Buscar nombre…">
     <div id="pickerList" class="picker-list"></div>
     <div class="picker-free">
-      <label class="field" style="margin:0"><span>O escribe un nombre libre (si no está en la lista)</span>
-      <input id="pickerFree" type="text" placeholder="Nombre y apellido"></label>
-      <button id="pickerFreeBtn" class="btn btn-primary" type="button">Usar este nombre</button>
+      <input id="pickerFree" type="text" placeholder="O escribe un nombre libre">
+      <button id="pickerFreeBtn" class="btn" type="button">Usar</button>
+      <button id="pickerClear" class="btn btn-danger" type="button">Quitar</button>
     </div>
-    <button id="pickerClear" class="btn btn-danger" type="button" style="width:100%">Quitar asignación</button>
   </div>
 </div>
 
-<footer class="no-print">
-  <p>Los datos se guardan en este teléfono. De la Guía de actividades oficial solo se cargan las fechas, la lectura, las canciones y los títulos de las partes; el programa oficial completo se abre en jw.org.</p>
-</footer>
-
+<nav class="bottom-nav no-print">
+  <button type="button" data-tab="inicio" class="active"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span>Inicio</span></button>
+  <button type="button" data-tab="secretario"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Secretario</span></button>
+  <button type="button" data-tab="coordinador"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Coordinador</span></button>
+  <button type="button" data-tab="sp"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-4.8 5.5-4.8S13.9 16.8 14.5 20"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16 15.4c2.3.2 4 1.7 4.5 4.6"/></svg><span>SP</span></button>
+  <button type="button" data-tab="vymc"><svg viewBox="0 0 24 24"><path d="M12 5.5C10.5 4 8.4 3.5 5.5 3.8v14.4c2.9-.3 5 .2 6.5 1.7 1.5-1.5 3.6-2 6.5-1.7V3.8C15.6 3.5 13.5 4 12 5.5z"/><path d="M12 5.5v14.4"/></svg><span>VYMC</span></button>
+</nav>
 <script src="app.js"></script>
 </body>
 </html>
