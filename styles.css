@@ -175,3 +175,38 @@ input,select{font-size:16px;padding:10px;border:1px solid var(--line);border-rad
   .sheet-wrap .sheet{min-width:0;width:100%}
   .sala-box{background:#fff}
 }
+
+/* v17: acomodo compacto aprobado + 4 diseños en la tuerca (mismas normas) */
+.sala-row{align-items:center}
+.sala-title{flex:0 1 240px}
+.sala-boxes{flex:1 1 auto;margin-top:0;gap:8px;min-width:380px}
+.sala-box{padding:6px 9px}
+.sala-box .name-btn{white-space:normal}
+.vida-row .stitle{flex:0 1 420px}
+.vida-row .who.main{flex:1 1 auto}
+.song-row{padding:4px 0}
+.song-row .stitle{font-size:13px;color:#5a665e}
+.design-1 .theme-swatch{background:linear-gradient(135deg,#0e6b7a 50%,#a87b08 50%)}
+.design-2 .theme-swatch{background:linear-gradient(135deg,#dfe9e2 50%,#9c2b2b 50%)}
+.design-3 .theme-swatch{background:linear-gradient(135deg,#0e4d3a 50%,#b8860b 50%)}
+.design-4 .theme-swatch{background:linear-gradient(135deg,#f3e8cf 50%,#b8860b 50%)}
+/* Diseño 2: tarjetas suaves por sección */
+html[data-design="2"] .sheet{border-radius:18px;box-shadow:0 6px 22px rgba(30,40,30,.14);background:#fdfcf8}
+html[data-design="2"] .ribbon{border-radius:12px;margin-left:0;margin-right:0;opacity:.92}
+html[data-design="2"] .sala-box{border-radius:14px;box-shadow:0 2px 8px rgba(30,40,30,.08);border-color:#e6e0cd}
+html[data-design="2"] .stitle{font-size:15px}
+/* Diseño 3: encabezado esmeralda, líneas finas, bordes de color */
+html[data-design="3"] .sheet{border-radius:6px}
+html[data-design="3"] .sheet-head{background:#0e4d3a;color:#fff;margin:-16px -10px 0;padding:14px 12px;border-bottom:3px solid #b8860b}
+html[data-design="3"] .srow{border-bottom:1px solid #e8e2cf}
+html[data-design="3"] .sala-box{border-color:#0e6b7a;border-radius:8px}
+html[data-design="3"] .main-box{border-color:#a87b08}
+/* Diseño 4: papel crema cuaderno, borde dorado */
+html[data-design="4"] .sheet{background:#fbf4df;border:2px solid #c9a227;border-radius:10px;font-family:Georgia,serif}
+html[data-design="4"] .sheet-head{border-bottom-color:#0e4d3a}
+html[data-design="4"] .sheet-cong,html[data-design="4"] .stitle{color:#0e4d3a}
+html[data-design="4"] .sala-box{background:#f3e8cf;border-color:#d8c58a}
+@media print{
+  .sala-title{flex-basis:52mm}.sala-boxes{min-width:0}
+  html[data-design="3"] .sheet-head{margin:0}
+}

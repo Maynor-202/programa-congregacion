@@ -1336,7 +1336,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v16';
+const VERSION = 'v17';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1465,8 +1465,8 @@ function sheetHTML(prog, withTasks) {
         '<span class="sala-box main-box"><span class="sala-box-h">Auditorio principal</span>' +
         pairBtns(prog, part, 'personId', 'assistantId') + '</span></span>';
       body += '<div class="srow sala-row"><span class="stime">' + time + '</span>' +
-        '<span class="stitle">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
-        (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + who + '</span></div>';
+        '<span class="stitle sala-title">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
+        (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
       return;
     } else if (isPresidentTied(prog, part)) {
       const presName = presidente ? slotName(presidente, 'personId') : '';
@@ -1474,7 +1474,7 @@ function sheetHTML(prog, withTasks) {
     } else if (!isSong) {
       who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
     }
-    body += '<div class="srow"><span class="stime">' + time + '</span>' +
+    body += '<div class="srow' + (part.section === 'Nuestra vida cristiana' ? ' vida-row' : '') + (isSong ? ' song-row' : '') + '"><span class="stime">' + time + '</span>' +
       '<span class="stitle">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
       (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
   });
@@ -1645,7 +1645,14 @@ const THEMES = [
   { id: 'blanco', name: 'Blanco frío' },
   { id: 'noche', name: 'Azul noche y coral' }
 ];
+const DESIGNS = [
+  { id: '1', name: 'Diseño 1 · Hoja aprobada' },
+  { id: '2', name: 'Diseño 2 · Tarjetas suaves' },
+  { id: '3', name: 'Diseño 3 · Esmeralda y círculos' },
+  { id: '4', name: 'Diseño 4 · Cuaderno crema y dorado' }
+];
 function applyTheme() {
+  document.documentElement.dataset.design = state.uiDesign || '1';
   document.documentElement.dataset.theme = state.uiTheme || 'esmeralda';
   document.documentElement.dataset.mode = state.uiMode || 'claro';
 }
@@ -1655,6 +1662,10 @@ function viewConfig() {
     '<label class="field"><span>Nombre</span><input id="cfgCong" type="text" value="' + esc(congName()) + '"></label>' +
     '<label class="field"><span>Hora de inicio de la reunión</span><input id="cfgStart" type="time" value="' + esc(startTime()) + '"></label>' +
     '<p class="hint">Versión ' + VERSION + '. Los datos se guardan en este teléfono.</p></div>' +
+    '<div class="card"><h3>Diseño</h3><p class="hint">Elige el diseño de la hoja. Se guarda en este teléfono. Las normas son las mismas en todos los diseños.</p>' +
+    '<div class="theme-list">' + DESIGNS.map((d) =>
+      '<button type="button" class="theme-chip design-chip design-' + d.id + ((state.uiDesign || '1') === d.id ? ' active' : '') +
+      '" data-design-pick="' + d.id + '"><span class="theme-swatch"></span>' + esc(d.name) + '</button>').join('') + '</div></div>' +
     '<div class="card"><h3>Tema visual</h3><p class="hint">Elige cómo se ve el programa. Se guarda en este teléfono. Las cintas de color al imprimir no cambian.</p>' +
     '<div class="theme-list">' + THEMES.map((t) =>
       '<button type="button" class="theme-chip theme-' + t.id + ((state.uiTheme || 'esmeralda') === t.id ? ' active' : '') +
@@ -1817,6 +1828,8 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  const designPick = e.target.closest('[data-design-pick]');
+  if (designPick) { state.uiDesign = designPick.dataset.designPick; save(); applyTheme(); renderAll(); return; }
   const themePick = e.target.closest('[data-theme-pick]');
   if (themePick) { state.uiTheme = themePick.dataset.themePick; save(); applyTheme(); renderAll(); return; }
   const modePick = e.target.closest('[data-mode-pick]');
