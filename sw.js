@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v12-s140-tema-visual';
+const CACHE = 'programa-congregacion-v13-sp-vymc-asignar';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

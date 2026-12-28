@@ -662,7 +662,7 @@ async function generateBothGuideMonths() {
    asegura de que el mes esté generado y cargado desde la guía, y reparte
    en orden cronológico con historial compartido para rotar entre semanas. */
 async function autoAssignGuideMonths(infos, label) {
-  if (!state.publishers.length) { alert('Primero agrega publicadores en la pestaña Publicadores.'); return; }
+  if (!state.publishers.length) { alert('Primero agrega publicadores en Secretario, en la base de datos.'); return; }
   for (const info of infos) await generateGuideMonth(info, { silent: true });
   const hist = usageHistory();
   const lines = [];
@@ -701,7 +701,7 @@ async function autoAssignGuideMonths(infos, label) {
   save(); renderAll();
   const doubts = state.lastAutoSummary.doubts;
   alert('Asignación automática lista (' + label + '): ' + totF + ' de ' + totT + ' asignadas.' +
-    (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. No se usaron en partes restringidas; están en Publicadores, tarjeta «Verificar».' : ''));
+    (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. No se usaron en partes restringidas; están en Secretario, en «Por verificar».' : ''));
 }
 function autoKind(prog, part) {
   const t = normName(part.title || '');
@@ -921,7 +921,7 @@ function renderAutoSummary() {
   });
 }
 function autoAssignAll(progs, label) {
-  if (!state.publishers.length) { alert('Primero agrega publicadores en la pestaña Publicadores.'); return; }
+  if (!state.publishers.length) { alert('Primero agrega publicadores en Secretario, en la base de datos.'); return; }
   const hist = usageHistory();
   const results = progs.map((prog) => assignProgramAuto(prog, hist));
   const lines = results.map((r) => {
@@ -940,7 +940,7 @@ function autoAssignAll(progs, label) {
   const totT = results.reduce((a, r) => a + r.total, 0);
   const doubts = state.lastAutoSummary.doubts;
   alert('Asignación automática lista: ' + totF + ' de ' + totT + ' asignadas.' +
-    (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. Están en Publicadores, tarjeta «Verificar».' : ''));
+    (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. Están en Secretario, en «Por verificar».' : ''));
 }
 function autoAssign() { autoAssignAll([program()], program().title || 'esta reunión'); }
 
@@ -1294,9 +1294,10 @@ function maybeLoadCurrentGuide() {
   if (prog && prog.template !== 'tecnicas') loadGuideForProgram(prog);
 }
 /* ===== Interfaz nueva 2026-12-28: Inicio por meses, hoja S-140,
-   pestañas Secretario / Coordinador / SP / VYMC y tuerca con base de datos.
+   pestañas Secretario / Coordinador / SP / VYMC; asignar en SP y VYMC,
+   base de datos en Secretario y tuerca solo para configurar (v13).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v12';
+const VERSION = 'v13';
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
 let dbQuery = '';
@@ -1460,6 +1461,30 @@ function groupsHTML() {
     '<p class="group-line"><strong>Grupo ' + esc(g) + '</strong> · ' + groups[g].length + ' publicadores<br><small>' +
     esc(groups[g].map((p) => p.name).join(', ')) + '</small></p>').join('') + '</div>';
 }
+function publishersDBHTML() {
+  const q = normName(dbQuery);
+  const list = state.publishers.filter((p) => !q || normName(p.name).includes(q))
+    .slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return '<div class="card"><h3>Base de datos de publicadores (' + state.publishers.length + ')</h3>' +
+    '<input id="dbSearch" type="search" placeholder="Buscar nombre…" value="' + esc(dbQuery) + '">' +
+    '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
+    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
+    '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
+    '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
+    list.map((p) =>
+      '<div class="db-row"><span class="db-name">' + esc(p.name) + (needsVerify(p) ? ' <small>⚠</small>' : '') + '</span>' +
+      '<select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
+        '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
+      '<select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
+        '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>G' + g + '</option>').join('') + '</select>' +
+      '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>').join('') +
+    '</div>';
+}
+function verifyHTML() {
+  const verify = verifyList();
+  return (verify.length ? '<div class="card warn"><h3>⚠ Por verificar</h3><p class="hint">Estas personas no entran en partes restringidas hasta que confirmes quiénes son:</p><p>' +
+      verify.map((x) => esc(x.pub.name)).join(', ') + '</p></div>' : '');
+}
 function viewInicio() {
   const info = currentMonthInfo();
   const status = monthStatus(info);
@@ -1482,19 +1507,35 @@ function viewSecretario() {
   return '<h2 class="view-title">Secretario</h2>' +
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
     Object.keys(byCat).map((c) => esc(c) + ' ' + byCat[c]).join(' · ') + '.</p>' +
-    '<button type="button" class="btn btn-primary" data-act="open-db">Abrir base de datos</button> ' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
-    groupsHTML() + roleTasksHTML('secretario');
+    verifyHTML() + publishersDBHTML() + groupsHTML() + roleTasksHTML('secretario');
 }
 function viewCoordinador() {
   const info = currentMonthInfo();
   return '<h2 class="view-title">Coordinador</h2><p class="hint">Programa de ' + esc(info.label) + ', entre semana y fin de semana.</p>' +
-    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
-    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
+    '<div class="actions no-print"><button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
+    '<p class="hint">Las asignaciones se preparan en VYMC.</p>' +
     roleTasksHTML('coordinador') + '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
 }
 function viewSP() {
-  return '<h2 class="view-title">Superintendente de servicio</h2>' + groupsHTML() + roleTasksHTML('servicio');
+  return '<h2 class="view-title">SP · Servicio</h2>' +
+    '<p class="hint">Aquí se preparan y asignan las asignaciones de servicio: toca un nombre para asignar, o asigna las tareas en automático.</p>' +
+    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-sp">Asignar tareas de servicio en automático</button></div>' +
+    roleTasksHTML('servicio') + groupsHTML();
+}
+function autoAssignSP() {
+  const tasks = state.responsibilities.servicio || [];
+  const used = new Set(tasks.map((t) => t.personId).filter(Boolean));
+  const pool = state.publishers.filter((p) => !needsVerify(p));
+  let filled = 0;
+  tasks.forEach((t) => {
+    if (t.personId || t.freeName) return;
+    const cand = pool.filter((p) => !used.has(p.id))
+      .sort((a, b) => autoTaskRank(a) - autoTaskRank(b) || a.name.localeCompare(b.name, 'es'))[0] || pool[0];
+    if (cand) { t.personId = cand.id; used.add(cand.id); filled++; }
+  });
+  save(); renderAll();
+  alert(filled ? 'Listo: ' + filled + ' tarea(s) de servicio asignada(s). Toca un nombre para cambiarlo.' : 'Las tareas de servicio ya tienen nombre. Toca un nombre para cambiarlo.');
 }
 function viewVYMC() {
   const info = currentMonthInfo();
@@ -1502,9 +1543,13 @@ function viewVYMC() {
     const { vida } = monthWeekPrograms(fmtDate(start));
     return vida ? sheetHTML(vida) : '';
   }).join('');
-  return '<h2 class="view-title">Vida y Ministerio</h2><p class="hint">Asignaciones de la guía de ' + esc(info.label) + '. Toca un nombre para cambiarlo; solo salen los que pueden hacer esa parte.</p>' +
+  return '<h2 class="view-title">VYMC · Vida y Ministerio</h2><p class="hint">Aquí se preparan y asignan las asignaciones de ' + esc(info.label) + '. Elige el mes, toca un nombre para asignar o cambiarlo; solo salen los que pueden hacer esa parte.</p>' +
+    '<div class="month-list no-print">' + monthList().map((m) =>
+      '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
+      '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
     '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
-    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
+    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button>' +
+    '<button type="button" class="btn" data-act="png-month">PNG</button></div>' +
     '<div id="monthSheets">' + sheets + '</div>';
 }
 const THEMES = [
@@ -1518,10 +1563,6 @@ function applyTheme() {
   document.documentElement.dataset.mode = state.uiMode || 'claro';
 }
 function viewConfig() {
-  const q = normName(dbQuery);
-  const list = state.publishers.filter((p) => !q || normName(p.name).includes(q))
-    .slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const verify = verifyList();
   return '<h2 class="view-title">Configuración</h2>' +
     '<div class="card"><h3>Congregación</h3>' +
     '<label class="field"><span>Nombre</span><input id="cfgCong" type="text" value="' + esc(congName()) + '"></label>' +
@@ -1537,22 +1578,8 @@ function viewConfig() {
     '<button type="button" class="btn" data-act="backup">Exportar copia</button> ' +
     '<button type="button" class="btn" data-act="restore">Importar copia</button>' +
     '<input id="backupFile" type="file" accept="application/json" hidden></div>' +
-    (verify.length ? '<div class="card warn"><h3>⚠ Por verificar</h3><p class="hint">Estas personas no entran en partes restringidas hasta que confirmes quiénes son:</p><p>' +
-      verify.map((x) => esc(x.pub.name)).join(', ') + '</p></div>' : '') +
-    '<div class="card"><h3>Base de datos de publicadores (' + state.publishers.length + ')</h3>' +
-    '<input id="dbSearch" type="search" placeholder="Buscar nombre…" value="' + esc(dbQuery) + '">' +
-    '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
-    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
-    '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
-    '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
-    list.map((p) =>
-      '<div class="db-row"><span class="db-name">' + esc(p.name) + (needsVerify(p) ? ' <small>⚠</small>' : '') + '</span>' +
-      '<select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
-        '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
-      '<select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
-        '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>G' + g + '</option>').join('') + '</select>' +
-      '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>').join('') +
-    '</div>';
+
+    '<div class="card"><h3>Más opciones</h3><p class="hint">Aquí iremos metiendo más opciones para configurar el programa.</p></div>';
 }
 const VIEWS = { inicio: viewInicio, secretario: viewSecretario, coordinador: viewCoordinador, sp: viewSP, vymc: viewVYMC, config: viewConfig };
 function renderAll() {
@@ -1690,7 +1717,8 @@ document.addEventListener('click', (e) => {
   if (a === 'auto-month') autoAssignGuideMonths([currentMonthInfo()], currentMonthInfo().label).then(renderAll);
   else if (a === 'print-month') printMonth();
   else if (a === 'png-month') pngMonth();
-  else if (a === 'open-db') { uiTab = 'config'; renderAll(); window.scrollTo(0, 0); }
+  else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
+  else if (a === 'auto-sp') autoAssignSP();
   else if (a === 'backup') exportBackup();
   else if (a === 'restore') { const f = document.getElementById('backupFile'); if (f) f.click(); }
   else if (a === 'db-add') {
