@@ -608,7 +608,7 @@ function monthStatus(info) {
     const { vida, finde } = monthWeekPrograms(monday);
     if (vida && finde) createdWeeks++;
     if (vida && finde && vida.guideLoadedFor === monday && finde.guideLoadedFor === monday) guideWeeks++;
-    [vida, finde].forEach((prog) => {
+    (uiTab === 'vymc' ? [vida] : uiTab === 'coordinador' ? [finde] : [vida, finde]).forEach((prog) => {
       const c = autoSlotCounts(prog);
       total += c.total; filled += c.filled;
     });
@@ -1301,8 +1301,10 @@ function maybeLoadCurrentGuide() {
 /* ===== Interfaz nueva 2026-12-28: Inicio por meses, hoja S-140,
    pestañas Secretario / Coordinador / SP / VYMC; asignar en SP y VYMC,
    base de datos en Secretario y tuerca solo para configurar (v13).
+   Roles v15: reunión pública y tareas/limpieza en Coordinador;
+   VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v14';
+const VERSION = 'v15';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1386,7 +1388,16 @@ const RIBBON = {
   'Discurso público': 'ribbon-tesoros',
   'Estudio de La Atalaya': 'ribbon-vida'
 };
-function sheetHTML(prog) {
+function taskRowsHTML(prog) {
+  const tasks = (prog.tasks || []).concat(prog.cleaning || []);
+  return tasks.map((t) =>
+    '<div class="srow"><span class="stime"></span><span class="stitle">' + esc(t.title) + '</span>' +
+    '<span class="who aux"></span><span class="who main"><button type="button" class="name-btn' + (taskName(t) || t.group ? '' : ' empty') +
+    '" data-pick-prog="' + prog.id + '" data-pick-task="' + t.id + '" data-pick-kind="' +
+    ((prog.cleaning || []).includes(t) ? 'cleaning' : 'tasks') + '">' +
+    esc(taskName(t) || (t.group ? 'Grupo ' + t.group : 'Tocar para asignar')) + '</button></span></div>').join('');
+}
+function sheetHTML(prog, withTasks) {
   const start = parseDate(prog.weekStart) || mondayOf(new Date());
   const fecha = prog.template === 'finde'
     ? addDays(start, 6).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -1422,14 +1433,8 @@ function sheetHTML(prog) {
       '<span class="stitle">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
       (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
   });
-  const tasks = (prog.tasks || []).concat(prog.cleaning || []);
-  const tasksHTML = tasks.length
-    ? '<div class="ribbon ribbon-tareas"><span>TAREAS Y LIMPIEZA</span></div>' + tasks.map((t) =>
-        '<div class="srow"><span class="stime"></span><span class="stitle">' + esc(t.title) + '</span>' +
-        '<span class="who aux"></span><span class="who main"><button type="button" class="name-btn' + (taskName(t) || t.group ? '' : ' empty') +
-        '" data-pick-prog="' + prog.id + '" data-pick-task="' + t.id + '" data-pick-kind="' +
-        ((prog.cleaning || []).includes(t) ? 'cleaning' : 'tasks') + '">' +
-        esc(taskName(t) || (t.group ? 'Grupo ' + t.group : 'Tocar para asignar')) + '</button></span></div>').join('')
+  const tasksHTML = withTasks && ((prog.tasks || []).length || (prog.cleaning || []).length)
+    ? '<div class="ribbon ribbon-tareas"><span>TAREAS Y LIMPIEZA</span></div>' + taskRowsHTML(prog)
     : '';
   return '<article class="sheet">' +
     '<div class="sheet-head"><span class="sheet-cong">' + esc(congName()) + '</span>' +
@@ -1442,12 +1447,25 @@ function sheetHTML(prog) {
         esc(consName || 'Tocar para asignar') + '</button></span></div>' : '') +
     body + tasksHTML + '</article>';
 }
-function monthSheetsHTML(info) {
+function monthSheetsHTML(info, mode) {
   return info.weeks.map((start) => {
     const { vida, finde } = monthWeekPrograms(fmtDate(start));
+    if (mode === 'vymc') return vida ? sheetHTML(vida) : '<article class="sheet"><p class="empty">Semana del ' + esc(shortWeekLabel(start)) + ' sin cargar todavía.</p></article>';
+    if (mode === 'coordinador') return finde ? sheetHTML(finde, true) : '';
     if (!vida) return '<article class="sheet"><p class="empty">Semana del ' + esc(shortWeekLabel(start)) + ' sin cargar todavía.</p></article>';
     return sheetHTML(vida) + (finde ? sheetHTML(finde) : '');
   }).join('');
+}
+function weekTasksHTML(info) {
+  /* Tareas y limpieza de entre semana: las asigna el Coordinador.
+     Se muestran aquí para no perder asignaciones ya guardadas. */
+  const cards = info.weeks.map((start) => {
+    const { vida } = monthWeekPrograms(fmtDate(start));
+    if (!vida || !((vida.tasks || []).length || (vida.cleaning || []).length)) return '';
+    return '<article class="sheet"><div class="ribbon ribbon-tareas"><span>TAREAS Y LIMPIEZA · ' +
+      esc(shortWeekLabel(start).toUpperCase()) + '</span></div>' + taskRowsHTML(vida) + '</article>';
+  }).join('');
+  return cards ? '<h3 class="section-h">Tareas y limpieza de entre semana</h3>' + cards : '';
 }
 function roleTasksHTML(key) {
   const list = state.responsibilities[key] || [];
@@ -1525,10 +1543,8 @@ function viewSecretario() {
   const info = currentMonthInfo();
   const byCat = {};
   state.publishers.forEach((p) => { byCat[p.category] = (byCat[p.category] || 0) + 1; });
-  const findeSheets = info.weeks.map((start) => { const { finde } = monthWeekPrograms(fmtDate(start)); return finde ? sheetHTML(finde) : ''; }).join('');
-  return '<h2 class="view-title">Secretario</h2><p class="hint">Aquí asignas la reunión pública y las tareas mecánicas. La hoja de entre semana va en VYMC.</p>' +
-    groupsHTML() + mechanicalHTML() +
-    '<h3 class="section-h">Reunión pública · ' + esc(info.label) + '</h3>' + findeSheets +
+  return '<h2 class="view-title">Secretario</h2><p class="hint">Base de datos de publicadores, los 7 grupos y tus tareas de secretario. La reunión pública y la limpieza las hace el Coordinador; la hoja de entre semana va en VYMC.</p>' +
+    groupsHTML() +
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
     Object.keys(byCat).map((c) => esc(c) + ' ' + byCat[c]).join(' · ') + '.</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
@@ -1536,13 +1552,19 @@ function viewSecretario() {
 }
 function viewCoordinador() {
   const info = currentMonthInfo();
-  return '<h2 class="view-title">Coordinador</h2><p class="hint">Programa de ' + esc(info.label) + ', entre semana y fin de semana.</p>' +
-    '<div class="actions no-print"><button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
-     '<p class="hint">Las asignaciones de entre semana se preparan en VYMC; la reunión pública y tareas mecánicas, en Secretario.</p>' +
+  return '<h2 class="view-title">Coordinador</h2><p class="hint">Aquí haces el programa de la reunión pública de ' + esc(info.label) + ' y las tareas y limpieza. La hoja de entre semana va en VYMC.</p>' +
+    '<div class="month-list no-print">' + monthList().map((m) =>
+      '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
+      '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
+    '<div class="actions no-print"><button type="button" class="btn" data-act="print-month">Imprimir / PDF</button>' +
+    '<button type="button" class="btn" data-act="png-month">PNG</button></div>' +
+    '<h3 class="section-h">Reunión pública · ' + esc(info.label) + '</h3>' +
+    '<div id="monthSheets">' + monthSheetsHTML(info, 'coordinador') + '</div>' +
+    mechanicalHTML() + weekTasksHTML(info) +
     roleTasksHTML('coordinador');
 }
 function viewSP() {
-  return '<h2 class="view-title">SP · Servicio</h2>' +
+  return '<h2 class="view-title">SP · Superintendente de servicio</h2>' +
     '<p class="hint">Aquí se preparan y asignan las asignaciones de servicio: toca un nombre para asignar, o asigna las tareas en automático.</p>' +
     '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-sp">Asignar tareas de servicio en automático</button></div>' +
     roleTasksHTML('servicio');
@@ -1563,11 +1585,8 @@ function autoAssignSP() {
 }
 function viewVYMC() {
   const info = currentMonthInfo();
-  const sheets = info.weeks.map((start) => {
-    const { vida } = monthWeekPrograms(fmtDate(start));
-    return vida ? sheetHTML(vida) : '';
-  }).join('');
-  return '<h2 class="view-title">VYMC · Vida y Ministerio</h2><p class="hint">Aquí se preparan y asignan las asignaciones de ' + esc(info.label) + '. Elige el mes, toca un nombre para asignar o cambiarlo; solo salen los que pueden hacer esa parte.</p>' +
+  const sheets = monthSheetsHTML(info, 'vymc');
+  return '<h2 class="view-title">VYMC · Vida y Ministerio Cristiano</h2><p class="hint">Solo la reunión de entre semana: aquí se preparan y asignan las asignaciones de ' + esc(info.label) + '. Elige el mes, toca un nombre para asignar o cambiarlo; solo salen los que pueden hacer esa parte.</p>' +
     '<div class="month-list no-print">' + monthList().map((m) =>
       '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
       '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
@@ -1643,7 +1662,7 @@ function importBackup(e) {
 function printMonth() {
   const info = currentMonthInfo();
   const area = document.getElementById('printArea');
-  area.innerHTML = monthSheetsHTML(info);
+  area.innerHTML = monthSheetsHTML(info, uiTab === 'vymc' ? 'vymc' : uiTab === 'coordinador' ? 'coordinador' : 'inicio');
   document.body.classList.add('printing');
   setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 60);
 }
