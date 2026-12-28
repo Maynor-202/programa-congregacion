@@ -302,3 +302,61 @@ html[data-design="4"] .stitle,html[data-design="4"] .name-btn{font-family:Georgi
   html[data-design="3"] .sheet-head{margin:-8px -4px 0;padding:12px 10px}
   html[data-design="2"] .sheet{box-shadow:none}
 }
+
+/* v22: la hoja CABE en el celular como la vista previa, sin deslizar.
+   Causa raíz v21: hoja fija de 980px en pantalla de ~412px; los cuadros
+   (592px) empezaban fuera de pantalla y todo se veía cortado. Ahora en
+   celular la hoja mide 100%, el título va arriba y los dos cuadros
+   Sala auxiliar / Auditorio principal van abajo, mitad y mitad. */
+@media (max-width:760px){
+  .sheet-wrap{overflow:visible;margin:14px 0;padding:0}
+  .sheet-wrap .sheet{width:100%;min-width:0;max-width:100%;padding:14px 12px 12px;box-sizing:border-box}
+  .sheet-head{flex-wrap:wrap;align-items:flex-start}
+  .sheet-cong{font-size:19px;white-space:normal}
+  .sheet-kind{font-size:13.5px;white-space:normal;text-align:left}
+  .sheet-sub,.sheet-sub2{flex-wrap:wrap;font-size:13.5px}
+  .sheet-fecha{white-space:normal}
+  .sheet-pres{white-space:normal;margin-left:0}
+  .ribbon{margin:14px -12px 6px;padding:8px 12px;font-size:14px}
+  .ribbon-cols{display:none}
+  .srow{flex-wrap:wrap;gap:4px 8px;padding:8px 0;align-items:flex-start}
+  .stime{flex:0 0 54px;font-size:12px;padding-top:2px}
+  .stitle,.sala-title,.vida-row .stitle{flex:1 1 0;min-width:0;font-size:14.5px}
+  .sala-boxes{flex:1 1 calc(100% - 62px);min-width:0;margin-left:62px;gap:8px}
+  .sala-box{flex:1 1 0;min-width:0;padding:7px 9px 8px;justify-content:flex-start;text-align:left}
+  .sala-box-h{font-size:10.5px}
+  .sala-pres{white-space:normal;font-size:13px}
+  .sala-box .name-btn,.who.main .name-btn{white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:14px}
+  .who.aux{display:none}
+  .who.main,.vida-row .who.main{flex:1 1 calc(100% - 62px);min-width:0;margin-left:62px;text-align:left}
+  .pres-name{font-size:14px}
+  html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
+  html[data-design="2"] .srow{padding:8px}
+  html[data-design="3"] .sheet-head{margin:-14px -12px 0;padding:14px 12px}
+}
+@media (min-width:761px){
+  .sheet-wrap .sheet{width:min(980px,100%);min-width:0}
+}
+/* Impresión v22: horizontal, una reunión por hoja, sin corte a la derecha.
+   Antes: cuadros 112mm + hora + título en vertical (190mm útiles) cortaba. */
+@media print{
+  @page{size:landscape;margin:9mm}
+  .sheet-wrap{overflow:visible;margin:0;padding:0;break-after:page;page-break-after:always}
+  .sheet-wrap:last-child{break-after:auto;page-break-after:auto}
+  .sheet-wrap .sheet{width:100%;min-width:0;max-width:100%;padding:10px 14px;box-sizing:border-box}
+  .sheet-head{flex-wrap:nowrap}
+  .sheet-cong{font-size:20px;white-space:nowrap}
+  .sheet-kind{font-size:14px;white-space:nowrap}
+  .ribbon{margin:12px -14px 5px;padding:7px 14px;font-size:13.5px}
+  .ribbon-cols{display:flex}
+  .ribbon-cols span{width:57mm;text-align:center}
+  .srow{flex-wrap:nowrap;gap:4mm;padding:5px 0}
+  .stime{flex:0 0 15mm;font-size:11px}
+  .stitle,.sala-title,.vida-row .stitle{flex:1 1 auto;min-width:0;font-size:12.5px}
+  .sala-boxes{flex:0 0 118mm;min-width:118mm;gap:4mm;margin-left:0}
+  .who.main,.vida-row .who.main{flex:0 0 118mm;min-width:118mm;margin-left:0}
+  .who.aux{display:none}
+  .sala-box .name-btn,.who.main .name-btn{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+  html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
+  html[data-design="3"] .sheet-head{margin:-10px -14px 0;padding:12px 14px}
+}

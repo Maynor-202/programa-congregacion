@@ -578,7 +578,14 @@ function repeatInfo(prog) {
       if (sameMonth) mCount[k] = (mCount[k] || 0) + 1;
     });
   });
-  Object.keys(wCount).forEach((k) => { if (wCount[k] > 1) week.add(k); });
+  Object.keys(wCount).forEach((k) => {
+    if (wCount[k] <= 1) return;
+    const pub = state.publishers.find((x) => x.id === k);
+    /* Ancianos/siervos son pocos y sirven en las dos reuniones de la
+       semana por necesidad: no es repetición injustificada. */
+    if (pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales')) return;
+    week.add(k);
+  });
   Object.keys(mCount).forEach((k) => {
     if (mCount[k] <= 1) return;
     const pub = state.publishers.find((x) => x.id === k);
@@ -944,6 +951,7 @@ function weekSiblingUsed(prog) {
     if (!['vida','finde'].includes(pr.template)) return;
     pr.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => { if (part[f]) used.add(part[f]); }));
     (pr.tasks || []).concat(pr.cleaning || []).forEach((t) => { if (t.personId) used.add(t.personId); });
+    if (pr.consejeroTask && pr.consejeroTask.personId) used.add(pr.consejeroTask.personId);
   });
   return used;
 }
@@ -957,6 +965,7 @@ function monthUsedIds(prog) {
     const prStart = parseDate(pr.weekStart);
     if (!prStart || guideMonthKey(mondayOf(prStart)) !== mKey) return;
     progEntries(pr).forEach((k) => { if (!k.startsWith('free:')) used.add(k); });
+    if (pr.consejeroTask && pr.consejeroTask.personId) used.add(pr.consejeroTask.personId);
   });
   return used;
 }
@@ -1467,7 +1476,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v21';
+const VERSION = 'v22';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1906,10 +1915,23 @@ function pngOneMeeting(prog, start) {
     }
   });
   const W = 1240, M = 44, inner = W - M * 2;
-  const rowH = (r) => r.ribbon ? 52 : r.sala ? 92 : 46;
-  const H = 150 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
-  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const canvas = document.createElement('canvas'); canvas.width = W;
   const ctx = canvas.getContext('2d');
+  const wrap = (txt, maxW, font) => {
+    ctx.font = font;
+    const words = String(txt || '').split(' ');
+    const lines = []; let cur = '';
+    words.forEach((w) => {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) lines.push(cur);
+    return lines.slice(0, 2);
+  };
+  rows.forEach((r) => { if (!r.ribbon) r.titleLines = wrap('• ' + r.title, r.sala ? 420 : 640, '25px ' + pal.font); });
+  const rowH = (r) => r.ribbon ? 52 : r.sala ? 96 : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
+  const H = 150 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
+  canvas.height = H;
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
   ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = pal.sheet; rr(18, 18, W - 36, H - 36, design === '2' ? 26 : 12); ctx.fill();
@@ -1940,14 +1962,16 @@ function pngOneMeeting(prog, start) {
       y += 52; return;
     }
     ctx.fillStyle = pal.ink; ctx.font = '25px ' + pal.font;
-    ctx.fillText(fit('• ' + r.title, r.sala ? 430 : 700, '25px ' + pal.font), M + 6, y + (r.sala ? 46 : 23));
+    (r.titleLines || []).forEach((ln, li) => {
+      ctx.fillText(ln, M + 6, y + (r.sala ? 34 + li * 28 : 24 + li * 30));
+    });
     if (r.sala) {
       const bw = (inner - 470) / 2, bx = M + 452;
       [['SALA AUXILIAR', r.aux, bx], ['AUDITORIO PRINCIPAL', r.main, bx + bw + 18]].forEach(([h, who, x]) => {
         ctx.fillStyle = pal.box; rr(x, y + 8, bw, 76, 12); ctx.fill();
         ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#5a665e'; ctx.font = 'bold 16px sans-serif';
-        ctx.fillText(h + (h === 'SALA AUXILIAR' && r.auxPres ? ' · Presidente: ' + r.auxPres : ''), x + 14, y + 26);
+        ctx.fillStyle = '#5a665e';
+        ctx.fillText(fit(h + (h === 'SALA AUXILIAR' && r.auxPres ? ' · Presidente: ' + r.auxPres : ''), bw - 28, 'bold 16px sans-serif'), x + 14, y + 26);
         ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
         ctx.fillText(fit(who, bw - 28, 'bold 23px ' + pal.font), x + bw - 14, y + 58); ctx.textAlign = 'left';
       });
@@ -2066,7 +2090,29 @@ document.addEventListener('change', (e) => {
   const pre = e.target.closest('[data-db-preside]');
   if (pre) { const p = state.publishers.find((x) => x.id === pre.dataset.dbPreside); if (p) { p.canPreside = pre.value !== 'no'; save(); renderAll(); } }
 });
+/* v22: si al abrir se limpiaron asignaciones viejas que rompían la norma
+   (hermanas en el Discurso, ayudante en el Discurso), esos huecos no se
+   quedan vacíos: se rellenan en automático respetando la rotación.
+   Igual el presidente de la sala auxiliar si estaba vacío. */
+function repairCleanedSlots() {
+  const hist = usageHistory();
+  let changed = false;
+  state.programs.forEach((prog) => {
+    if (prog.template !== 'vida') return;
+    const discursoVacio = (prog.parts || []).some((part) => isDiscurso5(part) &&
+      (!slotName(part, 'personId') || !slotName(part, 'auxPersonId')));
+    const auxPresVacio = !taskName(prog.consejeroTask || {});
+    const hayAsignaciones = (prog.parts || []).some((part) => slotName(part, 'personId'));
+    if ((discursoVacio || auxPresVacio) && hayAsignaciones) {
+      assignProgramAuto(prog, hist, {});
+      changed = true;
+    }
+  });
+  if (changed) save();
+  return changed;
+}
 if (typeof document !== 'undefined' && document.getElementById('view')) {
+  repairCleanedSlots();
   applyTheme();
   renderAll();
   openMonth(uiMonthKey || guideMonthKey(new Date()));
