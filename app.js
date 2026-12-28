@@ -510,14 +510,72 @@ function slotName(part, field) {
 }
 function taskName(t) { return t ? (t.freeName || publisherName(t.personId)) : ''; }
 
-function repeatedIds(prog) {
-  const count = {};
-  prog.parts.forEach((part) => {
+/* Categorías que la app reconoce al asignar (2026-12-28): Ancianos,
+   Siervos ministeriales (Siervos ms), Publicadores H. y Publicadoras M.
+   Sin categoría o sexo claro: ⚠ Verificar, sin inventar. */
+function catTag(pub) {
+  if (!pub) return { label: '⚠ Verificar', cls: 'cat-verify' };
+  if (pub.category === 'Ancianos') return { label: 'Anciano', cls: 'cat-anc' };
+  if (pub.category === 'Siervos ministeriales') return { label: 'Siervo ms', cls: 'cat-sie' };
+  if (pub.category === 'Publicadoras' || pub.sex === 'mujer') return { label: 'Publicadora · M.', cls: 'cat-m' };
+  if (pub.category === 'Publicadores' && pub.sex === 'hombre') return { label: 'Publicador · H.', cls: 'cat-h' };
+  return { label: '⚠ Verificar', cls: 'cat-verify' };
+}
+function catChip(pub) {
+  const t = catTag(pub);
+  return '<span class="cat-chip ' + t.cls + '">' + esc(t.label) + (needsVerify(pub) && t.cls !== 'cat-verify' ? ' · ⚠ Verificar' : '') + '</span>';
+}
+/* Repeticiones en la semana y en el mes (2026-12-28): si el mismo
+   hermano se repite, avisa con letra roja «Se repite». La oración y la
+   conclusión del presidente no cuentan como repetición. */
+function entryKey(id, free) { return id || (free ? 'free:' + normName(free) : ''); }
+function progEntries(prog) {
+  const out = [];
+  (prog.parts || []).forEach((part) => {
     if (isPresidentTied(prog, part)) return;
-    [part.personId, part.assistantId, part.auxPersonId, part.auxAssistantId].forEach((id) => { if (id) count[id] = (count[id] || 0) + 1; });
+    ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => {
+      const k = entryKey(part[f], part.freeNames && part.freeNames[f]);
+      if (k) out.push(k);
+    });
   });
-  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId) count[t.personId] = (count[t.personId] || 0) + 1; });
-  return new Set(Object.keys(count).filter((id) => count[id] > 1));
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
+    const k = entryKey(t.personId, t.freeName);
+    if (k) out.push(k);
+  });
+  if (prog.consejeroTask) {
+    const k = entryKey(prog.consejeroTask.personId, prog.consejeroTask.freeName);
+    if (k) out.push(k);
+  }
+  return out;
+}
+function repeatInfo(prog) {
+  const week = new Set(), month = new Set();
+  if (!prog) return { week, month };
+  const start = parseDate(prog.weekStart);
+  const mKey = start ? guideMonthKey(mondayOf(start)) : '';
+  const wCount = {}, mCount = {};
+  state.programs.forEach((pr) => {
+    if (!['vida','finde'].includes(pr.template)) return;
+    const sameWeek = prog.weekStart && pr.weekStart === prog.weekStart;
+    const prStart = parseDate(pr.weekStart);
+    const sameMonth = mKey && prStart && guideMonthKey(mondayOf(prStart)) === mKey;
+    if (!sameWeek && !sameMonth) return;
+    progEntries(pr).forEach((k) => {
+      if (sameWeek) wCount[k] = (wCount[k] || 0) + 1;
+      if (sameMonth) mCount[k] = (mCount[k] || 0) + 1;
+    });
+  });
+  Object.keys(wCount).forEach((k) => { if (wCount[k] > 1) week.add(k); });
+  Object.keys(mCount).forEach((k) => { if (mCount[k] > 1) month.add(k); });
+  return { week, month };
+}
+function repeatedIds(prog) { return repeatInfo(prog).week; }
+function repeatBadge(prog, key) {
+  if (!key) return '';
+  const info = repeatInfo(prog);
+  if (info.week.has(key)) return ' <span class="rep-badge">Se repite en la semana</span>';
+  if (info.month.has(key)) return ' <span class="rep-badge">Se repite en el mes</span>';
+  return '';
 }
 
 /* ---------- Render: programa ---------- */
@@ -838,7 +896,7 @@ function usageHistory() {
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); }
 function pickAuto(pool, ctx) {
   const sorted = pool.slice().sort((a, b) => {
-    const tier = (p) => ctx.usedProg.has(p.id) ? 2 : ctx.usedWeek.has(p.id) ? 1 : 0;
+    const tier = (p) => ctx.usedProg.has(p.id) ? 3 : ctx.usedWeek.has(p.id) ? 2 : (ctx.usedMonth && ctx.usedMonth.has(p.id)) ? 1 : 0;
     if (tier(a) !== tier(b)) return tier(a) - tier(b);
     const ra = ctx.rank(a), rb = ctx.rank(b);
     if (ra !== rb) return ra - rb;
@@ -861,11 +919,25 @@ function weekSiblingUsed(prog) {
   });
   return used;
 }
+function monthUsedIds(prog) {
+  const used = new Set();
+  const start = parseDate(prog.weekStart);
+  if (!start) return used;
+  const mKey = guideMonthKey(mondayOf(start));
+  state.programs.forEach((pr) => {
+    if (pr.id === prog.id || !['vida','finde'].includes(pr.template)) return;
+    const prStart = parseDate(pr.weekStart);
+    if (!prStart || guideMonthKey(mondayOf(prStart)) !== mKey) return;
+    progEntries(pr).forEach((k) => { if (!k.startsWith('free:')) used.add(k); });
+  });
+  return used;
+}
 function assignProgramAuto(prog, hist) {
   const usedProg = new Set();
   prog.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => { if (part[f]) usedProg.add(part[f]); }));
   (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId) usedProg.add(t.personId); });
   const usedWeek = weekSiblingUsed(prog);
+  const usedMonth = monthUsedIds(prog);
   let total = 0, newly = 0;
   const unfilled = [];
   const slot = (label, filled, fill) => {
@@ -894,7 +966,7 @@ function assignProgramAuto(prog, hist) {
         if (isAssistantField(field) && !mainPub) return false;
         const pool = state.publishers.filter((pub) => autoEligible(pub, prog, part, field, mainPub));
         const chosen = pickAuto(pool, {
-          usedProg, usedWeek, hist,
+          usedProg, usedWeek, usedMonth, hist,
           rank: (pub) => autoRank(pub, kind, field),
           seed: (prog.weekStart || prog.date || '') + '|' + part.id + '|' + field
         });
@@ -910,7 +982,7 @@ function assignProgramAuto(prog, hist) {
     slot('Tarea: ' + task.title, !!(task.personId || task.group || task.freeName), () => {
       const pool = state.publishers.filter((pub) => autoTaskEligible(pub, task));
       const chosen = pickAuto(pool, {
-        usedProg, usedWeek, hist, rank: autoTaskRank,
+        usedProg, usedWeek, usedMonth, hist, rank: autoTaskRank,
         seed: (prog.weekStart || prog.date || '') + '|tarea|' + task.id
       });
       if (!chosen) return false;
@@ -938,8 +1010,10 @@ function assignProgramAuto(prog, hist) {
     fields.forEach((f) => { if (part[f] || (part.freeNames && part.freeNames[f])) filled++; });
   });
   (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId || t.group || t.freeName) filled++; });
-  const repeats = Array.from(repeatedIds(prog)).map(publisherName).filter(Boolean);
-  return { prog, total, filled, newly, unfilled, repeats, cleanGroup };
+  const rInfo = repeatInfo(prog);
+  const repeats = Array.from(rInfo.week).map(publisherName).filter(Boolean);
+  const repeatsMonth = Array.from(rInfo.month).map(publisherName).filter(Boolean);
+  return { prog, total, filled, newly, unfilled, repeats, repeatsMonth, cleanGroup };
 }
 function renderAutoSummary() {
   const sum = state.lastAutoSummary;
@@ -1021,8 +1095,8 @@ function renderPickerList() {
     if (!list.length) return;
     html += '<div class="picker-group">' + esc(g) + ' (' + list.length + ')</div>' + list.map((pub) =>
       '<button class="picker-item' + (pub.id === currentId ? ' current' : '') + '" type="button" data-pick-id="' + pub.id + '">' +
-      esc(pub.name) + (pub.id === currentId ? ' ✓' : '') +
-      '<small>' + esc([pub.category, pub.sex === 'mujer' ? 'Mujer' : pub.sex === 'hombre' ? 'Hombre' : '', ageLabel(pub), pub.group ? 'Grupo ' + pub.group : '', needsVerify(pub) ? '⚠ por verificar' : ''].filter(Boolean).join(' · ')) + '</small></button>').join('');
+      esc(pub.name) + (pub.id === currentId ? ' ✓' : '') + ' ' + catChip(pub) +
+      '<small>' + esc([ageLabel(pub), pub.group ? 'Grupo ' + pub.group : ''].filter(Boolean).join(' · ')) + '</small></button>').join('');
   });
   $('pickerList').innerHTML = html || '<p class="empty">Nadie en la lista con ese nombre. Puedes escribirlo libre abajo.</p>';
 }
@@ -1336,7 +1410,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v17';
+const VERSION = 'v18';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1401,12 +1475,13 @@ function fmtClock(mins) {
 }
 function nameBtn(prog, part, field, placeholder) {
   const name = slotName(part, field);
-  const repeated = repeatedIds(prog);
   const pub = state.publishers.find((x) => x.id === part[field]);
   const viol = pub && assignmentViolation(pub, prog, part, field);
-  const cls = 'name-btn' + (name ? '' : ' empty') + ((part[field] && repeated.has(part[field])) || viol ? ' rep' : '');
+  const key = entryKey(part[field], part.freeNames && part.freeNames[field]);
+  const badge = name ? repeatBadge(prog, key) : '';
+  const cls = 'name-btn' + (name ? '' : ' empty') + (badge || viol ? ' rep' : '');
   return '<button type="button" class="' + cls + '" data-pick-prog="' + prog.id + '" data-pick-part="' + part.id +
-    '" data-pick-field="' + field + '">' + esc(name || placeholder || 'Tocar para asignar') + (viol ? ' ⛔' : '') + '</button>';
+    '" data-pick-field="' + field + '">' + esc(name || placeholder || 'Tocar para asignar') + badge + (viol ? ' ⛔' : '') + '</button>';
 }
 function pairBtns(prog, part, mainField, asstField) {
   let h = nameBtn(prog, part, mainField);
@@ -1425,9 +1500,23 @@ function taskRowsHTML(prog) {
   return tasks.map((t) =>
     '<div class="srow"><span class="stime"></span><span class="stitle">' + esc(t.title) + '</span>' +
     '<span class="who aux"></span><span class="who main"><button type="button" class="name-btn' + (taskName(t) || t.group ? '' : ' empty') +
+    (taskName(t) && repeatBadge(prog, entryKey(t.personId, t.freeName)) ? ' rep' : '') +
     '" data-pick-prog="' + prog.id + '" data-pick-task="' + t.id + '" data-pick-kind="' +
     ((prog.cleaning || []).includes(t) ? 'cleaning' : 'tasks') + '">' +
-    esc(taskName(t) || (t.group ? 'Grupo ' + t.group : 'Tocar para asignar')) + '</button></span></div>').join('');
+    esc(taskName(t) || (t.group ? 'Grupo ' + t.group : 'Tocar para asignar')) +
+    (taskName(t) ? repeatBadge(prog, entryKey(t.personId, t.freeName)) : '') + '</button></span></div>').join('');
+}
+function repeatBannerHTML(prog) {
+  const info = repeatInfo(prog);
+  const names = (set) => Array.from(set).map((k) => k.startsWith('free:') ? k.slice(5) : publisherName(k)).filter(Boolean);
+  const w = names(info.week), m = names(info.month).filter((n) => !w.includes(n));
+  if (!w.length && !m.length) return '';
+  const show = (list) => list.slice(0, 6).map(esc).join(', ') + (list.length > 6 ? ' y ' + (list.length - 6) + ' más' : '');
+  return '<div class="rep-banner no-print">⚠ <strong>Se repite:</strong> ' +
+    (w.length ? w.length + ' en la semana (' + show(w) + ')' : '') +
+    (w.length && m.length ? ' · ' : '') +
+    (m.length ? m.length + ' en el mes (' + show(m) + ')' : '') +
+    '. Toca el nombre en rojo para corregirlo.</div>';
 }
 function sheetHTML(prog, withTasks) {
   const start = parseDate(prog.weekStart) || mondayOf(new Date());
@@ -1460,7 +1549,7 @@ function sheetHTML(prog, withTasks) {
       who = '<span class="sala-boxes">' +
         '<span class="sala-box aux-box"><span class="sala-box-h">Sala auxiliar</span>' +
         (firstSala && prog.template === 'vida'
-          ? '<span class="sala-pres">Presidente: <button type="button" class="name-btn' + (consName ? '' : ' empty') + '" data-consejero="' + prog.id + '">' + esc(consName || 'Tocar para asignar') + '</button></span>' : '') +
+          ? '<span class="sala-pres">Presidente: <button type="button" class="name-btn' + (consName ? '' : ' empty') + (consName && repeatBadge(prog, entryKey(cons.personId, cons.freeName)) ? ' rep' : '') + '" data-consejero="' + prog.id + '">' + esc(consName || 'Tocar para asignar') + (consName ? repeatBadge(prog, entryKey(cons.personId, cons.freeName)) : '') + '</button></span>' : '') +
         pairBtns(prog, part, 'auxPersonId', 'auxAssistantId') + '</span>' +
         '<span class="sala-box main-box"><span class="sala-box-h">Auditorio principal</span>' +
         pairBtns(prog, part, 'personId', 'assistantId') + '</span></span>';
@@ -1486,7 +1575,7 @@ function sheetHTML(prog, withTasks) {
     '<span class="sheet-kind">' + (prog.template === 'finde' ? 'Programa para la reunión de fin de semana' : 'Programa para la reunión de entre semana') + '</span></div>' +
     '<div class="sheet-sub"><span class="sheet-fecha">' + esc(fecha) + (prog.reading ? ' | ' + esc(prog.reading.toUpperCase()) : '') + '</span>' +
     '<span class="sheet-pres">Presidente: ' + (presidente ? nameBtn(prog, presidente, 'personId') : '') + '</span></div>' +
-    '' +
+    repeatBannerHTML(prog) +
     body + tasksHTML + '</article></div>';
 }
 function monthSheetsHTML(info, mode) {
@@ -1533,7 +1622,7 @@ function groupPageHTML(g) {
     '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
     '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' +
     '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3>' +
-    (members.length ? members.map((p) => '<div class="db-row"><span class="db-name">' + esc(p.name) + '</span><small>' + esc(p.category) + '</small></div>').join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') + '</div>';
+    (members.length ? members.map((p) => '<div class="db-row"><span class="db-name">' + esc(p.name) + ' ' + catChip(p) + '</span></div>').join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') + '</div>';
 }
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3><p class="hint">Acomodadores, micrófonos y demás tareas. Cada tarea tendrá sus responsabilidades.</p>' +
@@ -1551,7 +1640,7 @@ function publishersDBHTML() {
     '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
     '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
     list.map((p) =>
-      '<div class="db-row"><span class="db-name">' + esc(p.name) + (needsVerify(p) ? ' <small>⚠</small>' : '') + '</span>' +
+      '<div class="db-row"><span class="db-name">' + esc(p.name) + ' ' + catChip(p) + '</span>' +
       '<select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
         '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
       '<select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
@@ -1590,7 +1679,8 @@ function viewSecretario() {
   return '<h2 class="view-title">Secretario</h2><p class="hint">Base de datos de publicadores, los 7 grupos y tus tareas de secretario. La reunión pública y la limpieza las hace el Coordinador; la hoja de entre semana va en VYMC.</p>' +
     groupsHTML() +
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
-    Object.keys(byCat).map((c) => esc(c) + ' ' + byCat[c]).join(' · ') + '.</p>' +
+    ['Anciano','Siervo ms','Publicador · H.','Publicadora · M.','⚠ Verificar'].map((l) =>
+      l + ' ' + state.publishers.filter((p) => catTag(p).label === l).length).join(' · ') + '.</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
     verifyHTML() + publishersDBHTML() + roleTasksHTML('secretario');
 }
