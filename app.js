@@ -186,9 +186,9 @@ function applyRoles(st) {
 }
 function isHipolito(pub) { return !!pub && normName(pub.name) === 'hipolito rosales'; }
 function canPreside(pub) { return !!pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') && pub.canPreside !== false; }
-function isDiscurso5(part) { return part && part.section === 'Seamos mejores maestros' && Number(part.minutes) === 5 && /discurso/.test(normName(part.title || '')); }
+function isDiscurso5(part) { return part && part.section === 'Seamos mejores maestros' && /^discurso/.test(normName(part.title || '')); }
 function isPresidentTied(prog, part) {
-  if (!prog || prog.template !== 'vida' || !part) return false;
+  if (!prog || !part) return false;
   const t = normName(part.title || '');
   return /palabras de introduccion/.test(t) || /palabras de conclusion/.test(t) || (/cancion/.test(t) && /oracion/.test(t));
 }
@@ -206,6 +206,7 @@ function partKind(prog, part) {
 function assignmentViolation(pub, prog, part, field) {
   if (!pub || !prog || !part) return '';
   if (field && field !== 'personId' && field !== 'auxPersonId') {
+    if (isDiscurso5(part)) return 'El discurso es un solo hermano, sin ayudante';
     return isHipolito(pub) ? 'Hipólito solo puede Perlas escondidas o una asignación de 15 minutos de Nuestra vida cristiana' : '';
   }
   const kind = partKind(prog, part);
@@ -228,7 +229,7 @@ function assignmentViolation(pub, prog, part, field) {
     return 'Las oraciones las dan siervos ministeriales o ancianos';
   if (/^presidente/.test(t) && !canPreside(pub))
     return 'Presidente: solo ancianos o siervos ministeriales marcados que pueden presidir';
-  if (isDiscurso5(part) && mujer) return 'El discurso de 5 minutos siempre es un hermano';
+  if (isDiscurso5(part) && mujer) return 'El discurso siempre es un hermano, sin ayudante';
   return '';
 }
 function programViolations(prog) {
@@ -538,15 +539,7 @@ function progEntries(prog) {
       if (k) out.push(k);
     });
   });
-  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
-    const k = entryKey(t.personId, t.freeName);
-    if (k) out.push(k);
-  });
-  if (prog.consejeroTask) {
-    const k = entryKey(prog.consejeroTask.personId, prog.consejeroTask.freeName);
-    if (k) out.push(k);
-  }
-  return out;
+  return out; /* tareas/limpieza/consejero no cuentan como repetición de parte */
 }
 function repeatInfo(prog) {
   const week = new Set(), month = new Set();
@@ -566,15 +559,22 @@ function repeatInfo(prog) {
     });
   });
   Object.keys(wCount).forEach((k) => { if (wCount[k] > 1) week.add(k); });
-  Object.keys(mCount).forEach((k) => { if (mCount[k] > 1) month.add(k); });
+  Object.keys(mCount).forEach((k) => {
+    if (mCount[k] <= 1) return;
+    const pub = state.publishers.find((x) => x.id === k);
+    /* Ancianos/siervos son pocos: en un mes repiten por necesidad, no se marca.
+       Solo se avisa cuando había otros elegibles (publicadores/as). */
+    if (pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales')) return;
+    month.add(k);
+  });
   return { week, month };
 }
 function repeatedIds(prog) { return repeatInfo(prog).week; }
 function repeatBadge(prog, key) {
   if (!key) return '';
   const info = repeatInfo(prog);
-  if (info.week.has(key)) return ' <span class="rep-badge">Se repite en la semana</span>';
-  if (info.month.has(key)) return ' <span class="rep-badge">Se repite en el mes</span>';
+  if (info.week.has(key)) return ' <span class="rep-badge">Se repite</span>';
+  if (info.month.has(key)) return ' <span class="rep-badge">Se repite</span>';
   return '';
 }
 
@@ -745,7 +745,13 @@ async function generateBothGuideMonths() {
 async function autoAssignGuideMonths(infos, label) {
   if (!state.publishers.length) { alert('Primero agrega publicadores en Secretario, en la base de datos.'); return; }
   for (const info of infos) await generateGuideMonth(info, { silent: true });
-  const hist = usageHistory();
+  const targetKeys = new Set(infos.map((i) => i.key || guideMonthKey(i.weeks[0])));
+  const hist = { count: {}, last: {} };
+  state.programs.forEach((pr) => {
+    const st = parseDate(pr.weekStart);
+    if (st && targetKeys.has(guideMonthKey(mondayOf(st)))) return;
+    progEntries(pr).forEach((k) => { if (!k.startsWith('free:')) hist.count[k] = (hist.count[k] || 0) + 1; });
+  });
   const lines = [];
   let totF = 0, totT = 0;
   infos.forEach((info) => {
@@ -755,7 +761,7 @@ async function autoAssignGuideMonths(infos, label) {
       if (vida) progs.push(vida);
       if (finde) progs.push(finde);
     });
-    const results = progs.map((prog) => assignProgramAuto(prog, hist));
+    const results = progs.map((prog) => assignProgramAuto(prog, hist, { fresh: true }));
     const filled = results.reduce((a, r) => a + r.filled, 0);
     const total = results.reduce((a, r) => a + r.total, 0);
     const newly = results.reduce((a, r) => a + r.newly, 0);
@@ -845,7 +851,7 @@ function autoEligible(pub, prog, part, field, mainPub) {
     case 'estudio-lector': case 'atalaya-lector':
       return hombre && !menor;
     case 'discurso5':
-      return hombre && !menor;
+      return hombre && !menor && !anc && !sie;
     case 'maestros':
       return !!pub.sex && !anc && !sie;
     case 'oracion':
@@ -861,8 +867,8 @@ function autoRank(pub, kind, field) {
   const menor = pub.ageGroup === 'menor', joven = pub.ageGroup === 'joven';
   if (isAssistantField(field)) return anc ? 3 : sie ? 2 : menor ? 1 : 0;
   switch (kind) {
-    case 'maestros': return anc ? 3 : sie ? 2 : menor ? 1 : 0;
-    case 'lectura': return anc ? 3 : menor ? 2 : sie ? 0 : 1;
+    case 'maestros': return anc ? 3 : sie ? 2 : pub.sex === 'mujer' ? 0 : 1;
+    case 'lectura': return anc ? 3 : menor ? 2 : sie ? 1 : 0;
     case 'estudio-lector': case 'atalaya-lector': return sie ? 0 : anc ? 2 : 1;
     case 'oracion': return anc ? 2 : joven ? 1 : 0;
     /* Vida cristiana 15 min: primero siervos, para reservar a los ancianos
@@ -932,7 +938,19 @@ function monthUsedIds(prog) {
   });
   return used;
 }
-function assignProgramAuto(prog, hist) {
+function assignProgramAuto(prog, hist, opts) {
+  if (opts && opts.fresh) {
+    /* Reasignar el mes desde cero (nombres libres/manuales se conservan)
+       para que la rotación de verdad evite repetidos. */
+    prog.parts.forEach((part) => {
+      if (autoKind(prog, part) === 'manual') return;
+      ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => {
+        if (!(part.freeNames && part.freeNames[f])) part[f] = '';
+      });
+    });
+    (prog.tasks || []).forEach((t) => { if (!t.freeName) t.personId = ''; });
+    if (prog.consejeroTask && !prog.consejeroTask.freeName) prog.consejeroTask.personId = '';
+  }
   const usedProg = new Set();
   prog.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => { if (part[f]) usedProg.add(part[f]); }));
   (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId) usedProg.add(t.personId); });
@@ -948,7 +966,7 @@ function assignProgramAuto(prog, hist) {
   };
   const syncPresident = () => {
     const pres = prog.parts.find((p) => /^presidente/i.test(p.title));
-    if (!pres || prog.template !== 'vida') return;
+    if (!pres) return;
     prog.parts.forEach((p) => { if (isPresidentTied(prog, p)) { p.personId = pres.personId || ''; if (!p.freeNames) p.freeNames = {}; p.freeNames.personId = (pres.freeNames && pres.freeNames.personId) || ''; } });
   };
   syncPresident();
@@ -972,7 +990,7 @@ function assignProgramAuto(prog, hist) {
         });
         if (!chosen) return false;
         part[field] = chosen.id;
-        usedProg.add(chosen.id); usedWeek.add(chosen.id);
+        usedProg.add(chosen.id); usedWeek.add(chosen.id); usedMonth.add(chosen.id);
         hist.count[chosen.id] = (hist.count[chosen.id] || 0) + 1;
         return true;
       });
@@ -987,7 +1005,7 @@ function assignProgramAuto(prog, hist) {
       });
       if (!chosen) return false;
       task.personId = chosen.id;
-      usedProg.add(chosen.id); usedWeek.add(chosen.id);
+      usedProg.add(chosen.id); usedWeek.add(chosen.id); usedMonth.add(chosen.id);
       hist.count[chosen.id] = (hist.count[chosen.id] || 0) + 1;
       return true;
     });
@@ -1410,7 +1428,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v18';
+const VERSION = 'v19';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1508,15 +1526,10 @@ function taskRowsHTML(prog) {
 }
 function repeatBannerHTML(prog) {
   const info = repeatInfo(prog);
-  const names = (set) => Array.from(set).map((k) => k.startsWith('free:') ? k.slice(5) : publisherName(k)).filter(Boolean);
-  const w = names(info.week), m = names(info.month).filter((n) => !w.includes(n));
-  if (!w.length && !m.length) return '';
-  const show = (list) => list.slice(0, 6).map(esc).join(', ') + (list.length > 6 ? ' y ' + (list.length - 6) + ' más' : '');
-  return '<div class="rep-banner no-print">⚠ <strong>Se repite:</strong> ' +
-    (w.length ? w.length + ' en la semana (' + show(w) + ')' : '') +
-    (w.length && m.length ? ' · ' : '') +
-    (m.length ? m.length + ' en el mes (' + show(m) + ')' : '') +
-    '. Toca el nombre en rojo para corregirlo.</div>';
+  const n = new Set([...info.week, ...info.month]).size;
+  if (!n) return '';
+  return '<div class="rep-banner no-print">⚠ <strong>Se repite:</strong> ' + n +
+    (n === 1 ? ' persona' : ' personas') + '. Toca el nombre en rojo para corregirlo.</div>';
 }
 function sheetHTML(prog, withTasks) {
   const start = parseDate(prog.weekStart) || mondayOf(new Date());
@@ -1532,6 +1545,7 @@ function sheetHTML(prog, withTasks) {
   let lastSec = '';
   prog.parts.forEach((part) => {
     if (/^presidente/i.test(part.title)) return;
+    if (autoKind(prog, part) === 'estudio-lector') { mins += part.minutes || 0; return; }
     if (part.section !== lastSec) {
       lastSec = part.section;
       if (RIBBON[part.section]) {
@@ -1561,10 +1575,16 @@ function sheetHTML(prog, withTasks) {
       const presName = presidente ? slotName(presidente, 'personId') : '';
       who = '<span class="who aux"></span><span class="who main"><span class="pres-name">' + esc(presName) + '</span></span>';
     } else if (!isSong) {
-      who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
+      if (autoKind(prog, part) === 'estudio-conductor') {
+        const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
+        who = '<span class="who aux"></span><span class="who main estudio-pair">' + nameBtn(prog, part, 'personId') +
+          (lector ? '<span class="pair-sep">/</span>' + nameBtn(prog, lector, 'personId', 'Lector') : '') + '</span>';
+      } else {
+        who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
+      }
     }
     body += '<div class="srow' + (part.section === 'Nuestra vida cristiana' ? ' vida-row' : '') + (isSong ? ' song-row' : '') + '"><span class="stime">' + time + '</span>' +
-      '<span class="stitle">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
+      '<span class="stitle">• ' + esc(autoKind(prog, part) === 'estudio-conductor' ? 'Estudio bíblico de la congregación' : part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
       (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
   });
   const tasksHTML = withTasks && ((prog.tasks || []).length || (prog.cleaning || []).length)
@@ -1584,7 +1604,8 @@ function monthSheetsHTML(info, mode) {
     if (mode === 'vymc') return vida ? sheetHTML(vida) : '<article class="sheet"><p class="empty">Semana del ' + esc(shortWeekLabel(start)) + ' sin cargar todavía.</p></article>';
     if (mode === 'coordinador') return finde ? sheetHTML(finde, true) : '';
     if (!vida) return '<article class="sheet"><p class="empty">Semana del ' + esc(shortWeekLabel(start)) + ' sin cargar todavía.</p></article>';
-    return sheetHTML(vida) + (finde ? sheetHTML(finde) : '');
+    return '<div class="meeting-block"><h3 class="meeting-h">Entre semana · ' + esc(shortWeekLabel(start)) + '</h3>' + sheetHTML(vida) + '</div>' +
+      (finde ? '<div class="meeting-block finde-block"><h3 class="meeting-h">Fin de semana · ' + esc(shortWeekLabel(start)) + '</h3>' + sheetHTML(finde) + '</div>' : '');
   }).join('');
 }
 function weekTasksHTML(info) {
@@ -1812,44 +1833,87 @@ function printMonth() {
   setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 60);
 }
 function pngOneMeeting(prog, start) {
-  const lines = [];
-  lines.push({ t: congName().toUpperCase() + ' — ' + (prog.template === 'finde' ? 'Fin de semana' : 'Entre semana') + ' · ' + shortWeekLabel(start), head: true });
-  const pres = prog.parts.find((p) => /^presidente/i.test(p.title));
-  if (pres) lines.push({ t: 'Presidente: ' + (slotName(pres, 'personId') || '—') });
+  /* PNG con el diseño elegido aplicado: cintas, cuadros y compacto. */
+  const design = String(state.uiDesign || '1');
+  const pal = {
+    '1': { bg:'#ffffff', sheet:'#ffffff', ink:'#1d2521', head:'#0e4d3a', headInk:'#ffffff', border:'#ddd6c2', box:'#fffdf6', boxLine:'#ddd6c2', font:'sans-serif' },
+    '2': { bg:'#eef2ec', sheet:'#fdfcf8', ink:'#1d2521', head:'#0e4d3a', headInk:'#ffffff', border:'#e6e0cd', box:'#ffffff', boxLine:'#e6e0cd', font:'sans-serif' },
+    '3': { bg:'#ffffff', sheet:'#ffffff', ink:'#1d2521', head:'#0e4d3a', headInk:'#ffffff', border:'#0e6b7a', box:'#ffffff', boxLine:'#0e6b7a', font:'sans-serif' },
+    '4': { bg:'#f3e8cf', sheet:'#fbf4df', ink:'#0e4d3a', head:'#0e4d3a', headInk:'#fbf4df', border:'#c9a227', box:'#f3e8cf', boxLine:'#d8c58a', font:'Georgia, serif' }
+  }[design] || {};
+  const colors = { 'Tesoros de la Biblia':'#0e6b7a', 'Seamos mejores maestros':'#a87b08', 'Nuestra vida cristiana':'#9c2b2b', 'Discurso público':'#0e6b7a', 'Estudio de La Atalaya':'#9c2b2b', 'Apertura':'#5a665e', 'Cierre':'#5a665e' };
+  const pres = prog.parts.find((x) => /^presidente/i.test(x.title));
+  const presName = pres ? slotName(pres, 'personId') : '';
+  const pair = (part, m, a) => [slotName(part, m), autoKind(prog, part) === 'maestros' ? slotName(part, a) : ''].filter(Boolean).join(' / ');
+  const rows = [];
   let sec = '';
   prog.parts.forEach((part) => {
     if (/^presidente/i.test(part.title)) return;
-    if (part.section !== sec) { sec = part.section; if (RIBBON[sec]) lines.push({ t: sec.toUpperCase(), ribbon: sec }); }
-    if (isPresidentTied(prog, part)) {
-      lines.push({ t: part.title + (pres && slotName(pres, 'personId') ? '  —  ' + slotName(pres, 'personId') : '') });
-      return;
-    }
-    const pair = (m, a) => [slotName(part, m), slotName(part, a)].filter(Boolean).join(' / ');
+    if (autoKind(prog, part) === 'estudio-lector') return;
+    if (part.section !== sec) { sec = part.section; if (colors[sec]) rows.push({ ribbon: sec }); }
     if (isSalaPart(part)) {
-      lines.push({ t: part.title });
-      lines.push({ t: '   Sala auxiliar: ' + (pair('auxPersonId', 'auxAssistantId') || '—') });
-      lines.push({ t: '   Auditorio principal: ' + (pair('personId', 'assistantId') || '—') });
+      rows.push({ title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
+        aux: pair(part, 'auxPersonId', 'auxAssistantId'), main: pair(part, 'personId', 'assistantId'), sala: true });
+    } else if (autoKind(prog, part) === 'estudio-conductor') {
+      const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
+      rows.push({ title: 'Estudio bíblico de la congregación' + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
+        who: [slotName(part, 'personId'), lector ? slotName(lector, 'personId') : ''].filter(Boolean).join(' / ') });
+    } else if (isPresidentTied(prog, part)) {
+      rows.push({ title: part.title, who: presName });
     } else {
-      const who = pair('personId', 'assistantId');
-      lines.push({ t: part.title + (who ? '  —  ' + who : '') });
+      rows.push({ title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''), who: pair(part, 'personId', 'assistantId') });
     }
   });
-  const W = 1100, lh = 36, H = lines.length * lh + 70;
+  const W = 1240, M = 44, inner = W - M * 2;
+  const rowH = (r) => r.ribbon ? 52 : r.sala ? 92 : 46;
+  const H = 150 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = pal.sheet; rr(18, 18, W - 36, H - 36, design === '2' ? 26 : 12); ctx.fill();
+  ctx.strokeStyle = pal.border; ctx.lineWidth = design === '4' ? 4 : 2; ctx.stroke();
   ctx.textBaseline = 'middle';
-  const colors = { 'Tesoros de la Biblia': '#0e6b7a', 'Seamos mejores maestros': '#a87b08', 'Nuestra vida cristiana': '#9c2b2b', 'Discurso público': '#0e6b7a', 'Estudio de La Atalaya': '#9c2b2b' };
-  lines.forEach((line, i) => {
-    const y = 42 + i * lh;
-    if (line.ribbon) {
-      ctx.fillStyle = colors[line.ribbon] || '#555'; ctx.fillRect(30, y - 16, W - 60, 32);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 21px sans-serif'; ctx.fillText(line.t, 44, y);
-    } else if (line.head) {
-      ctx.fillStyle = '#0e4d3a'; ctx.font = 'bold 25px sans-serif'; ctx.fillText(line.t.slice(0, 70), 30, y);
-    } else {
-      ctx.fillStyle = '#222'; ctx.font = '21px sans-serif'; ctx.fillText(line.t.slice(0, 88), 44, y);
+  /* Encabezado */
+  if (design === '3' || design === '4') { ctx.fillStyle = pal.head; rr(18, 18, W - 36, 104, 12); ctx.fill(); ctx.fillRect(18, 92, W - 36, 30); }
+  ctx.fillStyle = (design === '3' || design === '4') ? pal.headInk : pal.head;
+  ctx.font = 'bold 34px ' + pal.font;
+  ctx.fillText(congName().toUpperCase(), M, 58);
+  ctx.font = '600 24px ' + pal.font; ctx.textAlign = 'right';
+  ctx.fillText(prog.template === 'finde' ? 'Fin de semana' : 'Vida y Ministerio', W - M, 58);
+  ctx.textAlign = 'left'; ctx.font = '600 23px ' + pal.font;
+  ctx.fillText(shortWeekLabel(start) + (prog.reading ? '  |  ' + prog.reading.toUpperCase() : ''), M, 102);
+  ctx.textAlign = 'right'; ctx.fillText('Presidente: ' + (presName || '—'), W - M, 102); ctx.textAlign = 'left';
+  let y = 150;
+  const fit = (txt, maxW, font) => { ctx.font = font; let t = String(txt || '—');
+    while (ctx.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2);
+    return t === String(txt || '—') ? t : t + '…'; };
+  rows.forEach((r) => {
+    if (r.ribbon) {
+      ctx.fillStyle = colors[r.ribbon];
+      if (design === '2') { rr(M, y + 6, inner, 40, 12); ctx.fill(); } else ctx.fillRect(M, y + 6, inner, 40);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 23px ' + pal.font;
+      ctx.fillText(r.ribbon.toUpperCase(), M + 16, y + 27);
+      y += 52; return;
     }
+    ctx.fillStyle = pal.ink; ctx.font = '25px ' + pal.font;
+    ctx.fillText(fit('• ' + r.title, r.sala ? 430 : 700, '25px ' + pal.font), M + 6, y + (r.sala ? 46 : 23));
+    if (r.sala) {
+      const bw = (inner - 470) / 2, bx = M + 452;
+      [['SALA AUXILIAR', r.aux, bx], ['AUDITORIO PRINCIPAL', r.main, bx + bw + 18]].forEach(([h, who, x]) => {
+        ctx.fillStyle = pal.box; rr(x, y + 8, bw, 76, 12); ctx.fill();
+        ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#5a665e'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(h, x + 14, y + 26);
+        ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
+        ctx.fillText(fit(who, bw - 28, 'bold 23px ' + pal.font), x + bw - 14, y + 58); ctx.textAlign = 'left';
+      });
+    } else if (r.who) {
+      ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
+      ctx.fillText(fit(r.who, 430, 'bold 24px ' + pal.font), W - M - 6, y + 23); ctx.textAlign = 'left';
+    }
+    ctx.strokeStyle = design === '4' ? '#e3d3a3' : '#eee7d2'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(M, y + rowH(r) - 2); ctx.lineTo(W - M, y + rowH(r) - 2); ctx.stroke();
+    y += rowH(r);
   });
   const a = document.createElement('a');
   a.href = canvas.toDataURL('image/png');
