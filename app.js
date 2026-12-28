@@ -445,6 +445,11 @@ function ensureState(st) {
   if (!st.lastAutoSummary) st.lastAutoSummary = null;
   (st.publishers || []).forEach((pub) => { if (pub.ageGroup === undefined) pub.ageGroup = ''; });
   if (!st.homeWeekStart) st.homeWeekStart = '';
+  if (!st.groupLeaders || typeof st.groupLeaders !== 'object') st.groupLeaders = {};
+  [1,2,3,4,5,6,7].forEach((g) => { if (!st.groupLeaders[g]) st.groupLeaders[g] = {};
+    if (!st.groupLeaders[g].sup) st.groupLeaders[g].sup = { id: uid(), title: 'Superintendente del Grupo ' + g, personId: '', group: '', freeName: '' };
+    if (!st.groupLeaders[g].aux) st.groupLeaders[g].aux = { id: uid(), title: 'Auxiliar del Grupo ' + g, personId: '', group: '', freeName: '' }; });
+  if (!Array.isArray(st.mechanicalTasks) || !st.mechanicalTasks.length) st.mechanicalTasks = ['Acomodadores — entrada','Acomodadores — auditorio','Micrófono 1','Micrófono 2','Audio y video','Plataforma','Limpieza del Salón','Recepción / literatura'].map((title) => ({ id: uid(), title, detail: '', personId: '', group: '', freeName: '', done: false }));
   if (!st.showWeeks) st.showWeeks = { w1: true, w2: false };
   if (!st.viewOpts) st.viewOpts = { aux: true, main: true, desc: true, times: true, fmt: '12', start: '19:30' };
   (st.programs || []).forEach((pr) => {
@@ -1297,7 +1302,8 @@ function maybeLoadCurrentGuide() {
    pestañas Secretario / Coordinador / SP / VYMC; asignar en SP y VYMC,
    base de datos en Secretario y tuerca solo para configurar (v13).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v13';
+const VERSION = 'v14';
+let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
 let dbQuery = '';
@@ -1454,12 +1460,25 @@ function roleTasksHTML(key) {
     '<button type="button" class="icon-btn" data-role-del="' + key + ':' + t.id + '" aria-label="Borrar tarea">×</button></div>').join('') +
     '<button type="button" class="btn" data-role-add="' + key + '">+ Agregar tarea</button></div>';
 }
+function groupMembers(g) { return state.publishers.filter((p) => String(p.group) === String(g)).slice().sort((a,b)=>a.name.localeCompare(b.name,'es')); }
 function groupsHTML() {
-  const groups = {};
-  state.publishers.forEach((p) => { const g = p.group || '—'; (groups[g] = groups[g] || []).push(p); });
-  return '<div class="card"><h3>Grupos de predicación</h3>' + Object.keys(groups).sort().map((g) =>
-    '<p class="group-line"><strong>Grupo ' + esc(g) + '</strong> · ' + groups[g].length + ' publicadores<br><small>' +
-    esc(groups[g].map((p) => p.name).join(', ')) + '</small></p>').join('') + '</div>';
+  return '<div class="card"><h3>Grupos de predicación</h3><p class="hint">Toca un grupo para abrir su página.</p>' +
+    [1,2,3,4,5,6,7].map((g) => '<button type="button" class="group-btn" data-group-open="' + g + '"><span>● Grupo ' + g + '</span><small>' + groupMembers(g).length + ' publicadores ›</small></button>').join('') + '</div>';
+}
+function groupPageHTML(g) {
+  const members = groupMembers(g); const lead = state.groupLeaders[g] || {};
+  const btn = (t) => '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-group-leader="' + g + ':' + (t === lead.sup ? 'sup' : 'aux') + '">' + esc(taskName(t) || 'Tocar para asignar') + '</button>';
+  return '<button type="button" class="btn" data-act="group-back">‹ Secretario</button>' +
+    '<h2 class="view-title">Grupo ' + g + '</h2><p class="hint">Total: ' + members.length + ' publicadores</p>' +
+    '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
+    '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' +
+    '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3>' +
+    (members.length ? members.map((p) => '<div class="db-row"><span class="db-name">' + esc(p.name) + '</span><small>' + esc(p.category) + '</small></div>').join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') + '</div>';
+}
+function mechanicalHTML() {
+  return '<div class="card"><h3>Tareas mecánicas de la congregación</h3><p class="hint">Acomodadores, micrófonos y demás tareas. Cada tarea tendrá sus responsabilidades.</p>' +
+    state.mechanicalTasks.map((t) => '<div class="task-row"><span class="task-main"><strong>' + esc(t.title) + '</strong>' + (t.detail ? '<small>' + esc(t.detail) + '</small>' : '<small>Responsabilidades: por agregar</small>') + '</span>' +
+    '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-mech-pick="' + t.id + '">' + esc(taskName(t) || 'Asignar') + '</button></div>').join('') + '</div>';
 }
 function publishersDBHTML() {
   const q = normName(dbQuery);
@@ -1502,26 +1521,31 @@ function viewInicio() {
     '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
 }
 function viewSecretario() {
+  if (uiGroup) return groupPageHTML(uiGroup);
+  const info = currentMonthInfo();
   const byCat = {};
   state.publishers.forEach((p) => { byCat[p.category] = (byCat[p.category] || 0) + 1; });
-  return '<h2 class="view-title">Secretario</h2>' +
+  const findeSheets = info.weeks.map((start) => { const { finde } = monthWeekPrograms(fmtDate(start)); return finde ? sheetHTML(finde) : ''; }).join('');
+  return '<h2 class="view-title">Secretario</h2><p class="hint">Aquí asignas la reunión pública y las tareas mecánicas. La hoja de entre semana va en VYMC.</p>' +
+    groupsHTML() + mechanicalHTML() +
+    '<h3 class="section-h">Reunión pública · ' + esc(info.label) + '</h3>' + findeSheets +
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
     Object.keys(byCat).map((c) => esc(c) + ' ' + byCat[c]).join(' · ') + '.</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
-    verifyHTML() + publishersDBHTML() + groupsHTML() + roleTasksHTML('secretario');
+    verifyHTML() + publishersDBHTML() + roleTasksHTML('secretario');
 }
 function viewCoordinador() {
   const info = currentMonthInfo();
   return '<h2 class="view-title">Coordinador</h2><p class="hint">Programa de ' + esc(info.label) + ', entre semana y fin de semana.</p>' +
     '<div class="actions no-print"><button type="button" class="btn" data-act="print-month">Imprimir / PDF</button></div>' +
-    '<p class="hint">Las asignaciones se preparan en VYMC.</p>' +
-    roleTasksHTML('coordinador') + '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
+     '<p class="hint">Las asignaciones de entre semana se preparan en VYMC; la reunión pública y tareas mecánicas, en Secretario.</p>' +
+    roleTasksHTML('coordinador');
 }
 function viewSP() {
   return '<h2 class="view-title">SP · Servicio</h2>' +
     '<p class="hint">Aquí se preparan y asignan las asignaciones de servicio: toca un nombre para asignar, o asigna las tareas en automático.</p>' +
     '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-sp">Asignar tareas de servicio en automático</button></div>' +
-    roleTasksHTML('servicio') + groupsHTML();
+    roleTasksHTML('servicio');
 }
 function autoAssignSP() {
   const tasks = state.responsibilities.servicio || [];
@@ -1666,7 +1690,7 @@ function pngMonth() {
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; renderAll(); window.scrollTo(0, 0); return; }
   const monthBtn = e.target.closest('[data-month]');
   if (monthBtn) { openMonth(monthBtn.dataset.month); return; }
@@ -1676,6 +1700,12 @@ document.addEventListener('click', (e) => {
     if (prog) openPicker({ prog, task: prog.consejeroTask, kind: 'tasks', field: 'personId' });
     return;
   }
+  const groupOpen = e.target.closest('[data-group-open]');
+  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); renderAll(); window.scrollTo(0,0); return; }
+  const groupLeader = e.target.closest('[data-group-leader]');
+  if (groupLeader) { const [g, which] = groupLeader.dataset.groupLeader.split(':'); const task = state.groupLeaders[g] && state.groupLeaders[g][which]; if (task) openPicker({ prog: program(), task, kind: 'tasks', field: 'personId' }); return; }
+  const mechPick = e.target.closest('[data-mech-pick]');
+  if (mechPick) { const task = state.mechanicalTasks.find((t) => t.id === mechPick.dataset.mechPick); if (task) openPicker({ prog: program(), task, kind: 'tasks', field: 'personId' }); return; }
   const rolePick = e.target.closest('[data-role-pick]');
   if (rolePick) {
     const [key, id] = rolePick.dataset.rolePick.split(':');
@@ -1719,6 +1749,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'png-month') pngMonth();
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
+  else if (a === 'group-back') { uiGroup = 0; renderAll(); window.scrollTo(0,0); }
   else if (a === 'backup') exportBackup();
   else if (a === 'restore') { const f = document.getElementById('backupFile'); if (f) f.click(); }
   else if (a === 'db-add') {
