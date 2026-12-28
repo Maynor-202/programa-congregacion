@@ -186,7 +186,7 @@ function applyRoles(st) {
 }
 function isHipolito(pub) { return !!pub && normName(pub.name) === 'hipolito rosales'; }
 function canPreside(pub) { return !!pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') && pub.canPreside !== false; }
-function isDiscurso5(part) { return part && part.section === 'Seamos mejores maestros' && /^discurso/.test(normName(part.title || '')); }
+function isDiscurso5(part) { const t = normName(part && part.title || ''); return !!part && part.section === 'Seamos mejores maestros' && /(^|\s)discurso(\s|$)/.test(t) && !/publico/.test(t); }
 function isPresidentTied(prog, part) {
   if (!prog || !part) return false;
   const t = normName(part.title || '');
@@ -231,6 +231,25 @@ function assignmentViolation(pub, prog, part, field) {
     return 'Presidente: solo ancianos o siervos ministeriales marcados que pueden presidir';
   if (isDiscurso5(part) && mujer) return 'El discurso siempre es un hermano, sin ayudante';
   return '';
+}
+function cleanOldViolations(st) {
+  let cleaned = 0;
+  (st.programs || []).forEach((prog) => {
+    (prog.parts || []).forEach((part) => {
+      if (isDiscurso5(part)) {
+        ['assistantId','auxAssistantId'].forEach((f) => {
+          if (part[f] || (part.freeNames && part.freeNames[f])) cleaned++;
+          part[f] = ''; if (part.freeNames) part.freeNames[f] = '';
+        });
+      }
+      ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => {
+        const pub = (st.publishers || []).find((x) => x.id === part[f]);
+        if (pub && assignmentViolation(pub, prog, part, f)) { part[f] = ''; cleaned++; }
+      });
+    });
+  });
+  if (cleaned) st.cleanedOldAssignments = cleaned;
+  return cleaned;
 }
 function programViolations(prog) {
   const out = [];
@@ -478,6 +497,7 @@ function ensureState(st) {
     if (pr.guideLoadedFor === undefined) pr.guideLoadedFor = '';
     (pr.parts || []).forEach((x) => { if (x.auxPersonId === undefined) x.auxPersonId = ''; if (x.auxAssistantId === undefined) x.auxAssistantId = ''; if (x.note === undefined) x.note = ''; if (!x.freeNames) x.freeNames = {}; });
   });
+  cleanOldViolations(st);
   return st;
 }
 
@@ -761,6 +781,7 @@ async function autoAssignGuideMonths(infos, label) {
       if (vida) progs.push(vida);
       if (finde) progs.push(finde);
     });
+    progs.forEach((prog) => clearProgramAssignments(prog));
     const results = progs.map((prog) => assignProgramAuto(prog, hist, { fresh: true }));
     const filled = results.reduce((a, r) => a + r.filled, 0);
     const total = results.reduce((a, r) => a + r.total, 0);
@@ -783,7 +804,7 @@ async function autoAssignGuideMonths(infos, label) {
       (unfilled.length ? ' Sin cubrir: ' + unfilled.join('; ') + '.' : ''));
     upsertSavedMonth(info, { guideWeeks: monthStatus(info).guideWeeks });
   });
-  lines.push('El tema y el discursante del discurso público siguen manuales. Para cambiar a alguien, toca su nombre en la hoja del mes.');
+  lines.push('Se rehizo todo el mes desde cero. Solo se conservó el tema y el discursante del discurso público, que son manuales. Para cambiar a alguien, toca su nombre en la hoja del mes.');
   state.lastAutoSummary = { label, lines, doubts: verifyList().map((x) => x.pub.name) };
   save(); renderAll();
   const doubts = state.lastAutoSummary.doubts;
@@ -904,9 +925,10 @@ function pickAuto(pool, ctx) {
   const sorted = pool.slice().sort((a, b) => {
     const tier = (p) => ctx.usedProg.has(p.id) ? 3 : ctx.usedWeek.has(p.id) ? 2 : (ctx.usedMonth && ctx.usedMonth.has(p.id)) ? 1 : 0;
     if (tier(a) !== tier(b)) return tier(a) - tier(b);
-    const ra = ctx.rank(a), rb = ctx.rank(b);
-    if (ra !== rb) return ra - rb;
     const ca = ctx.hist.count[a.id] || 0, cb = ctx.hist.count[b.id] || 0;
+    const ra = ctx.rank(a), rb = ctx.rank(b);
+    if (ctx.histFirst && ca !== cb) return ca - cb;
+    if (ra !== rb) return ra - rb;
     if (ca !== cb) return ca - cb;
     const la = ctx.hist.last[a.id] || '', lb = ctx.hist.last[b.id] || '';
     if (la !== lb) return la < lb ? -1 : 1;
@@ -938,19 +960,22 @@ function monthUsedIds(prog) {
   });
   return used;
 }
-function assignProgramAuto(prog, hist, opts) {
-  if (opts && opts.fresh) {
-    /* Reasignar el mes desde cero (nombres libres/manuales se conservan)
-       para que la rotación de verdad evite repetidos. */
-    prog.parts.forEach((part) => {
-      if (autoKind(prog, part) === 'manual') return;
-      ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => {
-        if (!(part.freeNames && part.freeNames[f])) part[f] = '';
-      });
+function clearProgramAssignments(prog) {
+  /* Rehacer desde cero: se borran todas las asignaciones del mes,
+     también nombres libres viejos. Solo se conserva el tema y el
+     discursante del discurso público, que son manuales. */
+  prog.parts.forEach((part) => {
+    if (autoKind(prog, part) === 'manual') return;
+    ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => {
+      part[f] = '';
+      if (part.freeNames) part.freeNames[f] = '';
     });
-    (prog.tasks || []).forEach((t) => { if (!t.freeName) t.personId = ''; });
-    if (prog.consejeroTask && !prog.consejeroTask.freeName) prog.consejeroTask.personId = '';
-  }
+  });
+  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { t.personId = ''; t.freeName = ''; t.group = ''; });
+  if (prog.consejeroTask) { prog.consejeroTask.personId = ''; prog.consejeroTask.freeName = ''; prog.consejeroTask.group = ''; }
+}
+function assignProgramAuto(prog, hist, opts) {
+  if (opts && opts.fresh) clearProgramAssignments(prog);
   const usedProg = new Set();
   prog.parts.forEach((part) => ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => { if (part[f]) usedProg.add(part[f]); }));
   (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId) usedProg.add(t.personId); });
@@ -985,7 +1010,7 @@ function assignProgramAuto(prog, hist, opts) {
         const pool = state.publishers.filter((pub) => autoEligible(pub, prog, part, field, mainPub));
         const chosen = pickAuto(pool, {
           usedProg, usedWeek, usedMonth, hist,
-          rank: (pub) => autoRank(pub, kind, field),
+          rank: (pub) => autoRank(pub, kind, field), histFirst: kind === 'presidente',
           seed: (prog.weekStart || prog.date || '') + '|' + part.id + '|' + field
         });
         if (!chosen) return false;
@@ -996,6 +1021,19 @@ function assignProgramAuto(prog, hist, opts) {
       });
     });
   });
+  if (prog.template === 'vida') {
+    if (!prog.consejeroTask) prog.consejeroTask = { id: uid(), title: 'Consejero de la sala auxiliar', personId: '', group: '', freeName: '' };
+    slot('Presidente de la sala auxiliar', !!(prog.consejeroTask.personId || prog.consejeroTask.freeName), () => {
+      const pool = state.publishers.filter((pub) => canPreside(pub) && !isHipolito(pub) && !needsVerify(pub));
+      const chosen = pickAuto(pool, { usedProg, usedWeek, usedMonth, hist, histFirst: true, rank: () => 0,
+        seed: (prog.weekStart || '') + '|consejero' });
+      if (!chosen) return false;
+      prog.consejeroTask.personId = chosen.id;
+      usedProg.add(chosen.id); usedWeek.add(chosen.id); usedMonth.add(chosen.id);
+      hist.count[chosen.id] = (hist.count[chosen.id] || 0) + 1;
+      return true;
+    });
+  }
   (prog.tasks || []).forEach((task) => {
     slot('Tarea: ' + task.title, !!(task.personId || task.group || task.freeName), () => {
       const pool = state.publishers.filter((pub) => autoTaskEligible(pub, task));
@@ -1028,6 +1066,7 @@ function assignProgramAuto(prog, hist, opts) {
     fields.forEach((f) => { if (part[f] || (part.freeNames && part.freeNames[f])) filled++; });
   });
   (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId || t.group || t.freeName) filled++; });
+  if (prog.template === 'vida' && prog.consejeroTask && (prog.consejeroTask.personId || prog.consejeroTask.freeName)) filled++;
   const rInfo = repeatInfo(prog);
   const repeats = Array.from(rInfo.week).map(publisherName).filter(Boolean);
   const repeatsMonth = Array.from(rInfo.month).map(publisherName).filter(Boolean);
@@ -1428,7 +1467,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v19';
+const VERSION = 'v21';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1852,8 +1891,10 @@ function pngOneMeeting(prog, start) {
     if (autoKind(prog, part) === 'estudio-lector') return;
     if (part.section !== sec) { sec = part.section; if (colors[sec]) rows.push({ ribbon: sec }); }
     if (isSalaPart(part)) {
+      const firstSala = !rows.some((r) => r.sala);
       rows.push({ title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
-        aux: pair(part, 'auxPersonId', 'auxAssistantId'), main: pair(part, 'personId', 'assistantId'), sala: true });
+        aux: pair(part, 'auxPersonId', 'auxAssistantId'), main: pair(part, 'personId', 'assistantId'), sala: true,
+        auxPres: firstSala && prog.template === 'vida' ? taskName(prog.consejeroTask || {}) : '' });
     } else if (autoKind(prog, part) === 'estudio-conductor') {
       const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
       rows.push({ title: 'Estudio bíblico de la congregación' + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
@@ -1885,9 +1926,11 @@ function pngOneMeeting(prog, start) {
   ctx.fillText(shortWeekLabel(start) + (prog.reading ? '  |  ' + prog.reading.toUpperCase() : ''), M, 102);
   ctx.textAlign = 'right'; ctx.fillText('Presidente: ' + (presName || '—'), W - M, 102); ctx.textAlign = 'left';
   let y = 150;
-  const fit = (txt, maxW, font) => { ctx.font = font; let t = String(txt || '—');
-    while (ctx.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2);
-    return t === String(txt || '—') ? t : t + '…'; };
+  const fit = (txt, maxW, font) => { const t = String(txt || '—');
+    const m = font.match(/(\d+(?:\.\d+)?)px/); let size = m ? parseFloat(m[1]) : 23;
+    ctx.font = font;
+    while (ctx.measureText(t).width > maxW && size > 15) { size -= 1; ctx.font = font.replace(m[0], size + 'px'); }
+    return t; };
   rows.forEach((r) => {
     if (r.ribbon) {
       ctx.fillStyle = colors[r.ribbon];
@@ -1903,7 +1946,8 @@ function pngOneMeeting(prog, start) {
       [['SALA AUXILIAR', r.aux, bx], ['AUDITORIO PRINCIPAL', r.main, bx + bw + 18]].forEach(([h, who, x]) => {
         ctx.fillStyle = pal.box; rr(x, y + 8, bw, 76, 12); ctx.fill();
         ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#5a665e'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(h, x + 14, y + 26);
+        ctx.fillStyle = '#5a665e'; ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(h + (h === 'SALA AUXILIAR' && r.auxPres ? ' · Presidente: ' + r.auxPres : ''), x + 14, y + 26);
         ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
         ctx.fillText(fit(who, bw - 28, 'bold 23px ' + pal.font), x + bw - 14, y + 58); ctx.textAlign = 'left';
       });

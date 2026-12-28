@@ -233,3 +233,72 @@ html[data-design="4"] .sala-box{background:#f3e8cf;border-color:#d8c58a}
   html[data-design="2"] .sheet{box-shadow:none}
   html[data-design="4"] .sheet{background:#fbf4df}
 }
+
+/* v21: hoja amplia en celular, deslizando a los lados, como la vista previa.
+   En un teléfono de 360px la hoja mide 980px y se desliza; nada se aprieta. */
+.sheet-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:18px -10px;padding:2px 10px 10px}
+.sheet-wrap .sheet{width:980px;min-width:980px;max-width:none;margin:0;padding:20px 22px 16px}
+.sheet-head{flex-wrap:nowrap;align-items:baseline}
+.sheet-cong{font-size:24px;white-space:nowrap}
+.sheet-kind{font-size:16px;white-space:nowrap;text-align:right}
+.sheet-sub,.sheet-sub2{flex-wrap:nowrap;font-size:15px}
+.sheet-fecha{white-space:nowrap}
+.sheet-pres{white-space:nowrap;margin-left:auto}
+.ribbon{margin:18px -22px 6px;padding:9px 22px;font-size:16px}
+.ribbon-cols{gap:12px}
+.ribbon-cols span{width:290px;text-align:center}
+.srow{gap:12px;padding:9px 0;align-items:center}
+.stime{flex:0 0 64px;font-size:13px;white-space:nowrap;padding-top:0}
+.stitle{flex:1 1 260px;min-width:240px;font-size:15.5px;line-height:1.4;overflow-wrap:normal}
+.sala-title{flex:1 1 260px}
+.sala-boxes{flex:0 0 592px;min-width:592px;gap:12px}
+.sala-box{flex:1 1 0;min-width:0;padding:7px 12px 9px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:3px}
+.sala-box-h{flex:1 1 100%;font-size:11px;margin-bottom:3px}
+.sala-pres{flex:1 1 100%;font-size:13.5px;margin-bottom:2px;white-space:nowrap}
+.sala-box .name-btn,.who.main .name-btn{white-space:nowrap;font-size:14.5px}
+.pair-sep{flex:0 0 auto}
+.who.main{flex:0 0 592px;min-width:592px}
+.vida-row .stitle{flex:1 1 260px}
+.vida-row .who.main{flex:0 0 592px}
+.name-btn{overflow-wrap:normal}
+.rep-badge{font-size:11px}
+/* Diseño 1: hoja blanca limpia, cintas de color, cuadros crema */
+html[data-design="1"] .sheet{background:#fff;border:1px solid #d8cfb4;border-radius:12px}
+html[data-design="1"] .sala-box{background:#fdf8ea;border:1.5px solid #0e6b7a;border-radius:9px}
+html[data-design="1"] .main-box{border-color:#a87b08}
+html[data-design="1"] .sala-box-h{color:#0e6b7a}
+html[data-design="1"] .main-box .sala-box-h{color:#a87b08}
+/* Diseño 2: tarjetas suaves, cintas redondas, sombra */
+html[data-design="2"] .sheet{background:linear-gradient(180deg,#fdfcf8,#f4f6f0);border:0;border-radius:22px;box-shadow:0 10px 30px rgba(30,40,30,.18)}
+html[data-design="2"] .ribbon{margin-left:0;margin-right:0;border-radius:999px;opacity:.94}
+html[data-design="2"] .srow{border-bottom:0;background:rgba(255,255,255,.65);border-radius:12px;padding:9px 10px;margin:4px 0}
+html[data-design="2"] .sala-box{background:#fff;border:1px solid #e6e0cd;border-radius:16px;box-shadow:0 3px 10px rgba(30,40,30,.10)}
+html[data-design="2"] .sheet-cong{font-family:system-ui,sans-serif;letter-spacing:0}
+/* Diseño 3: encabezado esmeralda oscuro, línea dorada, bordes de color */
+html[data-design="3"] .sheet{background:#fff;border:2px solid #0e4d3a;border-radius:8px}
+html[data-design="3"] .sheet-head{background:#0e4d3a;color:#fff;margin:-20px -22px 0;padding:18px 22px;border-bottom:4px solid #b8860b}
+html[data-design="3"] .ribbon{border-radius:0;letter-spacing:1px}
+html[data-design="3"] .srow{border-bottom:1px solid #e8e2cf}
+html[data-design="3"] .sala-box{background:#f4faf7;border:2px solid #0e6b7a;border-radius:6px}
+html[data-design="3"] .main-box{border-color:#a87b08;background:#fdf8ea}
+/* Diseño 4: papel crema de cuaderno, borde dorado, letra elegante */
+html[data-design="4"] .sheet{background:#fbf4df repeating-linear-gradient(180deg,transparent 0 31px,rgba(201,162,39,.13) 31px 32px);border:3px double #c9a227;border-radius:6px;font-family:Georgia,serif}
+html[data-design="4"] .ribbon{opacity:.92}
+html[data-design="4"] .sala-box{background:rgba(243,232,207,.9);border:1.5px solid #c9a227;border-radius:4px}
+html[data-design="4"] .stitle,html[data-design="4"] .name-btn{font-family:Georgia,serif}
+@media print{
+  .sheet-wrap{overflow:visible;margin:0;padding:0}
+  .sheet-wrap .sheet{width:100%;min-width:0;padding:8px 4px}
+  .ribbon{margin:12px -4px 4px;padding:7px 10px;font-size:13px}
+  .ribbon-cols span{width:54mm}
+  .srow{gap:3mm;padding:5px 0}
+  .stime{flex-basis:15mm;font-size:10.5px}
+  .stitle{flex:1 1 auto;min-width:0;font-size:12px}
+  .sala-boxes{flex:0 0 112mm;min-width:112mm;gap:3mm}
+  .who.main,.vida-row .who.main{flex:0 0 112mm;min-width:112mm}
+  .sala-box{padding:4px 7px}
+  .sala-box .name-btn,.who.main .name-btn{font-size:11px;white-space:nowrap}
+  .sheet-cong{font-size:17px}.sheet-kind{font-size:12.5px}.sheet-sub{font-size:12px}
+  html[data-design="3"] .sheet-head{margin:-8px -4px 0;padding:12px 10px}
+  html[data-design="2"] .sheet{box-shadow:none}
+}
