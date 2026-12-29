@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v72';
+const VERSION = 'v75';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2137,8 +2137,8 @@ function historialHTML() {
         informesResumenHTML(members, key) + '</div>');
     });
   });
-  return '<div class="hist-foto" aria-hidden="true"><img src="img/sesion-secretario.jpg" alt=""></div>' +
-    '<h2 class="grupo-title inf-title">Historial de informes</h2>' +
+  return '<div class="hist-foto"><img src="img/historial-informes.jpg" alt="" aria-hidden="true">' +
+    '<h2 class="grupo-title hist-title">Historial de informes</h2></div>' +
     (tarjetas.length ? tarjetas.join('') : '<div class="card"><p class="empty">—</p></div>');
 }
 function informesHTML() {

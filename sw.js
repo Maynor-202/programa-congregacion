@@ -1,5 +1,5 @@
-const CACHE = 'programa-congregacion-v73-historial-imagen';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'img/sesion-secretario.jpg', 'img/sesion-secretario-dentro.jpg', 'img/sesion-coordinador.jpg', 'img/sesion-coordinador-dentro.jpg', 'img/sesion-sp.jpg', 'img/sesion-sp-dentro.jpg', 'img/sesion-vymc.jpg', 'img/sesion-vymc-dentro.jpg'];
+const CACHE = 'programa-congregacion-v75-historial-texto';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'img/sesion-secretario.jpg', 'img/sesion-secretario-dentro.jpg', 'img/sesion-coordinador.jpg', 'img/sesion-coordinador-dentro.jpg', 'img/sesion-sp.jpg', 'img/sesion-sp-dentro.jpg', 'img/sesion-vymc.jpg', 'img/sesion-vymc-dentro.jpg', 'img/historial-informes.jpg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

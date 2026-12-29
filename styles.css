@@ -1071,10 +1071,15 @@ html[data-mode="oscuro"] .inf-card-esp .inf-row{border-bottom-color:#977f3d}
 /* Historial imagen y fecha que abre (2026-12-29): sin botón Secretario ni
    botón verde Grupo; imagen horizontal tipo tarjeta, sin borde ni línea,
    difuminada en los bordes. */
-.hist-foto{margin:2px 0 10px;border:0;border-radius:18px;overflow:hidden;
+.hist-foto{position:relative;margin:2px 0 10px;border:0;border-radius:18px;overflow:hidden}
+.hist-foto img{display:block;width:100%;height:132px;object-fit:cover;border:0;
   -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 82%,transparent 100%);
   mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 82%,transparent 100%)}
-.hist-foto img{display:block;width:100%;height:118px;object-fit:cover;border:0}
+.hist-foto::after{content:"";position:absolute;inset:auto 0 0;height:62%;pointer-events:none;
+  background:linear-gradient(to top,rgba(6,38,29,.62),rgba(6,38,29,0))}
+.hist-title{position:absolute;left:16px;bottom:14px;z-index:1;margin:0;color:#fff;
+  text-shadow:0 1px 8px rgba(0,0,0,.55)}
+html[data-mode="oscuro"] .hist-title{color:#fff}
 .hist-fecha{border:0;background:none;padding:0;margin:0;cursor:pointer;color:inherit;
   font:inherit;text-align:left}
 .hist-fecha strong{white-space:nowrap}
