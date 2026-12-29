@@ -703,4 +703,7 @@ body.en-libro #guideStatus{display:none!important}
  padding:11px 12px;font-size:15px;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;flex:0 0 auto}
 .db-editor-head strong{color:#fff;overflow-wrap:anywhere}
 .db-editor-x{background:none;border:0;color:#fff;font-size:24px;line-height:1;cursor:pointer;padding:0 2px;flex:0 0 auto}
-.db-editor-body{overflow-y:auto;padding:10px 12px 12px;background:var(--card)}
+.db-editor-body{overflow-y:auto;padding:10px 12px 12px;background:#e9f4ec}
+.db-editor-float{border:1.5px solid #9fc7ad}
+html[data-mode="oscuro"] .db-editor-body{background:#24382f}
+html[data-mode="oscuro"] .db-editor-float{border-color:#4d7a5f}
