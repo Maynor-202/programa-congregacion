@@ -1054,3 +1054,10 @@ input.inf-nota{width:100%;min-width:0;padding:8px 6px;font-size:14px;border-radi
   .inf-cols-pub,.inf-cols-pre{grid-template-columns:20px minmax(74px,1fr) 44px 40px 32px 46px}
   .inf-col-nombre{padding-left:23px}
 }
+
+/* Historial de informes (2026-12-29): mes, totales y grupos 1-7; enviado en verde con ✓. */
+.hist-card{margin-top:14px}
+.hist-grupos{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.hist-chip{min-width:44px}
+.hist-chip.enviado{background:#0e7a55;border-color:#0e7a55;color:#fff}
+html[data-mode="oscuro"] .hist-chip.enviado{background:#0e7a55;border-color:#57b48f;color:#fff}

@@ -639,6 +639,7 @@ function ensureState(st) {
   if (!st.viewMode) st.viewMode = 'entre';
   if (!st.lastAutoSummary) st.lastAutoSummary = null;
   if (!st.informes || typeof st.informes !== 'object' || Array.isArray(st.informes)) st.informes = {};
+  if (!st.informesEnviados || typeof st.informesEnviados !== 'object' || Array.isArray(st.informesEnviados)) st.informesEnviados = {};
   (st.publishers || []).forEach((pub) => { if (pub.ageGroup === undefined) pub.ageGroup = ''; });
   if (!st.homeWeekStart) st.homeWeekStart = '';
   if (!st.groupLeaders || typeof st.groupLeaders !== 'object') st.groupLeaders = {};
@@ -1677,9 +1678,10 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v67';
+const VERSION = 'v68';
 let uiGroup = -1;
 let uiInformes = false;
+let uiHistorial = false;
 let uiInformeGrupo = 1;
 let uiInformeMes = '';
 let uiTab = 'inicio';
@@ -2045,8 +2047,8 @@ function informeMesLabel(key) {
   const m = /^(\d{4})-(\d{2})$/.exec(key || informeMesKey());
   return m ? MESES_INF[+m[2] - 1] + ' ' + m[1] : '';
 }
-function informeDe(pubId) {
-  const mes = (state.informes || {})[informeMesKey()] || {};
+function informeDe(pubId, key) {
+  const mes = (state.informes || {})[key || informeMesKey()] || {};
   return mes[pubId] || {};
 }
 function informeSet(pubId, campo, valor) {
@@ -2068,16 +2070,16 @@ function informesBloques(members) {
     ['esp', 'Pre. Especial', members.filter((p) => servicioDe(p) === 'pre-esp'), true]
   ].filter((b, i) => i < 3 || b[2].length);
 }
-function informesTotales(members) {
-  const suma = (lista, campo) => lista.reduce((a, p) => a + (Number(informeDe(p.id)[campo]) || 0), 0);
-  const part = (lista) => lista.filter((p) => informeDe(p.id).p).length;
+function informesTotales(members, key) {
+  const suma = (lista, campo) => lista.reduce((a, p) => a + (Number(informeDe(p.id, key)[campo]) || 0), 0);
+  const part = (lista) => lista.filter((p) => informeDe(p.id, key).p).length;
   const bloques = informesBloques(members);
   const por = {};
   bloques.forEach((b) => { por[b[0]] = { participaron: part(b[2]), estudios: suma(b[2], 'e'), horas: suma(b[2], 'h') }; });
   return por;
 }
-function informesResumenHTML(members) {
-  const t = informesTotales(members);
+function informesResumenHTML(members, key) {
+  const t = informesTotales(members, key);
   const fila = (label, datos) => '<div class="inf-res-row"><strong>' + label + '</strong><span>' + datos + '</span></div>';
   let h = fila('Pub.', 'Participaron <b>' + t.pub.participaron + '</b> · Estudios <b>' + t.pub.estudios + '</b>') +
     fila('Pre. Aux.', 'Horas <b>' + t.aux.horas + '</b> · Estudios <b>' + t.aux.estudios + '</b>') +
@@ -2085,6 +2087,46 @@ function informesResumenHTML(members) {
   if (t.ms) h += fila('Ms.', 'Horas <b>' + t.ms.horas + '</b> · Estudios <b>' + t.ms.estudios + '</b>');
   if (t.esp) h += fila('Pre. Especial', 'Horas <b>' + t.esp.horas + '</b> · Estudios <b>' + t.esp.estudios + '</b>');
   return h;
+}
+/* Historial de informes (2026-12-29): en los 3 puntos de Secretario, cada
+   mes con informes guardados, sus totales y los grupos enviados (✓ al bajar
+   el PDF/PNG de ese grupo y mes, state.informesEnviados). Tocar un grupo
+   abre su hoja de ese mes. Sin descripciones de uso. */
+function informesMarcarEnviado() {
+  const key = informeMesKey();
+  if (!state.informesEnviados || typeof state.informesEnviados !== 'object') state.informesEnviados = {};
+  if (!state.informesEnviados[key]) state.informesEnviados[key] = {};
+  const d = new Date();
+  state.informesEnviados[key][uiInformeGrupo || ''] =
+    d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  save();
+}
+function historialHTML() {
+  const enviados = state.informesEnviados || {};
+  const meses = {};
+  Object.keys(state.informes || {}).forEach((k) => {
+    if (/^\d{4}-\d{2}$/.test(k) && state.informes[k] && Object.keys(state.informes[k]).length) meses[k] = true;
+  });
+  Object.keys(enviados).forEach((k) => { if (/^\d{4}-\d{2}$/.test(k)) meses[k] = true; });
+  const claves = Object.keys(meses).sort().reverse();
+  const fecha = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+  };
+  const tarjetas = claves.length ? claves.map((key) => {
+    const env = enviados[key] || {};
+    const fechas = Object.keys(env).map((g) => env[g]).sort();
+    const ultima = fechas.length ? fechas[fechas.length - 1] : '';
+    const chips = [1,2,3,4,5,6,7].map((n) =>
+      '<button type="button" class="inf-grupo-chip hist-chip' + (env[n] ? ' enviado' : '') +
+      '" data-hist="' + key + ':' + n + '">' + n + (env[n] ? ' ✓' : '') + '</button>').join('');
+    return '<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head"><strong>' +
+      informeMesLabel(key) + '</strong><span>' + (ultima ? 'Enviado ✓ ' + fecha(ultima) : 'Sin enviar') + '</span></div>' +
+      informesResumenHTML(state.publishers, key) +
+      '<div class="hist-grupos">' + chips + '</div></div>';
+  }).join('') : '<div class="card"><p class="empty">—</p></div>';
+  return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="historial-back">‹ Secretario</button></div>' +
+    '<h2 class="grupo-title inf-title">Historial de informes</h2>' + tarjetas;
 }
 function informesHTML() {
   const g = uiInformeGrupo;
@@ -2241,12 +2283,14 @@ function informesNombreArchivo(ext) {
   return 'informes-grupo-' + (uiInformeGrupo || 'sin-grupo') + '-' + informeMesKey() + '.' + ext;
 }
 function informesPNG() {
+  informesMarcarEnviado();
   const a = document.createElement('a');
   a.href = informesCanvas().toDataURL('image/png');
   a.download = informesNombreArchivo('png');
   a.click();
 }
 function informesPDF() {
+  informesMarcarEnviado();
   const canvas = informesCanvas();
   const data = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
   const bin = atob(data); const bytes = new Uint8Array(bin.length);
@@ -2384,6 +2428,7 @@ function viewInicio() {
 }
 function viewSecretario() {
   if (uiInformes) return informesHTML();
+  if (uiHistorial) return historialHTML();
   if (uiGroup >= 0) return groupPageHTML(uiGroup);
   const info = currentMonthInfo();
   const byCat = {};
@@ -2813,7 +2858,7 @@ function placeDbAdd(){
 
 /* Menú de 3 puntos (⋮) arriba a la derecha en todas las secciones de
    programación, para ir añadiendo funciones por sección. */
-const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }], coordinador: [], sp: [], vymc: [] };
+const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }, { id: 'historial', label: 'Historial de informes' }], coordinador: [], sp: [], vymc: [] };
 const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC' };
 let puntosAbierto = false;
 function ensureDots() {
@@ -3144,14 +3189,23 @@ document.addEventListener('click', (e) => {
       uiInformes = true;
       if (uiGroup >= 0) uiInformeGrupo = uiGroup;
       renderAll(); window.scrollTo(0, 0);
+    } else if (puntosFn.dataset.puntosFn === 'historial') {
+      uiHistorial = true; uiInformes = false;
+      renderAll(); window.scrollTo(0, 0);
     } else renderDots();
     return;
+  }
+  const histBtn = e.target.closest('[data-hist]');
+  if (histBtn) {
+    const hp = histBtn.dataset.hist.split(':');
+    uiInformeMes = hp[0]; uiInformeGrupo = Number(hp[1]); uiInformes = true;
+    renderAll(); window.scrollTo(0, 0); return;
   }
   const infGrupo = e.target.closest('[data-inf-grupo]');
   if (infGrupo) { uiInformeGrupo = Number(infGrupo.dataset.infGrupo); renderAll(); return; }
   if (puntosAbierto && !e.target.closest('#dotsMenu')) { puntosAbierto = false; renderDots(); }
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
@@ -3250,6 +3304,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
   else if (a === 'informes-back') { uiInformes = false; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'historial-back') { uiHistorial = false; renderAll(); window.scrollTo(0,0); }
   else if (a === 'inf-mes') {
     const m = /^(\d{4})-(\d{2})$/.exec(informeMesKey());
     const d = new Date(+m[1], +m[2] - 1 + Number(act.dataset.dir || 0), 15, 12);
