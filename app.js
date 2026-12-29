@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v70';
+const VERSION = 'v71';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2088,9 +2088,10 @@ function informesResumenHTML(members, key) {
   if (t.esp) h += fila('Pre. Especial', 'Horas <b>' + t.esp.horas + '</b> · Estudios <b>' + t.esp.estudios + '</b>');
   return h;
 }
-/* Historial de informes (2026-12-29): en los 3 puntos de Secretario, cada
-   mes con informes guardados, sus totales y los grupos enviados (✓ al bajar
-   el PDF/PNG de ese grupo y mes, state.informesEnviados). Tocar un grupo
+/* Historial de informes (2026-12-29): en los 3 puntos de Secretario, solo
+   el grupo trabajado (con informes guardados o enviado ese mes); los demás
+   grupos no salen. Una tarjeta por mes y grupo, con los totales de ese
+   grupo y ✓ al bajar el PDF/PNG (state.informesEnviados). Tocar el grupo
    abre su hoja de ese mes. Sin descripciones de uso. */
 function informesMarcarEnviado() {
   const key = informeMesKey();
@@ -2113,20 +2114,30 @@ function historialHTML() {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
   };
-  const tarjetas = claves.length ? claves.map((key) => {
+  /* Solo el grupo trabajado: con informes guardados ese mes o ya enviado.
+     Los demás grupos no salen en el Historial. */
+  const tarjetas = [];
+  claves.forEach((key) => {
     const env = enviados[key] || {};
-    const fechas = Object.keys(env).map((g) => env[g]).sort();
-    const ultima = fechas.length ? fechas[fechas.length - 1] : '';
-    const chips = [1,2,3,4,5,6,7].map((n) =>
-      '<button type="button" class="inf-grupo-chip hist-chip' + (env[n] ? ' enviado' : '') +
-      '" data-hist="' + key + ':' + n + '">' + n + (env[n] ? ' ✓' : '') + '</button>').join('');
-    return '<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head"><strong>' +
-      informeMesLabel(key) + '</strong><span>' + (ultima ? 'Enviado ✓ ' + fecha(ultima) : 'Sin enviar') + '</span></div>' +
-      informesResumenHTML(state.publishers, key) +
-      '<div class="hist-grupos">' + chips + '</div></div>';
-  }).join('') : '<div class="card"><p class="empty">—</p></div>';
+    [1,2,3,4,5,6,7,''].forEach((g) => {
+      const members = groupMembers(g);
+      const trabajado = members.some((p) => {
+        const inf = informeDe(p.id, key);
+        return inf && Object.keys(inf).length;
+      });
+      if (!trabajado && !env[g]) return;
+      const titulo = informeMesLabel(key) + ' · ' + (g ? 'Grupo ' + g : 'Sin grupo');
+      const chip = '<button type="button" class="inf-grupo-chip hist-chip' + (env[g] ? ' enviado' : '') +
+        '" data-hist="' + key + ':' + g + '">' + (g ? 'Grupo ' + g : 'Sin grupo') + (env[g] ? ' ✓' : '') + '</button>';
+      tarjetas.push('<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head"><strong>' +
+        titulo + '</strong><span>' + (env[g] ? 'Enviado ✓ ' + fecha(env[g]) : 'Sin enviar') + '</span></div>' +
+        informesResumenHTML(members, key) +
+        '<div class="hist-grupos">' + chip + '</div></div>');
+    });
+  });
   return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="historial-back">‹ Secretario</button></div>' +
-    '<h2 class="grupo-title inf-title">Historial de informes</h2>' + tarjetas;
+    '<h2 class="grupo-title inf-title">Historial de informes</h2>' +
+    (tarjetas.length ? tarjetas.join('') : '<div class="card"><p class="empty">—</p></div>');
 }
 function informesHTML() {
   const g = uiInformeGrupo;
