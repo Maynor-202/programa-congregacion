@@ -1677,7 +1677,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v61';
+const VERSION = 'v62';
 let uiGroup = -1;
 let uiInformes = false;
 let uiInformeGrupo = 1;
@@ -2026,7 +2026,7 @@ function groupPageHTML(g) {
       : '');
 }
 
-/* Hoja de informes del grupo (2026-12-29): en los 3 puntos de Secretario
+/* Hoja de informes del grupo (2026-12-29): Pub./Pre. Aux./Pre. Reg. arriba de su cinta pastel, sin cinta blanca; Nombre, Participó, Estudios (y Horas en Aux./Reg.) dentro de la cinta. En los 3 puntos de Secretario
    (y desde cada grupo). Pub. sin Horas; la cinta Pre. Aux. / Pre. Reg.
    lleva «Horas». Sin conteo en la cinta. Resumen del mes separado:
    Pub. participaron/estudios, Aux. horas/estudios, Reg. horas/estudios.
@@ -2097,7 +2097,9 @@ function informesHTML() {
   };
   const bloques = informesBloques(members).map((b) => {
     const cols = b[3] ? 'inf-cols-pre' : 'inf-cols-pub';
-    const cinta = '<div class="bloque-cinta bloque-' + b[0] + ' inf-cinta ' + cols + '"><strong>' + b[1] + '</strong>' +
+    const cinta = '<div class="inf-bloque-label inf-label-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
+      '<div class="bloque-cinta bloque-' + b[0] + ' inf-cinta ' + cols + '">' +
+      '<span class="inf-col-h inf-col-nombre">Nombre</span>' +
       '<span class="inf-col-h">Participó</span><span class="inf-col-h">Estudios</span>' +
       (b[3] ? '<span class="inf-col-h">Horas</span>' : '') + '</div>';
     const filas = b[2].length ? b[2].map((p, i) => {
@@ -2135,7 +2137,8 @@ function informesCanvas() {
   const W = 1240, M = 44, inner = W - M * 2;
   const rowH = 46, cintaH = 44;
   const filas = bloques.reduce((a, b) => a + Math.max(b[2].length, 1), 0);
-  const H = 300 + bloques.length * (cintaH + 14) + filas * rowH + 260;
+  const labelH = 38;
+  const H = 300 + bloques.length * (labelH + cintaH + 14) + filas * rowH + 260;
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
@@ -2157,10 +2160,13 @@ function informesCanvas() {
   let y = 196;
   bloques.forEach((b) => {
     const c = pastel[b[0]] || pastel.pub;
+    ctx.fillStyle = c[1]; ctx.font = 'bold 29px sans-serif';
+    ctx.fillText(b[1], M + 4, y + labelH / 2 + 1);
+    y += labelH;
     ctx.fillStyle = c[0]; rr(M, y, inner, cintaH, 12); ctx.fill();
-    ctx.fillStyle = c[1]; ctx.font = 'bold 27px sans-serif';
-    ctx.fillText(b[1], M + 18, y + cintaH / 2 + 1);
-    ctx.font = 'bold 21px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = c[1]; ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('Nombre', M + 66, y + cintaH / 2 + 1);
+    ctx.textAlign = 'center';
     ctx.fillText('Participó', xPart, y + cintaH / 2 + 1);
     ctx.fillText('Estudios', xEst, y + cintaH / 2 + 1);
     if (b[3]) ctx.fillText('Horas', xHor, y + cintaH / 2 + 1);
