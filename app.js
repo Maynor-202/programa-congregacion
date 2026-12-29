@@ -1677,7 +1677,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v63';
+const VERSION = 'v64';
 let uiGroup = -1;
 let uiInformes = false;
 let uiInformeGrupo = 1;
@@ -2107,9 +2107,8 @@ function informesHTML() {
       (b[3] ? '<span class="inf-col-h">Horas</span>' : '<span class="inf-col-h"></span>') +
       '<span class="inf-col-h inf-col-notas">Notas</span></div>';
     const filas = b[2].length ? b[2].map((p, i) => {
-      const rol = p.category === 'Ancianos' ? 'Anciano' : (p.category === 'Siervos ministeriales' ? 'Siervo ms' : '');
       return '<div class="inf-row ' + cols + '"><span class="bloque-num">' + (i + 1) + '.</span>' +
-        '<span class="inf-name">' + pubNameHTML(p) + (rol ? ' <span class="bloque-rol">' + rol + '</span>' : '') + '</span>' +
+        '<span class="inf-name">' + pubNameHTML(p) + '</span>' +
         '<label class="inf-check"><input type="checkbox" data-inf="' + p.id + ':p"' + (informeDe(p.id).p ? ' checked' : '') + ' aria-label="Participó"></label>' +
         num(p, 'e') + (b[3] ? num(p, 'h') : '<span></span>') + nota(p) + '</div>';
     }).join('') : '<p class="empty bloque-empty">—</p>';
@@ -2187,10 +2186,9 @@ function informesCanvas() {
       ctx.fillText((i + 1) + '.', M + 48, y + rowH / 2); ctx.textAlign = 'left';
       ctx.fillStyle = servicioDe(p) === 'pre-reg' ? '#b3261e' : '#24302a';
       ctx.font = (servicioDe(p) === 'pre-reg' ? 'bold ' : '') + '27px sans-serif';
-      const rol = p.category === 'Ancianos' ? ' · Anciano' : (p.category === 'Siervos ministeriales' ? ' · Siervo ms' : '');
-      let nombreTxt = p.name + rol;
+      let nombreTxt = p.name;
       while (nombreTxt.length > 4 && ctx.measureText(nombreTxt).width > xPart - M - 96) nombreTxt = nombreTxt.slice(0, -2);
-      if (nombreTxt !== p.name + rol) nombreTxt = nombreTxt.trimEnd() + '…';
+      if (nombreTxt !== p.name) nombreTxt = nombreTxt.trimEnd() + '…';
       ctx.fillText(nombreTxt, M + 66, y + rowH / 2);
       ctx.strokeStyle = '#0e4d3a'; ctx.lineWidth = 2.5;
       rr(xPart - 17, y + rowH / 2 - 17, 34, 34, 8);
