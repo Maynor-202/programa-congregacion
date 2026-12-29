@@ -422,7 +422,7 @@ function templateParts(template) {
     part('Seamos mejores maestros', 'Curso bíblico', 5),
     part('Nuestra vida cristiana', 'Canción', 5),
     part('Nuestra vida cristiana', 'Parte de vida cristiana', 15),
-    part('Nuestra vida cristiana', 'Estudio bíblico de la congregación — conductor', 30, 'Ancianos'),
+    part('Nuestra vida cristiana', 'Estudio bíblico de la congregación', 30, 'Ancianos'),
     part('Nuestra vida cristiana', 'Estudio bíblico de la congregación — lector', 0),
     part('Cierre', 'Palabras de conclusión', 3, 'Ancianos'),
     part('Cierre', 'Canción y oración', 5)
@@ -1329,7 +1329,7 @@ function guideDesiredParts(prog, data) {
     }
     const titulo = (p.numero ? p.numero + '. ' : '') + p.titulo;
     if (p.clave === 'estudio') {
-      out.push(guideDesiredPart('estudio-conductor', p.seccion, titulo + ' — conductor', p.minutos, 'Ancianos', p.detalle));
+      out.push(guideDesiredPart('estudio-conductor', p.seccion, titulo, p.minutos, 'Ancianos', p.detalle));
       out.push(guideDesiredPart('estudio-lector', p.seccion, titulo + ' — lector', 0, 'Todos', p.detalle));
     } else if (p.clave === 'conclusion') {
       out.push(guideDesiredPart('conclusion', 'Cierre', p.titulo, p.minutos, 'Ancianos'));
@@ -1494,7 +1494,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v26';
+const VERSION = 'v27';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1666,7 +1666,7 @@ function sheetHTML(prog, withTasks) {
         who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
       }
     }
-    let rowTitle = autoKind(prog, part) === 'estudio-conductor' ? part.title.replace(/\s*\(\d+\s*mins?\.\)\s*$/i, '') : part.title;
+    let rowTitle = autoKind(prog, part) === 'estudio-conductor' ? part.title.replace(/\s*—\s*conductor\s*$/i, '').replace(/\s*\(\d+\s*mins?\.\)\s*$/i, '') : part.title;
     let rowMins = part.minutes;
     const nextPart = prog.parts[idx + 1];
     if (/palabras de conclusion/.test(normName(part.title)) && nextPart && /cancion/.test(normName(nextPart.title)) && /oracion/.test(normName(nextPart.title))) {
@@ -1960,7 +1960,7 @@ function meetingCanvas(prog, start, includeTasks) {
         auxPres: firstSala && prog.template === 'vida' ? (taskName(prog.consejeroTask || {}) || '—') : '' });
     } else if (autoKind(prog, part) === 'estudio-conductor') {
       const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
-      rows.push({ time, vida: true, title: part.title.replace(/\s*\(\d+\s*mins?\.\)\s*$/i, '') + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
+      rows.push({ time, vida: true, title: part.title.replace(/\s*—\s*conductor\s*$/i, '').replace(/\s*\(\d+\s*mins?\.\)\s*$/i, '') + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
         who: 'Conductor: ' + slotName(part, 'personId') + (lector && slotName(lector, 'personId') ? ' / Lector: ' + slotName(lector, 'personId') : '') });
     } else if (isPresidentTied(prog, part)) {
       let title = part.title, mm = part.minutes;
@@ -1971,7 +1971,7 @@ function meetingCanvas(prog, start, includeTasks) {
       }
       rows.push({ time, vida: part.section === 'Cierre', title: title + (mm ? ' (' + mm + ' mins.)' : ''), who: presName });
     } else {
-      rows.push({ time, vida: part.section === 'Nuestra vida cristiana', title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''), who: pair(part, 'personId', 'assistantId') });
+      rows.push({ time, vida: part.section === 'Nuestra vida cristiana' && !/cancion/i.test(normName(part.title)), title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''), who: /cancion/i.test(normName(part.title)) ? '' : pair(part, 'personId', 'assistantId') });
     }
   });
   if (includeTasks && prog.template === 'finde' && ((prog.tasks || []).length || (prog.cleaning || []).length)) {
