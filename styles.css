@@ -520,3 +520,6 @@ body{font-size:calc(16px * var(--fscale,1))}
 .db-edit-hint{color:var(--accent);font-size:12.5px;font-weight:700;white-space:nowrap}
 .db-editor{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:4px 0 10px;background:var(--card)}
 .db-editor .field{margin:8px 0}.db-editor select{width:100%}
+
+/* v31: nombre en letras rojas y categoría corta Pre. Reg. */
+.pub-name-precursor{color:#b42318;font-weight:700}
