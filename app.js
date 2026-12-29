@@ -638,6 +638,7 @@ function ensureState(st) {
   if (!ROLE_INFO[st.currentRole]) st.currentRole = 'coordinador';
   if (!st.viewMode) st.viewMode = 'entre';
   if (!st.lastAutoSummary) st.lastAutoSummary = null;
+  if (!st.informes || typeof st.informes !== 'object' || Array.isArray(st.informes)) st.informes = {};
   (st.publishers || []).forEach((pub) => { if (pub.ageGroup === undefined) pub.ageGroup = ''; });
   if (!st.homeWeekStart) st.homeWeekStart = '';
   if (!st.groupLeaders || typeof st.groupLeaders !== 'object') st.groupLeaders = {};
@@ -1676,8 +1677,11 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v60';
+const VERSION = 'v61';
 let uiGroup = -1;
+let uiInformes = false;
+let uiInformeGrupo = 1;
+let uiInformeMes = '';
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
 let dbQuery = '';
@@ -2021,6 +2025,227 @@ function groupPageHTML(g) {
     '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
       : '');
 }
+
+/* Hoja de informes del grupo (2026-12-29): en los 3 puntos de Secretario
+   (y desde cada grupo). Pub. sin Horas; la cinta Pre. Aux. / Pre. Reg.
+   lleva «Horas». Sin conteo en la cinta. Resumen del mes separado:
+   Pub. participaron/estudios, Aux. horas/estudios, Reg. horas/estudios.
+   Se guarda por mes en el teléfono (state.informes) y baja en PDF/PNG. */
+const MESES_INF = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function informeMesKey() {
+  if (!/^\d{4}-\d{2}$/.test(uiInformeMes)) {
+    const d = new Date();
+    uiInformeMes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  return uiInformeMes;
+}
+function informeMesLabel(key) {
+  const m = /^(\d{4})-(\d{2})$/.exec(key || informeMesKey());
+  return m ? MESES_INF[+m[2] - 1] + ' ' + m[1] : '';
+}
+function informeDe(pubId) {
+  const mes = (state.informes || {})[informeMesKey()] || {};
+  return mes[pubId] || {};
+}
+function informeSet(pubId, campo, valor) {
+  const key = informeMesKey();
+  if (!state.informes || typeof state.informes !== 'object') state.informes = {};
+  if (!state.informes[key]) state.informes[key] = {};
+  if (!state.informes[key][pubId]) state.informes[key][pubId] = {};
+  if (valor === '' || valor === false || valor === null) delete state.informes[key][pubId][campo];
+  else state.informes[key][pubId][campo] = valor;
+  if (!Object.keys(state.informes[key][pubId]).length) delete state.informes[key][pubId];
+  save();
+}
+function informesBloques(members) {
+  return [
+    ['pub', 'Pub.', members.filter((p) => !servicioDe(p)), false],
+    ['aux', 'Pre. Aux.', members.filter((p) => servicioDe(p) === 'pre-aux'), true],
+    ['reg', 'Pre. Reg.', members.filter((p) => servicioDe(p) === 'pre-reg'), true],
+    ['ms', 'Ms.', members.filter((p) => servicioDe(p) === 'ms'), true],
+    ['esp', 'Pre. Especial', members.filter((p) => servicioDe(p) === 'pre-esp'), true]
+  ].filter((b, i) => i < 3 || b[2].length);
+}
+function informesTotales(members) {
+  const suma = (lista, campo) => lista.reduce((a, p) => a + (Number(informeDe(p.id)[campo]) || 0), 0);
+  const part = (lista) => lista.filter((p) => informeDe(p.id).p).length;
+  const bloques = informesBloques(members);
+  const por = {};
+  bloques.forEach((b) => { por[b[0]] = { participaron: part(b[2]), estudios: suma(b[2], 'e'), horas: suma(b[2], 'h') }; });
+  return por;
+}
+function informesResumenHTML(members) {
+  const t = informesTotales(members);
+  const fila = (label, datos) => '<div class="inf-res-row"><strong>' + label + '</strong><span>' + datos + '</span></div>';
+  let h = fila('Pub.', 'Participaron <b>' + t.pub.participaron + '</b> · Estudios <b>' + t.pub.estudios + '</b>') +
+    fila('Pre. Aux.', 'Horas <b>' + t.aux.horas + '</b> · Estudios <b>' + t.aux.estudios + '</b>') +
+    fila('Pre. Reg.', 'Horas <b>' + t.reg.horas + '</b> · Estudios <b>' + t.reg.estudios + '</b>');
+  if (t.ms) h += fila('Ms.', 'Horas <b>' + t.ms.horas + '</b> · Estudios <b>' + t.ms.estudios + '</b>');
+  if (t.esp) h += fila('Pre. Especial', 'Horas <b>' + t.esp.horas + '</b> · Estudios <b>' + t.esp.estudios + '</b>');
+  return h;
+}
+function informesHTML() {
+  const g = uiInformeGrupo;
+  const members = groupMembers(g || '');
+  const lead = state.groupLeaders[g] || {};
+  const titulo = g ? 'Grupo ' + g : 'Sin grupo';
+  const key = informeMesKey();
+  const num = (p, campo) => {
+    const v = informeDe(p.id)[campo];
+    return '<input type="number" inputmode="numeric" min="0" class="inf-num" data-inf="' + p.id + ':' + campo +
+      '" value="' + (v === undefined || v === '' ? '' : esc(v)) + '" aria-label="' + (campo === 'h' ? 'Horas' : 'Estudios') + '">';
+  };
+  const bloques = informesBloques(members).map((b) => {
+    const cols = b[3] ? 'inf-cols-pre' : 'inf-cols-pub';
+    const cinta = '<div class="bloque-cinta bloque-' + b[0] + ' inf-cinta ' + cols + '"><strong>' + b[1] + '</strong>' +
+      '<span class="inf-col-h">Participó</span><span class="inf-col-h">Estudios</span>' +
+      (b[3] ? '<span class="inf-col-h">Horas</span>' : '') + '</div>';
+    const filas = b[2].length ? b[2].map((p, i) => {
+      const rol = p.category === 'Ancianos' ? 'Anciano' : (p.category === 'Siervos ministeriales' ? 'Siervo ms' : '');
+      return '<div class="inf-row ' + cols + '"><span class="bloque-num">' + (i + 1) + '.</span>' +
+        '<span class="inf-name">' + pubNameHTML(p) + (rol ? ' <span class="bloque-rol">' + rol + '</span>' : '') + '</span>' +
+        '<label class="inf-check"><input type="checkbox" data-inf="' + p.id + ':p"' + (informeDe(p.id).p ? ' checked' : '') + ' aria-label="Participó"></label>' +
+        num(p, 'e') + (b[3] ? num(p, 'h') : '') + '</div>';
+    }).join('') : '<p class="empty bloque-empty">—</p>';
+    return cinta + '<div class="card bloque-card inf-card">' + filas + '</div>';
+  }).join('');
+  return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="informes-back">‹ ' +
+    (uiGroup >= 0 ? titulo : 'Secretario') + '</button>' +
+    '<div class="inf-mes"><button type="button" class="inf-mes-btn" data-act="inf-mes" data-dir="-1" aria-label="Mes anterior">‹</button>' +
+    '<strong>' + informeMesLabel(key) + '</strong>' +
+    '<button type="button" class="inf-mes-btn" data-act="inf-mes" data-dir="1" aria-label="Mes siguiente">›</button></div></div>' +
+    '<h2 class="grupo-title inf-title">Informes del grupo</h2><p class="inf-sub">' + titulo + '</p>' +
+    '<div class="inf-grupos">' + [1,2,3,4,5,6,7].map((n) =>
+      '<button type="button" class="inf-grupo-chip' + (n === g ? ' active' : '') + '" data-inf-grupo="' + n + '">' + n + '</button>').join('') + '</div>' +
+    (g ? '<div class="card grupo-leaders"><div class="grupo-leader"><small>Superintendente</small><strong>' +
+      esc(taskName(lead.sup) || '—') + '</strong></div>' +
+      '<div class="grupo-leader"><small>Auxiliar</small><strong>' + esc(taskName(lead.aux) || '—') + '</strong></div></div>' : '') +
+    bloques +
+    '<div class="resumen-grupo resumen-3 inf-resumen"><div class="resumen-head"><strong>Resumen del mes</strong><span>' +
+    informeMesLabel(key) + '</span></div><div id="infResumen">' + informesResumenHTML(members) + '</div></div>' +
+    '<div class="actions no-print"><button type="button" class="btn" data-act="inf-pdf">PDF</button>' +
+    '<button type="button" class="btn" data-act="inf-png">PNG</button></div>';
+}
+function informesCanvas() {
+  const g = uiInformeGrupo;
+  const members = groupMembers(g || '');
+  const lead = state.groupLeaders[g] || {};
+  const titulo = g ? 'Grupo ' + g : 'Sin grupo';
+  const bloques = informesBloques(members);
+  const W = 1240, M = 44, inner = W - M * 2;
+  const rowH = 46, cintaH = 44;
+  const filas = bloques.reduce((a, b) => a + Math.max(b[2].length, 1), 0);
+  const H = 300 + bloques.length * (cintaH + 14) + filas * rowH + 260;
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  ctx.fillStyle = '#f4f6f1'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff'; rr(18, 18, W - 36, H - 36, 16); ctx.fill();
+  ctx.strokeStyle = '#d9e2d5'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#0e4d3a'; ctx.font = 'bold 40px sans-serif';
+  ctx.fillText('Informes del grupo', M, 66);
+  ctx.textAlign = 'right'; ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(informeMesLabel(), W - M, 66); ctx.textAlign = 'left';
+  ctx.fillStyle = '#5a665e'; ctx.font = 'bold 28px sans-serif';
+  ctx.fillText(titulo + ' · ' + congName(), M, 112);
+  ctx.font = '25px sans-serif'; ctx.fillStyle = '#24302a';
+  ctx.fillText('Superintendente: ' + (taskName(lead.sup) || '—'), M, 158);
+  ctx.fillText('Auxiliar: ' + (taskName(lead.aux) || '—'), M + inner / 2, 158);
+  const pastel = { pub: ['#e4efe7', '#0e4d3a'], aux: ['#e2ebfa', '#274b7a'], reg: ['#f8e4e4', '#7a2e2e'], ms: ['#efe8f7', '#4b3570'], esp: ['#fdf1da', '#7a5a1e'] };
+  const xPart = W - M - 360, xEst = W - M - 210, xHor = W - M - 80;
+  let y = 196;
+  bloques.forEach((b) => {
+    const c = pastel[b[0]] || pastel.pub;
+    ctx.fillStyle = c[0]; rr(M, y, inner, cintaH, 12); ctx.fill();
+    ctx.fillStyle = c[1]; ctx.font = 'bold 27px sans-serif';
+    ctx.fillText(b[1], M + 18, y + cintaH / 2 + 1);
+    ctx.font = 'bold 21px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Participó', xPart, y + cintaH / 2 + 1);
+    ctx.fillText('Estudios', xEst, y + cintaH / 2 + 1);
+    if (b[3]) ctx.fillText('Horas', xHor, y + cintaH / 2 + 1);
+    ctx.textAlign = 'left';
+    y += cintaH + 8;
+    if (!b[2].length) {
+      ctx.fillStyle = '#8a948a'; ctx.font = '25px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('—', W / 2, y + rowH / 2); ctx.textAlign = 'left'; y += rowH;
+    }
+    b[2].forEach((p, i) => {
+      const inf = informeDe(p.id);
+      ctx.fillStyle = '#0e4d3a'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText((i + 1) + '.', M + 48, y + rowH / 2); ctx.textAlign = 'left';
+      ctx.fillStyle = servicioDe(p) === 'pre-reg' ? '#b3261e' : '#24302a';
+      ctx.font = (servicioDe(p) === 'pre-reg' ? 'bold ' : '') + '27px sans-serif';
+      const rol = p.category === 'Ancianos' ? ' · Anciano' : (p.category === 'Siervos ministeriales' ? ' · Siervo ms' : '');
+      ctx.fillText(p.name + rol, M + 66, y + rowH / 2);
+      ctx.strokeStyle = '#0e4d3a'; ctx.lineWidth = 2.5;
+      rr(xPart - 17, y + rowH / 2 - 17, 34, 34, 8);
+      if (inf.p) { ctx.fillStyle = '#0e7a55'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(xPart - 9, y + rowH / 2); ctx.lineTo(xPart - 2, y + rowH / 2 + 8); ctx.lineTo(xPart + 11, y + rowH / 2 - 9); ctx.stroke(); }
+      else ctx.stroke();
+      ctx.fillStyle = '#24302a'; ctx.font = '27px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(inf.e === undefined || inf.e === '' ? '—' : String(inf.e), xEst, y + rowH / 2);
+      if (b[3]) { ctx.font = 'bold 27px sans-serif'; ctx.fillText(inf.h === undefined || inf.h === '' ? '—' : String(inf.h), xHor, y + rowH / 2); }
+      ctx.textAlign = 'left';
+      ctx.strokeStyle = '#e6ebdf'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(M, y + rowH); ctx.lineTo(W - M, y + rowH); ctx.stroke();
+      y += rowH;
+    });
+    y += 6;
+  });
+  const t = informesTotales(members);
+  y += 10;
+  ctx.fillStyle = '#fffaf0'; rr(M, y, inner, 196, 14); ctx.fill();
+  ctx.strokeStyle = '#e7dcc0'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#c9a227'; ctx.fillRect(M, y, inner, 5);
+  ctx.fillStyle = '#7a5a1e'; ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('Resumen del mes', M + 20, y + 34);
+  ctx.fillStyle = '#24302a'; ctx.font = '27px sans-serif';
+  ctx.fillText('Pub.   Participaron ' + t.pub.participaron + ' · Estudios ' + t.pub.estudios, M + 20, y + 82);
+  ctx.fillText('Pre. Aux.   Horas ' + t.aux.horas + ' · Estudios ' + t.aux.estudios, M + 20, y + 126);
+  ctx.fillText('Pre. Reg.   Horas ' + t.reg.horas + ' · Estudios ' + t.reg.estudios, M + 20, y + 170);
+  return canvas;
+}
+function informesNombreArchivo(ext) {
+  return 'informes-grupo-' + (uiInformeGrupo || 'sin-grupo') + '-' + informeMesKey() + '.' + ext;
+}
+function informesPNG() {
+  const a = document.createElement('a');
+  a.href = informesCanvas().toDataURL('image/png');
+  a.download = informesNombreArchivo('png');
+  a.click();
+}
+function informesPDF() {
+  const canvas = informesCanvas();
+  const data = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+  const bin = atob(data); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0; const offsets = [];
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(n + ' 0 obj\n'); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  const pw = 612, ph = Math.round(612 * canvas.height / canvas.width);
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+  const stream = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+  obj(4, '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+  obj(5, () => {
+    push('<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bytes.length + ' >>\nstream\n');
+    push(bytes); push('\nendstream');
+  });
+  const xrefAt = len;
+  push('xref\n0 6\n0000000000 65535 f \n');
+  for (let n = 1; n < 6; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(chunks, { type: 'application/pdf' }));
+  a.download = informesNombreArchivo('pdf');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3>' +
     state.mechanicalTasks.map((t) => '<div class="task-row"><span class="task-main"><strong>' + esc(t.title) + '</strong>' + (t.detail ? '<small>' + esc(t.detail) + '</small>' : '<small>Responsabilidades: por agregar</small>') + '</span>' +
@@ -2127,6 +2352,7 @@ function viewInicio() {
     SESIONES.map(sesionCardHTML).join('');
 }
 function viewSecretario() {
+  if (uiInformes) return informesHTML();
   if (uiGroup >= 0) return groupPageHTML(uiGroup);
   const info = currentMonthInfo();
   const byCat = {};
@@ -2556,7 +2782,7 @@ function placeDbAdd(){
 
 /* Menú de 3 puntos (⋮) arriba a la derecha en todas las secciones de
    programación, para ir añadiendo funciones por sección. */
-const FUNCIONES_PUNTOS = { inicio: [], secretario: [], coordinador: [], sp: [], vymc: [] };
+const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }], coordinador: [], sp: [], vymc: [] };
 const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC' };
 let puntosAbierto = false;
 function ensureDots() {
@@ -2880,9 +3106,21 @@ function pdfMonth(scope) {
 }
 document.addEventListener('click', (e) => {
   if (e.target.closest('#btnDots')) { puntosAbierto = !puntosAbierto; renderDots(); return; }
+  const puntosFn = e.target.closest('[data-puntos-fn]');
+  if (puntosFn) {
+    puntosAbierto = false;
+    if (puntosFn.dataset.puntosFn === 'informes') {
+      uiInformes = true;
+      if (uiGroup >= 0) uiInformeGrupo = uiGroup;
+      renderAll(); window.scrollTo(0, 0);
+    } else renderDots();
+    return;
+  }
+  const infGrupo = e.target.closest('[data-inf-grupo]');
+  if (infGrupo) { uiInformeGrupo = Number(infGrupo.dataset.infGrupo); renderAll(); return; }
   if (puntosAbierto && !e.target.closest('#dotsMenu')) { puntosAbierto = false; renderDots(); }
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
@@ -2980,6 +3218,15 @@ document.addEventListener('click', (e) => {
   else if (a === 'png-month') pngMonth(act.dataset.scope);
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
+  else if (a === 'informes-back') { uiInformes = false; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'inf-mes') {
+    const m = /^(\d{4})-(\d{2})$/.exec(informeMesKey());
+    const d = new Date(+m[1], +m[2] - 1 + Number(act.dataset.dir || 0), 15, 12);
+    uiInformeMes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    renderAll();
+  }
+  else if (a === 'inf-pdf') informesPDF();
+  else if (a === 'inf-png') informesPNG();
   else if (a === 'group-back') { uiGroup = -1; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }
   else if (a === 'db-add-open') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = true; dbAddPos = null; dbEditId=''; dbEditPos=null; renderAll(); }
   else if (a === 'db-add-close') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = false; dbAddPos = null; renderAll(); }
@@ -2997,7 +3244,24 @@ document.addEventListener('click', (e) => {
     save(); renderAll();
   }
 });
+document.addEventListener('input', (e) => {
+  const inf = e.target.closest && e.target.closest('[data-inf]');
+  if (!inf || inf.type === 'checkbox') return;
+  const i = inf.dataset.inf.indexOf(':');
+  const v = inf.value === '' ? '' : Math.max(0, Math.floor(Number(inf.value) || 0));
+  informeSet(inf.dataset.inf.slice(0, i), inf.dataset.inf.slice(i + 1), v);
+  const box = document.getElementById('infResumen');
+  if (box) box.innerHTML = informesResumenHTML(groupMembers(uiInformeGrupo || ''));
+});
 document.addEventListener('change', (e) => {
+  const inf = e.target.closest && e.target.closest('[data-inf]');
+  if (inf && inf.type === 'checkbox') {
+    const i = inf.dataset.inf.indexOf(':');
+    informeSet(inf.dataset.inf.slice(0, i), 'p', inf.checked ? 1 : '');
+    const box = document.getElementById('infResumen');
+    if (box) box.innerHTML = informesResumenHTML(groupMembers(uiInformeGrupo || ''));
+    return;
+  }
   const done = e.target.closest('[data-role-done]');
   if (done) {
     const [key, id] = done.dataset.roleDone.split(':');
