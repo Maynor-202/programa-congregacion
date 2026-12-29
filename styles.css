@@ -360,3 +360,22 @@ html[data-design="4"] .stitle,html[data-design="4"] .name-btn{font-family:Georgi
   html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
   html[data-design="3"] .sheet-head{margin:-10px -14px 0;padding:12px 14px}
 }
+
+/* v23: bandas más delgadas y VYMC solo Guía. Celular: hoja 100%, sin
+   cortes, nombres completos, cuadros mitad y mitad con aire profesional. */
+.ribbon{padding:4px 22px;margin:14px -22px 5px;font-size:13.5px;line-height:1.25;letter-spacing:.8px}
+@media (max-width:760px){
+  .sheet-wrap .sheet{padding:12px 10px 10px}
+  .ribbon{margin:12px -10px 5px;padding:4px 10px;font-size:12.5px}
+  .srow{padding:6px 0;gap:3px 7px}
+  .stime{flex-basis:46px;font-size:11.5px}
+  .sala-boxes{flex:1 1 calc(100% - 53px);margin-left:53px;gap:7px}
+  .who.main,.vida-row .who.main{flex:1 1 calc(100% - 53px);margin-left:53px}
+  .sala-box{padding:6px 8px 7px}
+  html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
+  html[data-design="3"] .sheet-head{margin:-12px -10px 0;padding:12px 10px}
+}
+@media print{
+  .ribbon{margin:10px -14px 4px;padding:3.5px 14px;font-size:12px}
+  html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
+}

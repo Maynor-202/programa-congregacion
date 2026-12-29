@@ -700,7 +700,7 @@ function autoSlotCounts(prog) {
     if (isSalaPart(part)) { fields.push('auxPersonId'); if (kind === 'maestros') fields.push('auxAssistantId'); }
     fields.forEach((f) => { total++; if (part[f] || (part.freeNames && part.freeNames[f])) filled++; });
   });
-  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
+  if (prog.template === 'finde') (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
     total++; if (t.personId || t.group || t.freeName) filled++;
   });
   return { total, filled };
@@ -785,8 +785,10 @@ async function autoAssignGuideMonths(infos, label) {
     const progs = [];
     info.weekMondays.forEach((monday) => {
       const { vida, finde } = monthWeekPrograms(monday);
-      if (vida) progs.push(vida);
-      if (finde) progs.push(finde);
+      /* Cada sección asigna solo lo suyo: VYMC solo Vida y Ministerio,
+         Coordinador solo fin de semana y tareas, Inicio todo aparte. */
+      if (uiTab !== 'coordinador' && vida) progs.push(vida);
+      if (uiTab !== 'vymc' && finde) progs.push(finde);
     });
     progs.forEach((prog) => clearProgramAssignments(prog));
     const results = progs.map((prog) => assignProgramAuto(prog, hist, { fresh: true }));
@@ -797,8 +799,8 @@ async function autoAssignGuideMonths(infos, label) {
     const repeats = [];
     const unfilled = [];
     const cleanGroups = [];
-    results.forEach((r, i) => {
-      const monday = info.weeks[Math.floor(i / 2)];
+    results.forEach((r) => {
+      const monday = parseDate(r.prog.weekStart) || info.weeks[0];
       const tag = shortWeekLabel(monday) + ' ' + (r.prog.template === 'finde' ? 'fin de semana' : 'entre semana');
       if (r.repeats.length) repeats.push(tag + ': ' + r.repeats.join(', '));
       r.unfilled.forEach((u) => unfilled.push(tag + ': ' + u));
@@ -807,7 +809,7 @@ async function autoAssignGuideMonths(infos, label) {
     lines.push(info.label + ' (' + info.weeks.length + ' semanas): asignadas ' + filled + ' de ' + total +
       (newly ? ' (' + newly + ' nuevas ahora)' : ' (ya estaban asignadas)') +
       ' · repetidos en la misma reunión: ' + (repeats.length ? repeats.join('; ') : 'ninguno') +
-      ' · limpieza: Grupo(s) ' + cleanGroups.join(', ') + ' rotando por semana.' +
+      (uiTab === 'vymc' ? '.' : ' · limpieza: Grupo(s) ' + cleanGroups.join(', ') + ' rotando por semana.') +
       (unfilled.length ? ' Sin cubrir: ' + unfilled.join('; ') + '.' : ''));
     upsertSavedMonth(info, { guideWeeks: monthStatus(info).guideWeeks });
   });
@@ -980,7 +982,7 @@ function clearProgramAssignments(prog) {
       if (part.freeNames) part.freeNames[f] = '';
     });
   });
-  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { t.personId = ''; t.freeName = ''; t.group = ''; });
+  if (prog.template === 'finde') (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { t.personId = ''; t.freeName = ''; t.group = ''; });
   if (prog.consejeroTask) { prog.consejeroTask.personId = ''; prog.consejeroTask.freeName = ''; prog.consejeroTask.group = ''; }
 }
 function assignProgramAuto(prog, hist, opts) {
@@ -1043,7 +1045,7 @@ function assignProgramAuto(prog, hist, opts) {
       return true;
     });
   }
-  (prog.tasks || []).forEach((task) => {
+  if (prog.template === 'finde') (prog.tasks || []).forEach((task) => {
     slot('Tarea: ' + task.title, !!(task.personId || task.group || task.freeName), () => {
       const pool = state.publishers.filter((pub) => autoTaskEligible(pub, task));
       const chosen = pickAuto(pool, {
@@ -1059,7 +1061,7 @@ function assignProgramAuto(prog, hist, opts) {
   });
   const monday = parseDate(prog.weekStart || prog.date);
   const cleanGroup = monday ? (Math.floor(monday.getTime() / (7 * 86400000)) % 7 + 7) % 7 + 1 : 1;
-  (prog.cleaning || []).forEach((task) => {
+  if (prog.template === 'finde') (prog.cleaning || []).forEach((task) => {
     slot(task.title, !!(task.personId || task.group || task.freeName), () => {
       task.group = cleanGroup;
       return true;
@@ -1074,7 +1076,7 @@ function assignProgramAuto(prog, hist, opts) {
     if (isSalaPart(part)) { fields.push('auxPersonId'); if (autoKind(prog, part) === 'maestros') fields.push('auxAssistantId'); }
     fields.forEach((f) => { if (part[f] || (part.freeNames && part.freeNames[f])) filled++; });
   });
-  (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId || t.group || t.freeName) filled++; });
+  if (prog.template === 'finde') (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => { if (t.personId || t.group || t.freeName) filled++; });
   if (prog.template === 'vida' && prog.consejeroTask && (prog.consejeroTask.personId || prog.consejeroTask.freeName)) filled++;
   const rInfo = repeatInfo(prog);
   const repeats = Array.from(rInfo.week).map(publisherName).filter(Boolean);
@@ -1476,7 +1478,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v22';
+const VERSION = 'v23';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1592,6 +1594,7 @@ function sheetHTML(prog, withTasks) {
   let body = '';
   let lastSec = '';
   prog.parts.forEach((part) => {
+    if (prog.template === 'vida' && part.section === 'Tareas técnicas') return;
     if (/^presidente/i.test(part.title)) return;
     if (autoKind(prog, part) === 'estudio-lector') { mins += part.minutes || 0; return; }
     if (part.section !== lastSec) {
@@ -1635,7 +1638,7 @@ function sheetHTML(prog, withTasks) {
       '<span class="stitle">• ' + esc(autoKind(prog, part) === 'estudio-conductor' ? 'Estudio bíblico de la congregación' : part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
       (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
   });
-  const tasksHTML = withTasks && ((prog.tasks || []).length || (prog.cleaning || []).length)
+  const tasksHTML = withTasks && prog.template === 'finde' && ((prog.tasks || []).length || (prog.cleaning || []).length)
     ? '<div class="ribbon ribbon-tareas"><span>TAREAS Y LIMPIEZA</span></div>' + taskRowsHTML(prog)
     : '';
   return '<div class="sheet-wrap"><article class="sheet">' +
@@ -1896,6 +1899,7 @@ function pngOneMeeting(prog, start) {
   const rows = [];
   let sec = '';
   prog.parts.forEach((part) => {
+    if (prog.template === 'vida' && part.section === 'Tareas técnicas') return;
     if (/^presidente/i.test(part.title)) return;
     if (autoKind(prog, part) === 'estudio-lector') return;
     if (part.section !== sec) { sec = part.section; if (colors[sec]) rows.push({ ribbon: sec }); }
@@ -1929,7 +1933,7 @@ function pngOneMeeting(prog, start) {
     return lines.slice(0, 2);
   };
   rows.forEach((r) => { if (!r.ribbon) r.titleLines = wrap('• ' + r.title, r.sala ? 420 : 640, '25px ' + pal.font); });
-  const rowH = (r) => r.ribbon ? 52 : r.sala ? 96 : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
+  const rowH = (r) => r.ribbon ? 34 : r.sala ? 96 : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
   const H = 150 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
   canvas.height = H;
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
@@ -1956,10 +1960,10 @@ function pngOneMeeting(prog, start) {
   rows.forEach((r) => {
     if (r.ribbon) {
       ctx.fillStyle = colors[r.ribbon];
-      if (design === '2') { rr(M, y + 6, inner, 40, 12); ctx.fill(); } else ctx.fillRect(M, y + 6, inner, 40);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 23px ' + pal.font;
-      ctx.fillText(r.ribbon.toUpperCase(), M + 16, y + 27);
-      y += 52; return;
+      if (design === '2') { rr(M, y + 4, inner, 26, 13); ctx.fill(); } else ctx.fillRect(M, y + 4, inner, 26);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px ' + pal.font;
+      ctx.fillText(r.ribbon.toUpperCase(), M + 16, y + 18);
+      y += 34; return;
     }
     ctx.fillStyle = pal.ink; ctx.font = '25px ' + pal.font;
     (r.titleLines || []).forEach((ln, li) => {
