@@ -379,3 +379,98 @@ html[data-design="4"] .stitle,html[data-design="4"] .name-btn{font-family:Georgi
   .ribbon{margin:10px -14px 4px;padding:3.5px 14px;font-size:12px}
   html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
 }
+
+/* v24: visual como los temas elegidos por el usuario (imágenes 2026-12-28).
+   Misma composición en celular, escalada: encabezado apilado, fecha|lectura,
+   Presidente izquierda y canción/oración derecha, bandas delgadas, hora
+   izquierda, parte en columna izquierda, nombres a la derecha, cuadros
+   Sala auxiliar/Auditorio principal mitad y mitad con encabezado de color.
+   Sin deslizar obligatorio y sin cortes en 360/412px. */
+.sheet-head{flex-direction:column;align-items:flex-start;gap:2px;flex-wrap:nowrap}
+.sheet-cong{font-size:23px;white-space:normal}
+.sheet-kind{font-size:15.5px;text-align:left;white-space:normal}
+.sheet-sub{padding:8px 0 0}
+.sheet-sub2{display:flex;justify-content:space-between;gap:14px;flex-wrap:nowrap;padding:4px 0 2px}
+.sheet-apertura{margin-left:auto;text-align:right;white-space:nowrap}
+.sheet-pres{margin-left:0;white-space:nowrap}
+.ribbon-cols{display:none}
+.sala-legend{text-align:right;font-size:11.5px;color:#6b7568;padding:2px 0 0}
+.sala-box{padding:0 0 7px;overflow:hidden;justify-content:flex-start;text-align:left}
+.sala-box-h{flex:1 1 100%;background:#0e6b7a;color:#fff;font-weight:700;font-size:12px;
+  text-align:center;padding:4px 6px;margin:0 0 6px;line-height:1.25}
+.sala-pres-btn{color:#fff !important;border-bottom-color:rgba(255,255,255,.6);font-size:12px;
+  font-weight:700;text-align:center;white-space:normal}
+.sala-box .name-btn{margin-left:10px;text-align:left}
+.sala-box .pair-sep{margin-left:2px}
+.who.main.vida-box{text-align:left}
+html[data-design="2"] .who.main.vida-box,html[data-design="3"] .who.main.vida-box,
+html[data-design="4"] .who.main.vida-box{background:#fdf8ea;border:1.5px solid #d8c58a;
+  border-radius:9px;padding:7px 12px}
+html[data-design="2"] .who.main.vida-box{background:#fff;border-color:#e6e0cd;border-radius:14px;
+  box-shadow:0 3px 10px rgba(30,40,30,.10)}
+html[data-design="3"] .who.main.vida-box{background:#f4faf7;border-color:#0e6b7a;border-radius:6px}
+html[data-design="3"] .sheet-head{margin:-20px -22px 0;padding:16px 22px 12px}
+html[data-design="4"] .sheet{padding-left:34px;
+  background:#fbf4df radial-gradient(circle at 16px 34px,transparent 5px,rgba(201,162,39,.75) 5.5px,transparent 7px);
+  background-size:100% 92px;background-repeat:repeat-y}
+html[data-design="4"] .ribbon{background:transparent !important;opacity:1;margin-left:-12px;
+  padding-left:0;font-family:Georgia,serif;font-size:16px;letter-spacing:.4px}
+html[data-design="4"] .ribbon-tesoros{color:#0e6b7a;border-bottom:1.5px solid #0e6b7a}
+html[data-design="4"] .ribbon-maestros{color:#a87b08;border-bottom:1.5px solid #a87b08}
+html[data-design="4"] .ribbon-vida{color:#9c2b2b;border-bottom:1.5px solid #9c2b2b}
+html[data-design="4"] .ribbon-tareas{color:#5a665e;border-bottom:1.5px solid #5a665e}
+html[data-design="4"] .sala-box-h{background:transparent;color:#0e6b7a;text-align:left;
+  padding:5px 10px 0;margin-bottom:3px;font-family:Georgia,serif}
+html[data-design="4"] .sala-pres-btn{color:#0e6b7a !important;border-bottom-color:#c9a227}
+html[data-design="4"] .sheet-cong{color:#0e4d3a}
+html[data-design="4"] .sheet-fecha{color:#1d2521}
+@media (max-width:760px){
+  main{padding:12px 6px 24px}
+  .sheet-wrap{overflow:visible;margin:12px 0;padding:0}
+  .sheet-wrap .sheet{width:100%;min-width:0;max-width:100%;padding:12px 8px 10px;box-sizing:border-box}
+  html[data-design="4"] .sheet-wrap .sheet{padding-left:26px}
+  html[data-design="3"] .sheet-head{margin:-12px -8px 0;padding:12px 10px 10px}
+  .sheet-cong{font-size:16.5px;line-height:1.2}
+  .sheet-kind{font-size:12.5px}
+  .sheet-sub{font-size:11px;padding-top:6px}
+  .sheet-fecha{white-space:normal;line-height:1.3}
+  .sheet-sub2{font-size:11px;gap:8px}
+  .sheet-pres,.sheet-apertura{white-space:normal;line-height:1.3}
+  .sheet-apertura{flex:0 1 auto}
+  .ribbon{margin:11px -8px 5px;padding:3.5px 8px;font-size:11.5px;letter-spacing:.5px}
+  html[data-design="2"] .ribbon{margin-left:0;margin-right:0}
+  html[data-design="4"] .ribbon{margin-left:-18px;font-size:13px}
+  .srow{display:grid;grid-template-columns:29px minmax(0,1fr) minmax(0,1.58fr);
+    gap:5px;padding:6px 0;align-items:center}
+  .stime{font-size:10.5px;padding-top:0;white-space:nowrap}
+  .stitle,.sala-title,.vida-row .stitle{font-size:11.5px;line-height:1.32;min-width:0;overflow-wrap:break-word}
+  .smins{font-size:10.5px}
+  .sala-boxes{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-left:0;min-width:0}
+  .sala-box{min-width:0;padding:0 0 6px}
+  .sala-box-h{font-size:8.8px;padding:3px 3px;margin-bottom:5px;overflow-wrap:break-word}
+  .sala-pres-btn{font-size:8.8px}
+  .sala-box .name-btn{margin-left:6px;font-size:11.5px;line-height:1.3;white-space:normal;
+    overflow-wrap:break-word;text-align:left}
+  .who.aux{display:none}
+  .who.main,.vida-row .who.main{margin-left:0;min-width:0;text-align:right}
+  .who.main .name-btn{font-size:11.5px;line-height:1.3;white-space:normal;overflow-wrap:break-word}
+  .who.main.vida-box{font-size:11.5px;line-height:1.3;overflow-wrap:break-word}
+  html[data-design="2"] .who.main.vida-box,html[data-design="3"] .who.main.vida-box,
+  html[data-design="4"] .who.main.vida-box{padding:6px 8px}
+  html[data-design="2"] .srow{padding:6px}
+  .sala-legend{font-size:10px}
+  .pres-name{font-size:11.5px}
+}
+@media print{
+  .sheet-head{flex-direction:column}
+  .sheet-cong{font-size:21px}
+  .sheet-kind{font-size:14px}
+  .ribbon-cols{display:none}
+  .sala-box-h{font-size:11px;padding:3px 6px}
+  .sala-pres-btn{font-size:11px}
+  html[data-design="2"] .who.main.vida-box,html[data-design="3"] .who.main.vida-box,
+  html[data-design="4"] .who.main.vida-box{padding:5px 10px}
+  html[data-design="3"] .sheet-head{margin:-10px -14px 0;padding:12px 14px 10px}
+  html[data-design="4"] .sheet{padding-left:30px}
+  html[data-design="4"] .ribbon{margin-left:-16px}
+}

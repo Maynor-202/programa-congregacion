@@ -1478,7 +1478,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v23';
+const VERSION = 'v24';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1593,11 +1593,16 @@ function sheetHTML(prog, withTasks) {
   let mins = (() => { const p = startTime().split(':'); return (+p[0] || 19) * 60 + (+p[1] || 30); })();
   let body = '';
   let lastSec = '';
-  prog.parts.forEach((part) => {
+  let apertura = null;
+  let skipNext = false;
+  const presName0 = presidente ? slotName(presidente, 'personId') : '';
+  prog.parts.forEach((part, idx) => {
+    if (skipNext) { skipNext = false; mins += part.minutes || 0; return; }
     if (prog.template === 'vida' && part.section === 'Tareas técnicas') return;
     if (/^presidente/i.test(part.title)) return;
     if (autoKind(prog, part) === 'estudio-lector') { mins += part.minutes || 0; return; }
     if (part.section !== lastSec) {
+      if (lastSec === 'Seamos mejores maestros') body += '<div class="sala-legend">Estudiante / Ayudante</div>';
       lastSec = part.section;
       if (RIBBON[part.section]) {
         body += '<div class="ribbon ' + RIBBON[part.section] + '"><span>' + esc(part.section.toUpperCase()) + '</span>' +
@@ -1607,19 +1612,25 @@ function sheetHTML(prog, withTasks) {
     }
     const time = fmtClock(mins);
     mins += part.minutes || 0;
+    if (part.section === 'Apertura') {
+      if (/cancion/.test(normName(part.title)) && /oracion/.test(normName(part.title)))
+        apertura = time + '  ' + part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : '') + (presName0 ? ' · ' + presName0 : '');
+      return;
+    }
     const isSong = /cancion/i.test(normName(part.title));
     let who = '';
     if (isSalaPart(part)) {
       const firstSala = !body.includes('sala-boxes');
       who = '<span class="sala-boxes">' +
-        '<span class="sala-box aux-box"><span class="sala-box-h">Sala auxiliar</span>' +
+        '<span class="sala-box aux-box"><span class="sala-box-h">Sala auxiliar' +
         (firstSala && prog.template === 'vida'
-          ? '<span class="sala-pres">Presidente: <button type="button" class="name-btn' + (consName ? '' : ' empty') + (consName && repeatBadge(prog, entryKey(cons.personId, cons.freeName)) ? ' rep' : '') + '" data-consejero="' + prog.id + '">' + esc(consName || 'Tocar para asignar') + (consName ? repeatBadge(prog, entryKey(cons.personId, cons.freeName)) : '') + '</button></span>' : '') +
+          ? ' · Presidente: <button type="button" class="name-btn sala-pres-btn' + (consName ? '' : ' empty') + (consName && repeatBadge(prog, entryKey(cons.personId, cons.freeName)) ? ' rep' : '') + '" data-consejero="' + prog.id + '">' + esc(consName || 'Tocar para asignar') + (consName ? repeatBadge(prog, entryKey(cons.personId, cons.freeName)) : '') + '</button>' : '') +
+        '</span>' +
         pairBtns(prog, part, 'auxPersonId', 'auxAssistantId') + '</span>' +
         '<span class="sala-box main-box"><span class="sala-box-h">Auditorio principal</span>' +
         pairBtns(prog, part, 'personId', 'assistantId') + '</span></span>';
       body += '<div class="srow sala-row"><span class="stime">' + time + '</span>' +
-        '<span class="stitle sala-title">• ' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
+        '<span class="stitle sala-title">' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
         (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
       return;
     } else if (isPresidentTied(prog, part)) {
@@ -1628,14 +1639,23 @@ function sheetHTML(prog, withTasks) {
     } else if (!isSong) {
       if (autoKind(prog, part) === 'estudio-conductor') {
         const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
-        who = '<span class="who aux"></span><span class="who main estudio-pair">' + nameBtn(prog, part, 'personId') +
-          (lector ? '<span class="pair-sep">/</span>' + nameBtn(prog, lector, 'personId', 'Lector') : '') + '</span>';
+        who = '<span class="who aux"></span><span class="who main estudio-pair vida-box">Conductor: ' + nameBtn(prog, part, 'personId') +
+          (lector ? '<span class="pair-sep">/</span> Lector: ' + nameBtn(prog, lector, 'personId', 'Lector') : '') + '</span>';
       } else {
         who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
       }
     }
-    body += '<div class="srow' + (part.section === 'Nuestra vida cristiana' ? ' vida-row' : '') + (isSong ? ' song-row' : '') + '"><span class="stime">' + time + '</span>' +
-      '<span class="stitle">• ' + esc(autoKind(prog, part) === 'estudio-conductor' ? 'Estudio bíblico de la congregación' : part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
+    let rowTitle = autoKind(prog, part) === 'estudio-conductor' ? 'Estudio bíblico de la congregación' : part.title;
+    let rowMins = part.minutes;
+    const nextPart = prog.parts[idx + 1];
+    if (/palabras de conclusion/.test(normName(part.title)) && nextPart && /cancion/.test(normName(nextPart.title)) && /oracion/.test(normName(nextPart.title))) {
+      rowTitle = nextPart.title.replace(/ y oración.*$/i, '') + ' · Conclusión y oración';
+      rowMins = (part.minutes || 0) + (nextPart.minutes || 0);
+      skipNext = true;
+    }
+    if (part.section === 'Nuestra vida cristiana' || part.section === 'Cierre') who = who.replace('who main', 'who main vida-box');
+    body += '<div class="srow' + (part.section === 'Nuestra vida cristiana' || part.section === 'Cierre' ? ' vida-row' : '') + (isSong ? ' song-row' : '') + '"><span class="stime">' + time + '</span>' +
+      '<span class="stitle">' + esc(rowTitle) + (rowMins ? ' <span class="smins">(' + rowMins + ' mins.)</span>' : '') +
       (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
   });
   const tasksHTML = withTasks && prog.template === 'finde' && ((prog.tasks || []).length || (prog.cleaning || []).length)
@@ -1644,8 +1664,9 @@ function sheetHTML(prog, withTasks) {
   return '<div class="sheet-wrap"><article class="sheet">' +
     '<div class="sheet-head"><span class="sheet-cong">' + esc(congName()) + '</span>' +
     '<span class="sheet-kind">' + (prog.template === 'finde' ? 'Programa para la reunión de fin de semana' : 'Programa para la reunión de entre semana') + '</span></div>' +
-    '<div class="sheet-sub"><span class="sheet-fecha">' + esc(fecha) + (prog.reading ? ' | ' + esc(prog.reading.toUpperCase()) : '') + '</span>' +
-    '<span class="sheet-pres">Presidente: ' + (presidente ? nameBtn(prog, presidente, 'personId') : '') + '</span></div>' +
+    '<div class="sheet-sub"><span class="sheet-fecha">' + esc(fecha) + (prog.reading ? ' | ' + esc(prog.reading.toUpperCase()) : '') + '</span></div>' +
+    '<div class="sheet-sub2"><span class="sheet-pres">Presidente: ' + (presidente ? nameBtn(prog, presidente, 'personId') : '') + '</span>' +
+    (apertura ? '<span class="sheet-apertura">' + esc(apertura) + '</span>' : '') + '</div>' +
     repeatBannerHTML(prog) +
     body + tasksHTML + '</article></div>';
 }
@@ -1898,24 +1919,43 @@ function pngOneMeeting(prog, start) {
   const pair = (part, m, a) => [slotName(part, m), autoKind(prog, part) === 'maestros' ? slotName(part, a) : ''].filter(Boolean).join(' / ');
   const rows = [];
   let sec = '';
-  prog.parts.forEach((part) => {
+  let apertura = '';
+  let mins = (() => { const q = startTime().split(':'); return (+q[0] || 19) * 60 + (+q[1] || 30); })();
+  let skipNext = false;
+  prog.parts.forEach((part, idx) => {
+    if (skipNext) { skipNext = false; mins += part.minutes || 0; return; }
     if (prog.template === 'vida' && part.section === 'Tareas técnicas') return;
     if (/^presidente/i.test(part.title)) return;
-    if (autoKind(prog, part) === 'estudio-lector') return;
-    if (part.section !== sec) { sec = part.section; if (colors[sec]) rows.push({ ribbon: sec }); }
+    if (autoKind(prog, part) === 'estudio-lector') { mins += part.minutes || 0; return; }
+    const time = fmtClock(mins); mins += part.minutes || 0;
+    if (part.section === 'Apertura') {
+      if (/cancion/.test(normName(part.title)) && /oracion/.test(normName(part.title)))
+        apertura = time + '  ' + part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : '') + (presName ? ' · ' + presName : '');
+      return;
+    }
+    if (part.section !== sec) {
+      if (sec === 'Seamos mejores maestros') rows.push({ legend: true });
+      sec = part.section; if (colors[sec]) rows.push({ ribbon: sec });
+    }
     if (isSalaPart(part)) {
       const firstSala = !rows.some((r) => r.sala);
-      rows.push({ title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
+      rows.push({ time, title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
         aux: pair(part, 'auxPersonId', 'auxAssistantId'), main: pair(part, 'personId', 'assistantId'), sala: true,
         auxPres: firstSala && prog.template === 'vida' ? taskName(prog.consejeroTask || {}) : '' });
     } else if (autoKind(prog, part) === 'estudio-conductor') {
       const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
-      rows.push({ title: 'Estudio bíblico de la congregación' + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
-        who: [slotName(part, 'personId'), lector ? slotName(lector, 'personId') : ''].filter(Boolean).join(' / ') });
+      rows.push({ time, vida: true, title: 'Estudio bíblico de la congregación' + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
+        who: 'Conductor: ' + slotName(part, 'personId') + (lector && slotName(lector, 'personId') ? ' / Lector: ' + slotName(lector, 'personId') : '') });
     } else if (isPresidentTied(prog, part)) {
-      rows.push({ title: part.title, who: presName });
+      let title = part.title, mm = part.minutes;
+      const nx = prog.parts[idx + 1];
+      if (/palabras de conclusion/.test(normName(part.title)) && nx && /cancion/.test(normName(nx.title)) && /oracion/.test(normName(nx.title))) {
+        title = nx.title.replace(/ y oración.*$/i, '') + ' · Conclusión y oración';
+        mm = (part.minutes || 0) + (nx.minutes || 0); skipNext = true;
+      }
+      rows.push({ time, vida: part.section === 'Cierre', title: title + (mm ? ' (' + mm + ' mins.)' : ''), who: presName });
     } else {
-      rows.push({ title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''), who: pair(part, 'personId', 'assistantId') });
+      rows.push({ time, vida: part.section === 'Nuestra vida cristiana', title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''), who: pair(part, 'personId', 'assistantId') });
     }
   });
   const W = 1240, M = 44, inner = W - M * 2;
@@ -1932,9 +1972,9 @@ function pngOneMeeting(prog, start) {
     if (cur) lines.push(cur);
     return lines.slice(0, 2);
   };
-  rows.forEach((r) => { if (!r.ribbon) r.titleLines = wrap('• ' + r.title, r.sala ? 420 : 640, '25px ' + pal.font); });
-  const rowH = (r) => r.ribbon ? 34 : r.sala ? 96 : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
-  const H = 150 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
+  rows.forEach((r) => { if (!r.ribbon && !r.legend) r.titleLines = wrap(r.title, r.sala ? 380 : 600, '25px ' + pal.font); });
+  const rowH = (r) => r.ribbon ? 34 : r.legend ? 26 : r.sala ? 104 : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
+  const H = 196 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
   canvas.height = H;
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
   ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
@@ -1942,16 +1982,24 @@ function pngOneMeeting(prog, start) {
   ctx.strokeStyle = pal.border; ctx.lineWidth = design === '4' ? 4 : 2; ctx.stroke();
   ctx.textBaseline = 'middle';
   /* Encabezado */
-  if (design === '3' || design === '4') { ctx.fillStyle = pal.head; rr(18, 18, W - 36, 104, 12); ctx.fill(); ctx.fillRect(18, 92, W - 36, 30); }
-  ctx.fillStyle = (design === '3' || design === '4') ? pal.headInk : pal.head;
-  ctx.font = 'bold 34px ' + pal.font;
-  ctx.fillText(congName().toUpperCase(), M, 58);
-  ctx.font = '600 24px ' + pal.font; ctx.textAlign = 'right';
-  ctx.fillText(prog.template === 'finde' ? 'Fin de semana' : 'Vida y Ministerio', W - M, 58);
-  ctx.textAlign = 'left'; ctx.font = '600 23px ' + pal.font;
-  ctx.fillText(shortWeekLabel(start) + (prog.reading ? '  |  ' + prog.reading.toUpperCase() : ''), M, 102);
-  ctx.textAlign = 'right'; ctx.fillText('Presidente: ' + (presName || '—'), W - M, 102); ctx.textAlign = 'left';
-  let y = 150;
+  if (design === '3') { ctx.fillStyle = pal.head; rr(18, 18, W - 36, 150, 12); ctx.fill(); ctx.fillRect(18, 130, W - 36, 38);
+    ctx.fillStyle = '#b8860b'; ctx.fillRect(18, 164, W - 36, 4); }
+  if (design === '4') { ctx.fillStyle = '#c9a227';
+    for (let ry = 70; ry < H - 40; ry += 92) { ctx.beginPath(); ctx.arc(34, ry, 7, 0, 7); ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; ctx.stroke(); } }
+  ctx.fillStyle = design === '3' ? pal.headInk : pal.head;
+  ctx.font = 'bold 36px ' + pal.font;
+  ctx.fillText(congName().toUpperCase(), M + (design === '4' ? 22 : 0), 58);
+  ctx.font = 'bold 25px ' + pal.font;
+  ctx.fillText(prog.template === 'finde' ? 'Programa para la reunión de fin de semana' : 'Programa para la reunión de entre semana', M + (design === '4' ? 22 : 0), 94);
+  ctx.strokeStyle = design === '3' ? '#b8860b' : '#24302a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(M, 118); ctx.lineTo(W - M, 118); ctx.stroke();
+  ctx.fillStyle = design === '3' ? pal.headInk : pal.ink;
+  ctx.font = 'bold 23px ' + pal.font;
+  ctx.fillText((shortWeekLabel(start).replace('Semana del ', '') + (prog.reading ? '  |  ' + prog.reading.toUpperCase() : '')).toUpperCase(), M, 142);
+  ctx.font = '23px ' + pal.font;
+  ctx.fillText('Presidente:  ' + (presName || '—'), M, 176);
+  if (apertura) { ctx.textAlign = 'right'; ctx.fillText(apertura, W - M, 176); ctx.textAlign = 'left'; }
+  let y = 196;
   const fit = (txt, maxW, font) => { const t = String(txt || '—');
     const m = font.match(/(\d+(?:\.\d+)?)px/); let size = m ? parseFloat(m[1]) : 23;
     ctx.font = font;
@@ -1959,29 +2007,59 @@ function pngOneMeeting(prog, start) {
     return t; };
   rows.forEach((r) => {
     if (r.ribbon) {
-      ctx.fillStyle = colors[r.ribbon];
-      if (design === '2') { rr(M, y + 4, inner, 26, 13); ctx.fill(); } else ctx.fillRect(M, y + 4, inner, 26);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px ' + pal.font;
-      ctx.fillText(r.ribbon.toUpperCase(), M + 16, y + 18);
+      if (design === '4') {
+        ctx.fillStyle = colors[r.ribbon]; ctx.font = 'bold 24px ' + pal.font;
+        ctx.fillText(r.ribbon.toUpperCase(), M + 22, y + 18);
+        ctx.strokeStyle = colors[r.ribbon]; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(M + 22, y + 32); ctx.lineTo(W - M, y + 32); ctx.stroke();
+      } else {
+        ctx.fillStyle = colors[r.ribbon];
+        if (design === '2') { rr(M, y + 4, inner, 26, 13); ctx.fill(); } else ctx.fillRect(M - 26, y + 4, inner + 52, 26);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 18px ' + pal.font;
+        ctx.fillText(r.ribbon.toUpperCase(), M + (design === '2' ? 16 : 0), y + 18);
+      }
       y += 34; return;
     }
+    if (r.legend) {
+      ctx.fillStyle = '#6b7568'; ctx.font = '18px ' + pal.font; ctx.textAlign = 'right';
+      ctx.fillText('Estudiante / Ayudante', W - M, y + 13); ctx.textAlign = 'left';
+      y += 26; return;
+    }
+    ctx.fillStyle = '#5a665e'; ctx.font = '20px ' + pal.font;
+    ctx.fillText(r.time || '', M + (design === '4' ? 22 : 0), y + (r.sala ? 40 : 24));
     ctx.fillStyle = pal.ink; ctx.font = '25px ' + pal.font;
     (r.titleLines || []).forEach((ln, li) => {
-      ctx.fillText(ln, M + 6, y + (r.sala ? 34 + li * 28 : 24 + li * 30));
+      ctx.fillText(ln, M + 78, y + (r.sala ? 40 + li * 28 : 24 + li * 30));
     });
     if (r.sala) {
-      const bw = (inner - 470) / 2, bx = M + 452;
-      [['SALA AUXILIAR', r.aux, bx], ['AUDITORIO PRINCIPAL', r.main, bx + bw + 18]].forEach(([h, who, x]) => {
-        ctx.fillStyle = pal.box; rr(x, y + 8, bw, 76, 12); ctx.fill();
-        ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#5a665e';
-        ctx.fillText(fit(h + (h === 'SALA AUXILIAR' && r.auxPres ? ' · Presidente: ' + r.auxPres : ''), bw - 28, 'bold 16px sans-serif'), x + 14, y + 26);
-        ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
-        ctx.fillText(fit(who, bw - 28, 'bold 23px ' + pal.font), x + bw - 14, y + 58); ctx.textAlign = 'left';
+      const bw = (inner - 500) / 2, bx = M + 482;
+      [['Sala auxiliar', r.aux, bx], ['Auditorio principal', r.main, bx + bw + 18]].forEach(([h, who, x]) => {
+        ctx.fillStyle = pal.box; rr(x, y + 6, bw, 88, 10); ctx.fill();
+        ctx.strokeStyle = design === '4' ? pal.boxLine : '#0e6b7a'; ctx.lineWidth = 2; ctx.stroke();
+        const head = h + (h === 'Sala auxiliar' && r.auxPres ? ' · Presidente: ' + r.auxPres : '');
+        if (design === '4') {
+          ctx.fillStyle = '#0e6b7a';
+          ctx.fillText(fit(head, bw - 24, 'bold 19px ' + pal.font), x + 12, y + 24);
+        } else {
+          ctx.fillStyle = '#0e6b7a'; rr(x, y + 6, bw, 30, 10); ctx.fill(); ctx.fillRect(x, y + 24, bw, 12);
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+          ctx.fillText(fit(head, bw - 20, 'bold 18px sans-serif'), x + bw / 2, y + 22); ctx.textAlign = 'left';
+        }
+        ctx.fillStyle = '#14532d';
+        wrap(who || '—', bw - 24, '600 22px ' + pal.font).forEach((ln, li) =>
+          ctx.fillText(ln, x + 12, y + 58 + li * 26));
       });
     } else if (r.who) {
-      ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
-      ctx.fillText(fit(r.who, 430, 'bold 24px ' + pal.font), W - M - 6, y + 23); ctx.textAlign = 'left';
+      if (r.vida && design !== '1') {
+        const bx = M + 482, bw = inner - 482;
+        ctx.fillStyle = pal.box; rr(bx, y + 6, bw, Math.max(40, rowH(r) - 12), 10); ctx.fill();
+        ctx.strokeStyle = pal.boxLine; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#14532d';
+        ctx.fillText(fit(r.who, bw - 24, '600 23px ' + pal.font), bx + 12, y + 26);
+      } else {
+        ctx.fillStyle = '#14532d'; ctx.textAlign = 'right';
+        ctx.fillText(fit(r.who, 430, '600 24px ' + pal.font), W - M - 6, y + 23); ctx.textAlign = 'left';
+      }
     }
     ctx.strokeStyle = design === '4' ? '#e3d3a3' : '#eee7d2'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(M, y + rowH(r) - 2); ctx.lineTo(W - M, y + rowH(r) - 2); ctx.stroke();
