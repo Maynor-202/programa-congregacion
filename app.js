@@ -1681,7 +1681,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v48';
+const VERSION = 'v50';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1922,22 +1922,21 @@ function publisherRowHTML(p) {
     '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
     (dbEditId === p.id
       ? '<div class="db-editor db-editor-float" role="dialog" aria-label="Modificar publicador">' +
-        '<div class="db-editor-head"><strong>Modificar · ' + esc(p.name) + '</strong>' +
+        '<div class="db-editor-head"><div class="db-window-title"><strong>Modificar</strong><small>' + esc(p.name) + ' · Categoría única</small></div>' +
         '<button type="button" class="db-editor-x" data-db-edit-close aria-label="Cerrar">×</button></div>' +
         '<div class="db-editor-body">' +
         '<label class="field"><span>Nombre</span><input type="text" data-db-name="' + p.id + '" value="' + esc(p.name) + '"></label>' +
-        '<div class="field"><span>Categoría (una sola)</span><div class="cat-float">' +
+        '<div class="field"><span class="field-head"><span>Categoría</span><small>una sola</small></span><div class="cat-float">' +
         DEFAULT_CATEGORIES.map((c) => '<button type="button" class="cat-float-opt' + (!servicioDe(p) && p.category === c ? ' active' : '') +
-          '" data-db-catbtn="' + p.id + ':' + esc(c) + '">' + esc(catLabel(c)) +
+          '" data-db-catbtn="' + p.id + ':' + esc(c) + '"><span class="cat-float-radio"></span><span class="cat-float-label">' + esc(catLabel(c)) + '</span>' +
           (!servicioDe(p) && p.category === c ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
         SERVICIOS.filter((sv) => sv.id).map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
-          '" data-db-servicio="' + p.id + ':' + sv.id + '">' + esc(sv.label) +
+          '" data-db-servicio="' + p.id + ':' + sv.id + '"><span class="cat-float-radio"></span><span class="cat-float-label">' + esc(sv.label) + '</span>' +
           (servicioDe(p) === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
         '</div></div>' +
         '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
           '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
         '<div class="field"><span>¿Qué asignaciones puede hacer?</span>' +
-        '<p class="hint">Solo salen las asignaciones de su categoría. Marca las que sí puede hacer y desmarca las que no; la lista se desliza hacia arriba y hacia abajo y la asignación automática lo respeta.</p>' +
         '<div class="puede-lista">' + ASIGNACIONES_PUEDE.map((g) => {
           const items = g.items.filter(([aid]) => puedeMarcar(p, aid));
           return items.length ? '<div class="puede-grupo">' + esc(g.grupo) + '</div>' + items.map(([aid, label]) =>
@@ -1946,7 +1945,7 @@ function publisherRowHTML(p) {
             (puedeDar(p, aid) ? ' checked' : '') + '> ' +
             '<span>' + esc(label) + '</span></label>').join('') : '';
         }).join('') + '</div></div>' +
-        '<p class="hint">Los cambios se guardan solos en este teléfono. Arrastra la ventana por la cinta de arriba a cualquier lado.</p></div></div>'
+'</div></div>'
       : '');
 }
 function groupPageHTML(g) {
@@ -1960,21 +1959,22 @@ function groupPageHTML(g) {
     '<div class="card"><h3>Publicadores del ' + titulo + ' (' + members.length + ')</h3>' +
     '<p class="hint">Toca un nombre para modificarlo. Los cambios se guardan solos.</p>' +
     (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
-    '<button type="button" class="btn btn-primary db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
+    '<button type="button" class="db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
     (dbAddOpen
       ? '<div class="db-add-float" role="dialog" aria-label="Agregar publicador">' +
-        '<div class="db-add-head"><strong>Agregar publicador · ' + titulo + '</strong>' +
+        '<div class="db-add-head"><div class="db-window-title"><strong>Agregar publicador</strong><small>' + titulo + ' · Categoría única</small></div>' +
         '<button type="button" class="db-add-x" data-act="db-add-close" aria-label="Cerrar">×</button></div>' +
-        '<div class="db-add-body"><input id="dbNewName" type="text" placeholder="Nombre nuevo" value="' + esc(dbNewNameVal) + '">' +
-    '<div class="field"><span>Categoría (una sola)</span><div class="cat-float">' +
+        '<div class="db-add-body"><label class="field"><span>Nombre</span><input id="dbNewName" type="text" placeholder="Nombre nuevo" value="' + esc(dbNewNameVal) + '"></label>' +
+    '<div class="field"><span class="field-head"><span>Categoría</span><small>una sola</small></span><div class="cat-float">' +
     DEFAULT_CATEGORIES.map((c) => '<button type="button" class="cat-float-opt' + (dbNewSel === c ? ' active' : '') +
-      '" data-db-newcat="' + esc(c) + '">' + esc(catLabel(c)) +
+      '" data-db-newcat="' + esc(c) + '"><span class="cat-float-radio"></span><span class="cat-float-label">' + esc(catLabel(c)) + '</span>' +
       (dbNewSel === c ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
     SERVICIOS.filter((sv) => sv.id).map((sv) => '<button type="button" class="cat-float-opt' + (dbNewSel === sv.id ? ' active' : '') +
-      '" data-db-newcat="' + sv.id + '">' + esc(sv.label) +
+      '" data-db-newcat="' + sv.id + '"><span class="cat-float-radio"></span><span class="cat-float-label">' + esc(sv.label) + '</span>' +
       (dbNewSel === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
-    '</div><p class="hint">La lista se desliza hacia arriba y hacia abajo. Si es Pre. Reg., Pre. Aux., Ms. o Pre. Especial, toca primero Anciano, Siervo ministerial, Publicador o Publicadora según corresponda y después su categoría de servicio. Arrastra la ventana por la cinta de arriba a cualquier lado.</p></div>' +
-    '<button type="button" class="btn btn-primary" data-act="db-add" data-group="' + (g || '') + '">Agregar al ' + titulo + '</button></div></div>'
+    '</div></div>' +
+    '<div class="db-window-actions"><button type="button" class="db-add-cancel" data-act="db-add-close">Cancelar</button>' +
+    '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
       : '') + '</div>';
 }
 function mechanicalHTML() {

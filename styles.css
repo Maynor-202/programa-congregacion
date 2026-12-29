@@ -769,3 +769,79 @@ html[data-mode="oscuro"] .db-add-new{background:linear-gradient(180deg,#24382f,#
 .db-add-body .btn-primary{width:100%}
 html[data-mode="oscuro"] .db-add-body{background:linear-gradient(180deg,#24382f,#1d2b23)}
 html[data-mode="oscuro"] .db-add-float{border-color:#4d7a5f}
+
+/* v49 ventana flotante profesional fina: compacta, sin botones grandes */
+.db-add-float,.db-editor-float{width:min(88vw,340px);max-height:78vh;border:1px solid #d8ddd9;border-radius:12px;box-shadow:0 8px 28px rgba(20,30,25,.20);background:#fbfbf9}
+.db-add-head,.db-editor-head{background:#33413a;border-bottom:1px solid #26322c;padding:9px 12px;font-size:13.5px;font-weight:600;letter-spacing:.01em}
+.db-add-head strong,.db-editor-head strong{font-weight:600}
+.db-add-x,.db-editor-x{font-size:19px;padding:0 1px;opacity:.85}
+.db-add-body,.db-editor-body{background:#fbfbf9;padding:10px 12px 12px;gap:8px}
+.db-add-body .field,.db-editor-body .field{margin:6px 0}
+.db-add-body .field>span,.db-editor-body .field>span{display:block;font-size:12px;font-weight:600;color:#6b756f;margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.db-add-body input,.db-editor-body input,.db-editor-body select{border:1px solid #d3d9d4;border-radius:8px;background:#fff;box-shadow:none;padding:8px 10px;font-size:14.5px;min-height:0}
+.cat-float{background:#fff;border:1px solid #dde2de;border-radius:9px;box-shadow:none;padding:2px;max-height:248px}
+.db-add-body .cat-float{max-height:248px}
+.cat-float-opt{border:0;border-bottom:1px solid #eef0ee;border-radius:0;padding:7px 9px;margin:0;font-size:14px;min-height:34px;color:#26322c}
+.cat-float-opt:last-child{border-bottom:0}
+.cat-float-opt.active{background:#edf3ef;border-color:transparent;color:#14532d;font-weight:700;box-shadow:none}
+.cat-float-check{width:auto;height:auto;background:none;color:#177245;font-size:14px;font-weight:800}
+.puede-lista{background:#fff;border:1px solid #dde2de;border-radius:9px;box-shadow:none;max-height:210px;padding:2px 0}
+.puede-grupo{font-size:11px;padding:7px 10px 2px;color:#7a847e}
+.puede-opt{padding:6px 10px;margin:0;border-top:1px solid #eef0ee;border-radius:0;font-size:13.5px;gap:8px}
+.puede-opt input{width:16px;height:16px}
+.db-add-open-btn{display:inline-block;background:none;border:0;color:#177245;font:inherit;font-size:14px;font-weight:700;padding:8px 2px;margin-top:6px;cursor:pointer}
+.db-add-submit{align-self:flex-end;background:#177245;border:0;color:#fff;border-radius:8px;padding:8px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:0}
+html[data-mode="oscuro"] .db-add-float,html[data-mode="oscuro"] .db-editor-float{border-color:#3a4740;background:#202823}
+html[data-mode="oscuro"] .db-add-body,html[data-mode="oscuro"] .db-editor-body{background:#202823}
+html[data-mode="oscuro"] .cat-float,html[data-mode="oscuro"] .puede-lista{background:#262f2a;border-color:#3a4740}
+html[data-mode="oscuro"] .cat-float-opt{color:#e6ece8;border-bottom-color:#333f38}
+html[data-mode="oscuro"] .cat-float-opt.active{background:#2c3d33;color:#bfe6cf}
+html[data-mode="oscuro"] .db-add-body input,html[data-mode="oscuro"] .db-editor-body input,html[data-mode="oscuro"] .db-editor-body select{background:#262f2a;border-color:#3a4740;color:#e6ece8}
+
+/* v50 ventana profesional segunda opción: blanco y azul grisáceo */
+.db-add-float,.db-editor-float{width:min(90vw,360px);max-height:84vh;background:#fff;border:1px solid #d7e0ea;border-top:4px solid #2456e6;border-radius:18px;box-shadow:0 18px 44px rgba(31,52,82,.24);color:#24384f}
+.db-add-head,.db-editor-head{position:relative;background:#fff;border-bottom:1px solid #e3eaf2;padding:18px 18px 12px;align-items:flex-start}
+.db-add-head::before,.db-editor-head::before{content:"";position:absolute;top:7px;left:50%;transform:translateX(-50%);width:42px;height:4px;border-radius:99px;background:#c7d3e1}
+.db-window-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.db-add-head .db-window-title strong,.db-editor-head .db-window-title strong{color:#10233b;font-size:20px;line-height:1.15;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+.db-window-title small{color:#6b7c8f;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.db-add-x,.db-editor-x{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#eef3f8;color:#31465e;font-size:20px;opacity:1}
+.db-add-body,.db-editor-body{background:#fff;padding:14px 18px 18px;gap:10px}
+.db-add-body .field,.db-editor-body .field{margin:5px 0}
+.db-add-body .field>span,.db-editor-body .field>span{font-size:14px;font-weight:700;color:#24384f;text-transform:none;letter-spacing:0;margin:0 0 6px}
+.db-add-body .field>span.field-head,.db-editor-body .field>span.field-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.field-head small{color:#71839a;font-size:12.5px;font-weight:500}
+.db-add-body input,.db-editor-body input,.db-editor-body select{box-sizing:border-box;width:100%;border:1px solid #cbd8e6;border-radius:10px;background:#f8fafc;color:#24384f;padding:10px 12px;font-size:15px;box-shadow:none}
+.db-add-body input::placeholder{color:#8a9aaf}
+.db-add-body input:focus,.db-editor-body input:focus,.db-editor-body select:focus{outline:2px solid #b9cdf5;border-color:#7ea2e8}
+.cat-float{background:#fff;border:1px solid #d7e0ea;border-radius:12px;padding:5px;max-height:320px;box-shadow:none}
+.db-add-body .cat-float{max-height:320px}
+.cat-float-opt{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;border:0;border-bottom:1px solid #edf2f7;border-radius:8px;padding:8px 10px;margin:0;min-height:38px;background:#fff;color:#31465e;font-size:15px;text-align:left;cursor:pointer}
+.cat-float-opt:last-child{border-bottom:0}
+.cat-float-radio{position:relative;flex:0 0 auto;width:17px;height:17px;border:1.5px solid #b8c7d8;border-radius:50%;box-sizing:border-box}
+.cat-float-label{min-width:0}
+.cat-float-opt.active{background:#dbeafe;color:#1746b5;font-weight:800;box-shadow:none}
+.cat-float-opt.active .cat-float-radio{border-color:#2456e6}
+.cat-float-opt.active .cat-float-radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#2456e6}
+.cat-float-check{margin-left:auto;width:auto;height:auto;background:none;color:#2456e6;font-size:17px;font-weight:900}
+.puede-lista{background:#fff;border:1px solid #d7e0ea;border-radius:12px;max-height:220px;padding:3px 0;box-shadow:none}
+.puede-grupo{color:#71839a;font-size:11px;padding:8px 11px 2px}
+.puede-opt{border-top:1px solid #edf2f7;color:#31465e;padding:7px 11px;font-size:14px}
+.puede-opt input{accent-color:#2456e6}
+.db-window-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.db-add-cancel{background:#fff;border:1px solid #cbd8e6;color:#425a72;border-radius:99px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.db-add-submit{align-self:auto;background:#1746b5;border:0;color:#fff;border-radius:99px;padding:8px 18px;font-size:14px;font-weight:800}
+.db-add-open-btn{color:#1746b5}
+html[data-mode="oscuro"] .db-add-float,html[data-mode="oscuro"] .db-editor-float{background:#162231;border-color:#2b3d55;border-top-color:#5b83e8;color:#dbe6f3}
+html[data-mode="oscuro"] .db-add-head,html[data-mode="oscuro"] .db-editor-head{background:#162231;border-bottom-color:#2b3d55}
+html[data-mode="oscuro"] .db-add-head .db-window-title strong,html[data-mode="oscuro"] .db-editor-head .db-window-title strong{color:#f2f7fc}
+html[data-mode="oscuro"] .db-window-title small,html[data-mode="oscuro"] .field-head small{color:#9db0c5}
+html[data-mode="oscuro"] .db-add-x,html[data-mode="oscuro"] .db-editor-x{background:#22344a;color:#dbe6f3}
+html[data-mode="oscuro"] .db-add-body,html[data-mode="oscuro"] .db-editor-body{background:#162231}
+html[data-mode="oscuro"] .db-add-body .field>span,html[data-mode="oscuro"] .db-editor-body .field>span{color:#dbe6f3}
+html[data-mode="oscuro"] .db-add-body input,html[data-mode="oscuro"] .db-editor-body input,html[data-mode="oscuro"] .db-editor-body select{background:#1b2a3d;border-color:#344a66;color:#eef5fc}
+html[data-mode="oscuro"] .cat-float,html[data-mode="oscuro"] .puede-lista{background:#182738;border-color:#2b3d55}
+html[data-mode="oscuro"] .cat-float-opt{background:#182738;color:#dbe6f3;border-bottom-color:#263a52}
+html[data-mode="oscuro"] .cat-float-opt.active{background:#1d3a66;color:#cfe0ff}
+html[data-mode="oscuro"] .puede-opt{color:#dbe6f3;border-top-color:#263a52}
+html[data-mode="oscuro"] .db-add-cancel{background:#162231;border-color:#344a66;color:#c7d6e8}
