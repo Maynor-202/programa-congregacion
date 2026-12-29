@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v78';
+const VERSION = 'v79';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -1918,10 +1918,8 @@ function groupsHTML() {
     (sin ? '<button type="button" class="group-btn" data-group-open="0"><span>● Sin grupo</span><small>' + sin + ' publicadores ›</small></button>' : '') + '</div>';
 }
 function publisherRowHTML(p, num) {
-  const rol = p.category === 'Ancianos' ? 'Anciano' : (p.category === 'Siervos ministeriales' ? 'Siervo ms' : '');
   return '<div class="db-row bloque-row"><span class="bloque-num">' + (num || '') + '.</span>' +
     '<button type="button" class="db-name db-edit-btn bloque-name" data-db-edit="' + p.id + '">' + pubNameHTML(p) + '</button>' +
-    (rol ? '<span class="bloque-rol">' + rol + '</span>' : '') +
     (needsVerify(p) ? '<span class="bloque-verify" title="Verificar">⚠</span>' : '') +
     '<button type="button" class="icon-btn bloque-del" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
     (dbEditId === p.id
@@ -1964,7 +1962,7 @@ function grupoBloquesHTML(members) {
     ['esp', 'Pre. Especial', members.filter((p) => servicioDe(p) === 'pre-esp')]
   ];
   return bloques.filter((b, i) => i < 3 || b[2].length).map((b) =>
-    '<div class="bloque-cinta bloque-' + b[0] + '"><strong>' + b[1] + '</strong><span>' + b[2].length + '</span></div>' +
+    '<div class="bloque-cinta bloque-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
     '<div class="card bloque-card">' +
     (b[2].length ? b[2].map((p, i) => publisherRowHTML(p, i + 1)).join('') : '<p class="empty bloque-empty">—</p>') +
     '</div>').join('');
@@ -1999,10 +1997,14 @@ function groupPageHTML(g) {
   const members = groupMembers(g || ''); const lead = state.groupLeaders[g] || {};
   const titulo = g ? 'Grupo ' + g : 'Sin grupo';
   const btn = (t) => '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-group-leader="' + g + ':' + (t === lead.sup ? 'sup' : 'aux') + '">' + (taskName(t) ? taskNameHTML(t) : 'Tocar para asignar') + '</button>';
-  return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="group-back">‹ Secretario</button>' +
-    '<h2 class="grupo-title">' + titulo + '</h2></div>' +
-    (g ? '<div class="card grupo-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small>' + btn(lead.sup) + '</div>' +
-    '<div class="grupo-leader leader-aux"><small>Auxiliar</small>' + btn(lead.aux) + '</div></div>' : '') +
+  /* Tarjeta alargada (2026-12-29): sin cabecera Programa Congregación/
+     Pueblo Nuevo ni botón Secretario; flecha ← y Grupo arriba, imagen de
+     las manos abarcando de Grupo a Superintendente/Auxiliar. */
+  return '<div class="grupo-hero' + (g ? '' : ' grupo-hero-sin') + '"><img src="img/grupo-manos.jpg" alt="" aria-hidden="true">' +
+    '<div class="grupo-hero-top"><button type="button" class="grupo-flecha" data-act="group-back" aria-label="Volver">←</button>' +
+    '<h2 class="grupo-title grupo-hero-title">' + titulo + '</h2><span id="grupoDotsSlot"></span></div>' +
+    (g ? '<div class="grupo-leaders grupo-hero-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small>' + btn(lead.sup) + '</div>' +
+    '<div class="grupo-leader leader-aux"><small>Auxiliar</small>' + btn(lead.aux) + '</div></div>' : '') + '</div>' +
     grupoBloquesHTML(members) +
     resumenGrupoHTML(members, titulo) +
     '<button type="button" class="db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
@@ -2909,6 +2911,9 @@ function ensureDots() {
 }
 function renderDots() {
   const wrap = ensureDots(); if (!wrap) return;
+  const slot = document.getElementById('grupoDotsSlot');
+  const destino = slot || document.querySelector('.topbar');
+  if (destino && wrap.parentNode !== destino) destino.appendChild(wrap);
   const visible = !uiLibro && Object.prototype.hasOwnProperty.call(FUNCIONES_PUNTOS, uiTab);
   wrap.style.display = visible ? '' : 'none';
   if (!visible) puntosAbierto = false;
@@ -2926,6 +2931,7 @@ function renderAll() {
   if (!el) return;
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
   document.body.classList.toggle('en-libro', !!uiLibro);
+  document.body.classList.toggle('en-grupo', !uiLibro && uiTab === 'secretario' && uiGroup >= 0 && !uiInformes && !uiHistorial);
   const gs = document.getElementById('guideStatus');
   if (gs) { gs.hidden = true; gs.textContent = ''; }
   const gear = document.getElementById('btnGear');
