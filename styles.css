@@ -630,3 +630,22 @@ html[data-mode="oscuro"] .sesion-jworg .btn-primary{background:#1a5fb4;border-co
   .sesion-jworg .sesion-img-dentro{height:150px}
 }
 @media print{.sesion-jworg{box-shadow:none}}
+
+/* Libro de introducción de cada sesión (v35): página completa tipo
+   Estudio de La Atalaya / del libro, tema visual jw.org. */
+.libro-back{margin:4px 0 10px}
+.libro-back-end{margin:18px 0 0}
+.libro-page{margin-top:0}
+.sesion-jworg .libro-cover{height:230px}
+.libro-body{max-width:46rem;margin:0 auto}
+.sesion-jworg .libro-title{font-size:calc(30px * var(--fscale,1));line-height:1.2;margin:0 0 12px}
+.libro-rec{font-size:calc(17px * var(--fscale,1))}
+.sesion-jworg .libro-img{height:210px;margin:16px 0 4px}
+.libro-chapter{font-family:"Noto Sans",Arial,sans-serif;font-size:calc(20px * var(--fscale,1));font-weight:700;margin:22px 0 4px;padding-bottom:8px;border-bottom:2px solid var(--jw-blue,#1a5fb4)}
+.sesion-jworg .libro-info{border-top:none;padding-top:8px}
+.sesion-jworg .libro-info p{font-size:calc(17px * var(--fscale,1));line-height:1.68;margin:0 0 14px}
+@media (max-width:760px){
+  .sesion-jworg .libro-cover{height:190px}
+  .sesion-jworg .libro-title{font-size:calc(26px * var(--fscale,1))}
+  .sesion-jworg .libro-img{height:165px}
+}

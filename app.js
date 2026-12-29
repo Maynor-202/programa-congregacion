@@ -1548,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v34';
+const VERSION = 'v35';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1849,24 +1849,38 @@ const SESIONES = [
     recordatorio:'Preparar la reunión de entre semana: Tesoros, Maestros, Vida cristiana y Estudio.',
     info:'<p>Aquí se prepara el programa de la reunión de entre semana con la Guía de actividades: Tesoros de la Biblia, Seamos mejores maestros, Nuestra vida cristiana y el Estudio bíblico de la congregación.</p><p>Elige el mes, toca un nombre para asignar o cambiarlo —solo salen los que pueden hacer esa parte— o asigna el mes en automático. Descarga el programa en PDF o PNG solo de Vida y Ministerio, sin mezclar las tareas del Coordinador.</p>' }
 ];
-let uiSesionAbierta = '';
+let uiLibro = '';
 function sesionCardHTML(ses) {
-  const abierta = uiSesionAbierta === ses.id;
   return '<article class="sesion-card sesion-jworg"><img class="sesion-img" src="' + ses.img + '" alt="">' +
     '<div class="sesion-body"><p class="sesion-kicker">Recordatorio</p><h3>' + esc(ses.nombre) + '</h3>' +
     '<p class="sesion-rec">' + esc(ses.recordatorio) + '</p>' +
-    '<button type="button" class="btn btn-primary" data-sesion-open="' + ses.id + '">' + (abierta ? 'Cerrar' : 'Abrir') + '</button>' +
-    (abierta ? '<div class="sesion-info"><img class="sesion-img-dentro" src="' + ses.dentro + '" alt="">' + ses.info + '</div>' : '') +
+    '<button type="button" class="btn btn-primary" data-sesion-open="' + ses.id + '">Abrir</button>' +
     '</div></article>';
 }
 function sesionHeadHTML(id) {
   const ses = SESIONES.find((x) => x.id === id);
   if (!ses) return '';
-  return '<article class="sesion-card sesion-head sesion-jworg"><img class="sesion-img" src="' + ses.img + '" alt="">' +
-    '<div class="sesion-body"><p class="sesion-kicker">Recordatorio</p><h3>' + esc(ses.nombre) + '</h3>' +
-    '<p class="sesion-rec">' + esc(ses.recordatorio) + '</p>' +
-    '<img class="sesion-img-dentro" src="' + ses.dentro + '" alt="">' +
-    '<div class="sesion-info">' + ses.info + '</div></div></article>';
+  return sesionCardHTML(ses);
+}
+/* Libro de introducción de cada sesión: página completa tipo Estudio
+   de La Atalaya / del libro, con todo el contenido de responsabilidades
+   ya guardado (sin inventar información). Las referencias bíblicas se
+   vuelven azules y tocables en renderAll, con ventana flotante y audio. */
+function viewLibro() {
+  const ses = SESIONES.find((x) => x.id === uiLibro);
+  if (!ses) return viewInicio();
+  return '<button type="button" class="btn libro-back no-print" data-libro-back="1">‹ Volver</button>' +
+    '<article class="sesion-card sesion-jworg libro-page">' +
+    '<img class="sesion-img libro-cover" src="' + ses.img + '" alt="">' +
+    '<div class="sesion-body libro-body">' +
+    '<p class="sesion-kicker">Libro de introducción</p>' +
+    '<h2 class="libro-title">' + esc(ses.nombre) + '</h2>' +
+    '<p class="sesion-rec libro-rec">' + esc(ses.recordatorio) + '</p>' +
+    '<img class="sesion-img-dentro libro-img" src="' + ses.dentro + '" alt="">' +
+    '<h3 class="libro-chapter">Responsabilidades</h3>' +
+    '<div class="sesion-info libro-info">' + ses.info + '</div>' +
+    '<button type="button" class="btn libro-back libro-back-end no-print" data-libro-back="1">‹ Volver</button>' +
+    '</div></article>';
 }
 function monthPickerHTML(info) {
   return '<div class="month-picker no-print"><button type="button" class="month-current" data-act="month-window">' +
@@ -1880,7 +1894,7 @@ function viewInicio() {
   const info = currentMonthInfo();
   const status = monthStatus(info);
   return '<h2 class="view-title">Inicio</h2>' +
-    '<p class="hint">Recordatorios para cada sesión. Toca Abrir y la información se abre dentro de su página. El trabajo de cada sesión está abajo: Secretario, Coordinador, SP y VYMC.</p>' +
+    '<p class="hint">Recordatorios para cada sesión. Toca Abrir y se abre su libro de introducción con todo el contenido. El trabajo de cada sesión está abajo: Secretario, Coordinador, SP y VYMC.</p>' +
     monthPickerHTML(info) +
     '<p class="hint">' + esc(info.label) + ': ' + info.weeks.length + ' semanas · asignadas ' + status.filled + ' de ' + status.total + '.</p>' +
     SESIONES.map(sesionCardHTML).join('');
@@ -2103,7 +2117,7 @@ document.addEventListener('click', (e) => {
 function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
-  el.innerHTML = (VIEWS[uiTab] || viewInicio)();
+  el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
   linkifyBibleRefs(el);
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
   const cfgCong = document.getElementById('cfgCong');
@@ -2389,10 +2403,11 @@ function pdfMonth(scope) {
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('#btnGear')) { uiTab = 'config'; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; renderAll(); window.scrollTo(0, 0); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
-  if (sesOpen) { uiSesionAbierta = uiSesionAbierta === sesOpen.dataset.sesionOpen ? '' : sesOpen.dataset.sesionOpen; renderAll(); return; }
+  if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; renderAll(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('[data-libro-back]')) { uiLibro = ''; renderAll(); window.scrollTo(0, 0); return; }
   const servBtn = e.target.closest('[data-db-servicio]');
   if (servBtn) {
     const [pid, sid] = servBtn.dataset.dbServicio.split(':');
