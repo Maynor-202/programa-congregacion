@@ -920,3 +920,17 @@ html[data-mode="oscuro"] .grupo-totales{color:#9fb3c8}
 .resumen-chip-3 .theme-swatch{background:linear-gradient(180deg,#c9a227 22%,#fffaf0 22%)}
 .resumen-chip-4 .theme-swatch{background:radial-gradient(circle at 35% 50%,#0b7a55 42%,#eef3f8 43%)}
 .resumen-chip-5 .theme-swatch{background:linear-gradient(180deg,#0b1c2c 55%,#2dd4bf 55%,#2dd4bf 72%,#0b1c2c 72%)}
+
+/* Tuerca compacta v57: apariencia en una tarjeta, opciones en cuadrícula */
+.cfg-apariencia{padding:12px 14px}
+.cfg-apariencia h3{margin:0 0 4px}
+.cfg-sub{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#5b6b62);margin:10px 0 6px}
+.cfg-grid{grid-template-columns:1fr 1fr;gap:6px;margin-bottom:2px}
+.cfg-grid-3{grid-template-columns:1fr 1fr 1fr}
+.cfg-grid .theme-chip{gap:7px;padding:7px 9px;border-radius:10px;font-size:13.5px;line-height:1.2;min-height:38px}
+.cfg-grid .theme-swatch{width:20px;height:20px}
+.cfg-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.cfg-sub-inline{margin:0;flex:0 0 auto}
+.btn-small{padding:6px 14px;font-size:14px;border-radius:999px}
+.cfg-font .font-slider{flex:1;padding:0}
+@media (max-width:380px){.cfg-grid-3{grid-template-columns:1fr 1fr 1fr}.cfg-grid .theme-chip{font-size:12.5px;padding:6px 7px}}

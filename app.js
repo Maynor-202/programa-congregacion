@@ -1676,7 +1676,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v56';
+const VERSION = 'v57';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -2185,22 +2185,24 @@ function viewConfig() {
     '<label class="field"><span>Nombre</span><input id="cfgCong" type="text" value="' + esc(congName()) + '"></label>' +
     '<label class="field"><span>Hora de inicio de la reunión</span><input id="cfgStart" type="time" value="' + esc(startTime()) + '"></label>' +
     '<p class="hint">Versión ' + VERSION + '</p></div>' +
-    '<div class="card"><h3>Diseño</h3>' +
-    '<div class="theme-list">' + DESIGNS.map((d) =>
+    '<div class="card cfg-apariencia"><h3>Apariencia</h3>' +
+    '<div class="cfg-sub">Diseño</div>' +
+    '<div class="theme-list cfg-grid">' + DESIGNS.map((d) =>
       '<button type="button" class="theme-chip design-chip design-' + d.id + ((state.uiDesign || '1') === d.id ? ' active' : '') +
-      '" data-design-pick="' + d.id + '"><span class="theme-swatch"></span>' + esc(d.name) + '</button>').join('') + '</div></div>' +
-    '<div class="card"><h3>Tema visual</h3>' +
-    '<div class="theme-list">' + THEMES.map((t) =>
+      '" data-design-pick="' + d.id + '"><span class="theme-swatch"></span>' + esc(d.name.replace(/^Diseño /, '')) + '</button>').join('') + '</div>' +
+    '<div class="cfg-sub">Tema visual</div>' +
+    '<div class="theme-list cfg-grid">' + THEMES.map((t) =>
       '<button type="button" class="theme-chip theme-' + t.id + ((state.uiTheme || 'esmeralda') === t.id ? ' active' : '') +
-      '" data-theme-pick="' + t.id + '"><span class="theme-swatch"></span>' + esc(t.name) + '</button>').join('') + '</div>' +
-    '<div class="actions"><button type="button" class="btn' + ((state.uiMode || 'claro') === 'claro' ? ' btn-primary' : '') + '" data-mode-pick="claro">Claro</button>' +
-    '<button type="button" class="btn' + (state.uiMode === 'oscuro' ? ' btn-primary' : '') + '" data-mode-pick="oscuro">Oscuro</button></div></div>' +
-    '<div class="card"><h3>Resumen del grupo</h3>' +
-    '<div class="theme-list">' + [['3', '3 · Lista fina'], ['4', '4 · Pastillas'], ['5', '5 · Barras']].map((o) =>
+      '" data-theme-pick="' + t.id + '"><span class="theme-swatch"></span>' + esc(t.name.replace('Cuaderno ', '')) + '</button>').join('') + '</div>' +
+    '<div class="cfg-row"><span class="cfg-sub cfg-sub-inline">Modo</span>' +
+    '<button type="button" class="btn btn-small' + ((state.uiMode || 'claro') === 'claro' ? ' btn-primary' : '') + '" data-mode-pick="claro">Claro</button>' +
+    '<button type="button" class="btn btn-small' + (state.uiMode === 'oscuro' ? ' btn-primary' : '') + '" data-mode-pick="oscuro">Oscuro</button></div>' +
+    '<div class="cfg-sub">Resumen del grupo</div>' +
+    '<div class="theme-list cfg-grid cfg-grid-3">' + [['3', '3 · Lista fina'], ['4', '4 · Pastillas'], ['5', '5 · Barras']].map((o) =>
       '<button type="button" class="theme-chip resumen-chip-' + o[0] + (((state.uiResumenGrupo || '3')) === o[0] ? ' active' : '') +
-      '" data-resumen-pick="' + o[0] + '"><span class="theme-swatch"></span>' + o[1] + '</button>').join('') + '</div></div>' +
-    '<div class="card"><h3>Formato de la letra</h3>' +
-    '<div class="font-slider"><span class="font-a-small">A</span><input id="cfgFont" type="range" min="12" max="24" step="1" value="' + fontNum() + '" aria-label="Tamaño de la letra"><span class="font-a-large">A</span></div></div>' +
+      '" data-resumen-pick="' + o[0] + '"><span class="theme-swatch"></span>' + o[1] + '</button>').join('') + '</div>' +
+    '<div class="cfg-row cfg-font"><span class="cfg-sub cfg-sub-inline">Letra</span>' +
+    '<div class="font-slider"><span class="font-a-small">A</span><input id="cfgFont" type="range" min="12" max="24" step="1" value="' + fontNum() + '" aria-label="Tamaño de la letra"><span class="font-a-large">A</span></div></div></div>' +
     '<div class="card"><h3>Copia de seguridad</h3>' +
     '<button type="button" class="btn" data-act="backup">Exportar copia</button> ' +
     '<button type="button" class="btn" data-act="restore">Importar copia</button>' +
