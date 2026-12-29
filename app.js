@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v71';
+const VERSION = 'v72';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2176,8 +2176,6 @@ function informesHTML() {
     '<strong>' + informeMesLabel(key) + '</strong>' +
     '<button type="button" class="inf-mes-btn" data-act="inf-mes" data-dir="1" aria-label="Mes siguiente">›</button></div></div>' +
     '<h2 class="grupo-title inf-title">Informes del grupo</h2><p class="inf-sub">' + titulo + '</p>' +
-    '<div class="inf-grupos">' + [1,2,3,4,5,6,7].map((n) =>
-      '<button type="button" class="inf-grupo-chip' + (n === g ? ' active' : '') + '" data-inf-grupo="' + n + '">' + n + '</button>').join('') + '</div>' +
     (g ? '<div class="card grupo-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small><strong>' +
       esc(taskName(lead.sup) || '—') + '</strong></div>' +
       '<div class="grupo-leader leader-aux"><small>Auxiliar</small><strong>' + esc(taskName(lead.aux) || '—') + '</strong></div></div>' : '') +
