@@ -1676,7 +1676,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v58';
+const VERSION = 'v60';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1911,10 +1911,13 @@ function groupsHTML() {
     [1,2,3,4,5,6,7].map((g) => '<button type="button" class="group-btn" data-group-open="' + g + '"><span>● Grupo ' + g + '</span><small>' + groupMembers(g).length + ' publicadores ›</small></button>').join('') +
     (sin ? '<button type="button" class="group-btn" data-group-open="0"><span>● Sin grupo</span><small>' + sin + ' publicadores ›</small></button>' : '') + '</div>';
 }
-function publisherRowHTML(p) {
-  return '<div class="db-row"><button type="button" class="db-name db-edit-btn" data-db-edit="' + p.id + '">' +
-    pubNameHTML(p) + ' ' + catChip(p) + ' <span class="db-edit-hint">Modificar ›</span></button>' +
-    '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
+function publisherRowHTML(p, num) {
+  const rol = p.category === 'Ancianos' ? 'Anciano' : (p.category === 'Siervos ministeriales' ? 'Siervo ms' : '');
+  return '<div class="db-row bloque-row"><span class="bloque-num">' + (num || '') + '.</span>' +
+    '<button type="button" class="db-name db-edit-btn bloque-name" data-db-edit="' + p.id + '">' + pubNameHTML(p) + '</button>' +
+    (rol ? '<span class="bloque-rol">' + rol + '</span>' : '') +
+    (needsVerify(p) ? '<span class="bloque-verify" title="Verificar">⚠</span>' : '') +
+    '<button type="button" class="icon-btn bloque-del" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
     (dbEditId === p.id
       ? '<div class="db-editor db-editor-float" role="dialog" aria-label="Modificar publicador">' +
         '<div class="db-editor-head"><div class="db-window-title"><strong>Modificar</strong><small>' + esc(p.name) + ' · Categoría única</small></div>' +
@@ -1946,6 +1949,20 @@ function publisherRowHTML(p) {
 '</div></div>'
       : '');
 }
+function grupoBloquesHTML(members) {
+  const bloques = [
+    ['pub', 'Pub.', members.filter((p) => !servicioDe(p))],
+    ['aux', 'Pre. Aux.', members.filter((p) => servicioDe(p) === 'pre-aux')],
+    ['reg', 'Pre. Reg.', members.filter((p) => servicioDe(p) === 'pre-reg')],
+    ['ms', 'Ms.', members.filter((p) => servicioDe(p) === 'ms')],
+    ['esp', 'Pre. Especial', members.filter((p) => servicioDe(p) === 'pre-esp')]
+  ];
+  return bloques.filter((b, i) => i < 3 || b[2].length).map((b) =>
+    '<div class="bloque-cinta bloque-' + b[0] + '"><strong>' + b[1] + '</strong><span>' + b[2].length + '</span></div>' +
+    '<div class="card bloque-card">' +
+    (b[2].length ? b[2].map((p, i) => publisherRowHTML(p, i + 1)).join('') : '<p class="empty bloque-empty">—</p>') +
+    '</div>').join('');
+}
 function resumenGrupoHTML(members, titulo) {
   const datos = [
     ['Pub.', members.length, '#0b7a55'],
@@ -1976,12 +1993,11 @@ function groupPageHTML(g) {
   const members = groupMembers(g || ''); const lead = state.groupLeaders[g] || {};
   const titulo = g ? 'Grupo ' + g : 'Sin grupo';
   const btn = (t) => '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-group-leader="' + g + ':' + (t === lead.sup ? 'sup' : 'aux') + '">' + (taskName(t) ? taskNameHTML(t) : 'Tocar para asignar') + '</button>';
-  return '<button type="button" class="btn" data-act="group-back">‹ Secretario</button>' +
-    '<h2 class="view-title">' + titulo + '</h2>' +
-    (g ? '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
-    '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' : '') +
-    '<div class="card"><h3>Publicadores del ' + titulo + '</h3>' +
-    (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
+  return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="group-back">‹ Secretario</button>' +
+    '<h2 class="grupo-title">' + titulo + '</h2></div>' +
+    (g ? '<div class="card grupo-leaders"><div class="grupo-leader"><small>Superintendente</small>' + btn(lead.sup) + '</div>' +
+    '<div class="grupo-leader"><small>Auxiliar</small>' + btn(lead.aux) + '</div></div>' : '') +
+    grupoBloquesHTML(members) +
     resumenGrupoHTML(members, titulo) +
     '<button type="button" class="db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
     (dbAddOpen
@@ -2003,8 +2019,7 @@ function groupPageHTML(g) {
     '</div></div>' +
     '<div class="db-window-actions"><button type="button" class="db-add-cancel" data-act="db-add-close">Cancelar</button>' +
     '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
-      : '') +
-    '</div>';
+      : '');
 }
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3>' +
@@ -2538,6 +2553,39 @@ function placeDbAdd(){
     document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
   });
 }
+
+/* Menú de 3 puntos (⋮) arriba a la derecha en todas las secciones de
+   programación, para ir añadiendo funciones por sección. */
+const FUNCIONES_PUNTOS = { inicio: [], secretario: [], coordinador: [], sp: [], vymc: [] };
+const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC' };
+let puntosAbierto = false;
+function ensureDots() {
+  const bar = document.querySelector('.topbar');
+  if (!bar) return null;
+  let wrap = document.getElementById('dotsWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'dotsWrap'; wrap.className = 'dots-wrap';
+    wrap.innerHTML = '<button id="btnDots" class="dots-btn" type="button" aria-label="Más opciones" aria-haspopup="menu">⋮</button>' +
+      '<div id="dotsMenu" class="dots-menu" role="menu" hidden></div>';
+    bar.appendChild(wrap);
+  }
+  return wrap;
+}
+function renderDots() {
+  const wrap = ensureDots(); if (!wrap) return;
+  const visible = !uiLibro && Object.prototype.hasOwnProperty.call(FUNCIONES_PUNTOS, uiTab);
+  wrap.style.display = visible ? '' : 'none';
+  if (!visible) puntosAbierto = false;
+  const menu = document.getElementById('dotsMenu');
+  if (menu) {
+    const items = FUNCIONES_PUNTOS[uiTab] || [];
+    menu.innerHTML = '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>' +
+      (items.length ? items.map((f) => '<button type="button" class="dots-item" data-puntos-fn="' + esc(f.id) + '">' + esc(f.label) + '</button>').join('')
+        : '<div class="dots-empty">Próximamente</div>');
+    menu.hidden = !puntosAbierto;
+  }
+}
 function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
@@ -2547,6 +2595,7 @@ function renderAll() {
   if (gs) { gs.hidden = true; gs.textContent = ''; }
   const gear = document.getElementById('btnGear');
   if (gear) gear.style.display = (!uiLibro && uiTab === 'inicio') ? '' : 'none';
+  renderDots();
   restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el); placeDbEditor(); placeDbAdd();
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
   const cfgCong = document.getElementById('cfgCong');
@@ -2830,6 +2879,8 @@ function pdfMonth(scope) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 document.addEventListener('click', (e) => {
+  if (e.target.closest('#btnDots')) { puntosAbierto = !puntosAbierto; renderDots(); return; }
+  if (puntosAbierto && !e.target.closest('#dotsMenu')) { puntosAbierto = false; renderDots(); }
   const nav = e.target.closest('.bottom-nav button[data-tab]');
   if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
