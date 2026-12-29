@@ -670,11 +670,12 @@ html[data-mode="oscuro"] .libro-chip.active{background:#1a5fb4;color:#fff}
 .pub-ref{background:none;border:none;padding:0;color:#1a5fb4;font:inherit;cursor:pointer;text-decoration:none}
 .bible-float-pub{display:block;color:#1a5fb4;font-size:13px}
 .libro-info strong{font-weight:700}
-mark.libro-mark{color:inherit;padding:0 1px;border-radius:2px}
+mark.libro-mark{color:#222;padding:0 1px;border-radius:2px;cursor:pointer}
+.libro-par{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 mark.mark-amarillo{background:#fff3a3}mark.mark-verde{background:#c8f0c0}mark.mark-azul{background:#c7e3ff}mark.mark-rosa{background:#ffd6e7}
-.libro-mark-bar{position:fixed;z-index:1200;display:flex;align-items:center;gap:8px;background:#333;color:#fff;border-radius:999px;padding:8px 12px;box-shadow:0 4px 16px rgba(0,0,0,.3);font:600 13px "Noto Sans",Arial,sans-serif}
+.libro-mark-bar{position:fixed;z-index:1200;display:flex;align-items:center;gap:10px;background:#333;color:#fff;border-radius:999px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);font:600 14px "Noto Sans",Arial,sans-serif;max-width:calc(100vw - 16px)}
 .libro-mark-bar button{background:none;border:none;color:#fff;font:inherit;cursor:pointer}
-.libro-mark-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff!important}
+.libro-mark-dot{width:34px;height:34px;flex:0 0 auto;border-radius:50%;border:2px solid #fff!important}
 .libro-mark-dot.mark-amarillo{background:#fff3a3}.libro-mark-dot.mark-verde{background:#c8f0c0}.libro-mark-dot.mark-azul{background:#c7e3ff}.libro-mark-dot.mark-rosa{background:#ffd6e7}
 
 /* v39 interacción libro */
@@ -688,3 +689,5 @@ mark.mark-amarillo{background:#fff3a3}mark.mark-verde{background:#c8f0c0}mark.ma
 .libro-par-flash{background:#fff3a3;transition:background .4s;border-radius:6px}
 .libro-ir-par{width:100%;margin-top:8px;padding:12px;font-weight:700;color:#1a5fb4}
 .bible-float-body{scroll-behavior:smooth}
+
+.libro-mark-quitar{min-height:34px;padding:0 6px}

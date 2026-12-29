@@ -1548,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v39';
+const VERSION = 'v40';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -2185,30 +2185,114 @@ function openPubFloat(ref,anchor){
 }
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.pub-ref');if(r){e.preventDefault();openPubFloat(r.dataset.pubRef,r);return;}
  const ir=e.target.closest&&e.target.closest('[data-ir-par]');if(ir){const n=+ir.dataset.irPar;closeBibleFloat();uiLibro='vymc';uiLibroCap=n<=15?1:2;renderAll();setTimeout(()=>{const t=document.getElementById('libro-p-'+(n-(n<=15?1:16)));if(t)t.scrollIntoView({behavior:'smooth',block:'start'});},60);}});
-/* Subrayados como JW Library/JW Notes: seleccionar texto en el libro */
+/* Subrayados como JW Library/JW Notes: seleccionar texto en el libro.
+   v40: barra debajo de la selección (no choca con la barra nativa de
+   Android), tocar un color no pierde la selección, abarca varios
+   párrafos, tocar un subrayado permite cambiar color o quitarlo, y se
+   guarda limpio (sin botones de referencias) para volver tal cual. */
 function libroMarks(){try{return JSON.parse(localStorage.getItem('programaLibroSubrayados')||'{}');}catch(e){return{};}}
-function restoreLibroMarks(root){const marks=libroMarks();root.querySelectorAll('.libro-par[data-libro-key]').forEach(p=>{if(marks[p.dataset.libroKey])p.innerHTML=marks[p.dataset.libroKey];});}
-let libroSelRange=null;
+function libroSaveMarks(marks){try{localStorage.setItem('programaLibroSubrayados',JSON.stringify(marks));}catch(e){}}
+function libroCleanHTML(par){
+ const clone=par.cloneNode(true);
+ clone.querySelectorAll('button.bible-ref,button.pub-ref').forEach(b=>b.replaceWith(document.createTextNode(b.textContent)));
+ return clone.innerHTML;
+}
+function libroPersistPar(par,marks){
+ if(par.querySelector('mark.libro-mark'))marks[par.dataset.libroKey]=libroCleanHTML(par);
+ else delete marks[par.dataset.libroKey];
+}
+function restoreLibroMarks(root){
+ const marks=libroMarks();let changed=false;
+ root.querySelectorAll('.libro-par[data-libro-key]').forEach(p=>{
+  const saved=marks[p.dataset.libroKey];if(!saved)return;
+  const tmp=document.createElement('div');tmp.innerHTML=saved;
+  const norm=t=>t.replace(/\s+/g,' ').trim();
+  if(norm(tmp.textContent)===norm(p.textContent))p.innerHTML=saved;
+  else{delete marks[p.dataset.libroKey];changed=true;}
+ });
+ if(changed)libroSaveMarks(marks);
+}
+let libroSelRange=null,libroSelTimer=null,libroBarForMark=null;
+function libroHideMarkBar(){const bar=document.getElementById('libroMarkBar');if(bar)bar.remove();libroSelRange=null;libroBarForMark=null;}
+function libroShowMarkBar(rect){
+ let bar=document.getElementById('libroMarkBar');
+ if(!bar){
+  bar=document.createElement('div');bar.id='libroMarkBar';bar.className='libro-mark-bar no-print';
+  bar.innerHTML='<span>Subrayar</span>'+['amarillo','verde','azul','rosa'].map(c=>'<button type="button" class="libro-mark-dot mark-'+c+'" data-libro-mark="'+c+'" aria-label="Subrayar '+c+'"></button>').join('')+'<button type="button" class="libro-mark-quitar" data-libro-mark="quitar">Quitar</button>';
+  document.body.appendChild(bar);
+  /* Aplicar al tocar, sin perder la selección del teléfono. */
+  bar.addEventListener('pointerdown',e=>{
+   const b=e.target.closest&&e.target.closest('[data-libro-mark]');
+   e.preventDefault();e.stopPropagation();
+   if(b)libroApplyMark(b.dataset.libroMark);
+  });
+ }
+ const w=bar.offsetWidth,h=bar.offsetHeight;
+ let top=rect.bottom+12;
+ if(top+h>window.innerHeight-8)top=Math.max(8,rect.top-h-12);
+ bar.style.left=Math.max(8,Math.min(window.innerWidth-w-8,rect.left+(rect.width-w)/2))+'px';
+ bar.style.top=top+'px';
+}
+function libroParsInRange(range){
+ return Array.from(document.querySelectorAll('.libro-par')).filter(p=>range.intersectsNode(p));
+}
 document.addEventListener('selectionchange',()=>{
- const sel=window.getSelection();const old=document.getElementById('libroMarkBar');
- if(!sel||sel.isCollapsed||!sel.rangeCount){return;}
- const range=sel.getRangeAt(0);const par=range.commonAncestorContainer.parentElement&&range.commonAncestorContainer.parentElement.closest('.libro-par');
- if(!par||!par.contains(range.startContainer)||!par.contains(range.endContainer))return;
- libroSelRange={range:range.cloneRange(),par};
- if(old)old.remove();
- const bar=document.createElement('div');bar.id='libroMarkBar';bar.className='libro-mark-bar no-print';
- bar.innerHTML='<span>Subrayar</span>'+['amarillo','verde','azul','rosa'].map(c=>'<button type="button" class="libro-mark-dot mark-'+c+'" data-libro-mark="'+c+'" aria-label="Subrayar '+c+'"></button>').join('')+'<button type="button" data-libro-mark="quitar">Quitar</button>';
- document.body.appendChild(bar);
- const r=range.getBoundingClientRect();bar.style.left=Math.max(8,Math.min(window.innerWidth-240,r.left))+'px';bar.style.top=Math.max(8,r.top-52)+'px';
+ clearTimeout(libroSelTimer);
+ libroSelTimer=setTimeout(()=>{
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed||!sel.rangeCount){if(!libroBarForMark)libroHideMarkBar();return;}
+  const range=sel.getRangeAt(0);
+  if(!libroParsInRange(range).length){libroHideMarkBar();return;}
+  libroBarForMark=null;
+  libroSelRange=range.cloneRange();
+  libroShowMarkBar(range.getBoundingClientRect());
+ },280);
 });
+function libroUnwrapMark(mk){const p=mk.parentNode;while(mk.firstChild)p.insertBefore(mk.firstChild,mk);mk.remove();p.normalize();}
+function libroWrapRangeInPar(range,par,color){
+ const walker=document.createTreeWalker(par,NodeFilter.SHOW_TEXT,{acceptNode(n){
+  if(!n.nodeValue.trim())return NodeFilter.FILTER_REJECT;
+  const el=n.parentElement;
+  if(!el||el.closest('.libro-par-num,button'))return NodeFilter.FILTER_REJECT;
+  return range.intersectsNode(n)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+ }});
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(node=>{
+  let start=node===range.startContainer?range.startOffset:0;
+  let end=node===range.endContainer?range.endOffset:node.nodeValue.length;
+  if(start>=end)return;
+  if(end<node.nodeValue.length)node.splitText(end);
+  const mid=start>0?node.splitText(start):node;
+  const mk=document.createElement('mark');mk.className='libro-mark mark-'+color;
+  mid.parentNode.insertBefore(mk,mid);mk.appendChild(mid);
+ });
+}
+function libroApplyMark(color){
+ const marks=libroMarks();const touched=new Set();
+ if(libroBarForMark){
+  const par=libroBarForMark.closest('.libro-par');if(!par){libroHideMarkBar();return;}
+  if(color==='quitar')libroUnwrapMark(libroBarForMark);
+  else libroBarForMark.className='libro-mark mark-'+color;
+  touched.add(par);
+ }else if(libroSelRange){
+  const range=libroSelRange;
+  libroParsInRange(range).forEach(par=>{
+   par.querySelectorAll('mark.libro-mark').forEach(mk=>{if(range.intersectsNode(mk))libroUnwrapMark(mk);});
+   if(color!=='quitar')libroWrapRangeInPar(range,par,color);
+   touched.add(par);
+  });
+ }else return;
+ touched.forEach(par=>{libroPersistPar(par,marks);linkifyBibleRefs(par);linkifyPubRefs(par);});
+ libroSaveMarks(marks);
+ libroHideMarkBar();
+ const sel=window.getSelection();if(sel)sel.removeAllRanges();
+}
+/* Tocar un subrayado ya hecho: cambiar color o quitarlo. */
 document.addEventListener('click',e=>{
- const b=e.target.closest&&e.target.closest('[data-libro-mark]');if(!b||!libroSelRange)return;
- e.preventDefault();const {range,par}=libroSelRange;const color=b.dataset.libroMark;
- if(color==='quitar'){par.querySelectorAll('mark.libro-mark').forEach(mk=>{if(range.intersectsNode(mk))mk.replaceWith(...mk.childNodes);});}
- else{const mk=document.createElement('mark');mk.className='libro-mark mark-'+color;try{range.surroundContents(mk);}catch(err){mk.appendChild(range.extractContents());range.insertNode(mk);}}
- const marks=libroMarks();marks[par.dataset.libroKey]=par.innerHTML;localStorage.setItem('programaLibroSubrayados',JSON.stringify(marks));
- const bar=document.getElementById('libroMarkBar');if(bar)bar.remove();window.getSelection().removeAllRanges();libroSelRange=null;
- linkifyBibleRefs(par);linkifyPubRefs(par);
+ const mk=e.target.closest&&e.target.closest('mark.libro-mark');
+ if(!mk||window.getSelection().toString())return;
+ libroBarForMark=mk;libroSelRange=null;
+ libroShowMarkBar(mk.getBoundingClientRect());
 });
 
 function renderAll() {
