@@ -1548,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v38';
+const VERSION = 'v39';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1911,7 +1911,7 @@ function viewLibro() {
     '<div class="sesion-info libro-info">' +
     cap.parrafos.map((par, i) => { const n=(cap.inicio||1)+i; const clean=par.replace(new RegExp('^<p>\\s*'+n+'\\.\\s*'),'<p>'); return clean.replace('<p>', '<p id="libro-p-' + i + '" data-libro-key="' + ses.id + '-' + uiLibroCap + '-' + n + '" class="libro-par"><span class="libro-par-num" aria-hidden="true">' + n + '</span> '); }).join('') +
     '</div>' +
-    '<button type="button" class="btn libro-back libro-back-end no-print" data-libro-index="1">‹ Capítulos</button>' +
+    '<div class="libro-nav-end no-print">' + (uiLibroCap>0?'<button type="button" class="btn libro-nav-btn" data-libro-cap="'+(uiLibroCap-1)+'">‹ Capítulo '+uiLibroCap+'</button>':'<span></span>') + (uiLibroCap<caps.length-1?'<button type="button" class="btn libro-nav-btn libro-nav-next" data-libro-cap="'+(uiLibroCap+1)+'">Capítulo '+(uiLibroCap+2)+' ›</button>':'<button type="button" class="btn libro-nav-btn" data-libro-index="1">‹ Capítulos</button>') + '</div>' +
     '</div></article>';
 }
 function monthPickerHTML(info) {
@@ -2148,9 +2148,9 @@ document.addEventListener('click', (e) => {
 
 /* v38 referencias a publicaciones e internas, ventana flotante; subrayados libro */
 const PUB_REFS={
- 'od cap. 8 párr. 8':{titulo:'Ministros de las buenas noticias, capítulo 8',pub:'Organizados para hacer la voluntad de Jehová (od)',url:'https://wol.jw.org/es/wol/pc/r4/lp-s/1201038/0/0',texto:'Referencia citada en el párrafo 1 sobre los requisitos para ser publicador no bautizado.'},
- 'km 5/97 pág. 2':{titulo:'Sección de preguntas',pub:'Nuestro Ministerio del Reino, mayo de 1997, página 2',url:'https://wol.jw.org/es/wol/pc/r4/lp-s/1201038/3/0',texto:'Referencia citada sobre el ayudante del mismo sexo en las asignaciones.'},
- 'w23.04 pág. 24, recuadro':{titulo:'Animémonos unos a otros en las reuniones',pub:'La Atalaya, abril de 2023, página 24, recuadro',url:'https://wol.jw.org/es/wol/pc/r4/lp-s/1201038/6/0',texto:'Referencia citada sobre cómo dirigir las secciones de preguntas y respuestas.'}
+ 'od cap. 8 párr. 8':{titulo:'Ministros de las buenas noticias, capítulo 8',pub:'Organizados para hacer la voluntad de Jehová (od)',url:'https://wol.jw.org/es/wol/pc/r4/lp-s/1201038/0/0',parrafos:["8 El coordinador encargará a dos ancianos (uno de ellos del comité de servicio) que hablen con el publicador y su estudiante. En las congregaciones con pocos ancianos, podrá encargarles esta tarea a un anciano y a un siervo ministerial capaz. Estos procurarán atenderla lo antes posible. Por ejemplo, si el coordinador les informa en una reunión de congregación, tal vez podrían reunirse con el publicador y su estudiante al finalizar esta. El ambiente de la conversación debe ser agradable y cordial. Antes de aprobar que el estudiante sea publicador no bautizado, se asegurarán de lo siguiente:", "1) El estudiante cree que la Biblia es la Palabra inspirada de Dios ( 2 Tim. 3:16 ).", "2) Conoce y acepta las enseñanzas básicas de la Biblia. Basa sus respuestas en las Escrituras y no en enseñanzas religiosas falsas ni en ideas personales ( Mat. 7:21-23; 2 Tim. 2:15 ).", "3) Obedece el mandato bíblico de asistir a las reuniones con el pueblo de Jehová si le resulta posible hacerlo ( Sal. 122:1; Heb. 10:24, 25 ).", "4) Conoce y obedece lo que la Biblia enseña sobre el adulterio, la poligamia, la homosexualidad y otras formas de inmoralidad sexual. Si vive con una persona del sexo opuesto con la que mantiene relaciones sexuales, debe estar legalmente casado ( Mat. 19:9; 1 Cor. 6:9, 10; 1 Tim. 3:2, 12; Heb. 13:4 ).", "5) Obedece el mandato bíblico sobre la borrachera. No consume sin razones médicas sustancias naturales o sintéticas que sean adictivas o que alteren la mente ( 2 Cor. 7:1; Efes. 5:18; 1 Ped. 4:3, 4 ).", "6) Comprende lo importante que es no tener malas compañías ( 1 Cor. 15:33 ).", "7) Ha cortado toda relación con cualquier organización religiosa falsa a la que haya pertenecido. Ya no asiste a sus servicios religiosos ni apoya sus actividades ( 2 Cor. 6:14-18; Apoc. 18:4 ).", "8) No se mete en política ( Juan 6:15; 15:19; Sant. 1:27 ).", "9) Mantiene la neutralidad en los conflictos entre las naciones ( Is. 2:4 ).", "10) Desea de verdad ser testigo de Jehová ( Sal. 110:3 ).", "9 Si los ancianos no están seguros de la opinión del estudiante sobre alguno de estos puntos, deben preguntarle lo que piensa. Podrían hacerlo analizando con él los textos citados. Es importante que comprenda que la vida de quienes predican con los testigos de Jehová debe regirse por las normas bíblicas. Sus comentarios permitirán a los ancianos determinar si comprende qué se espera de él y si llena los requisitos a un grado razonable."]},
+ 'km 5/97 pág. 2':{titulo:'Sección de preguntas',pub:'Nuestro Ministerio del Reino, mayo de 1997, página 2',url:'https://wol.jw.org/es/wol/pc/r4/lp-s/1201038/3/0',parrafos:["Sección de preguntas", "◼ ¿Qué precauciones debemos tomar cuando nos hallamos con personas del sexo opuesto en el ministerio?", "Tenemos motivos para creer que nuestros hermanos y hermanas tienen el firme propósito de regir su conducta por la más elevada norma moral. Sin embargo, vivimos en un mundo sucio y permisivo, con pocas restricciones morales. Aunque tengamos la mejor intención, debemos estar alerta constantemente para no causar oprobio ni involucrarnos en un acto incorrecto. Esto incluye ser cuidadosos mientras participamos en el ministerio.", "En el servicio del campo a menudo encontramos personas del sexo opuesto que, al parecer, muestran sincero interés en la verdad. Si estamos solos y no hay nadie más en la casa, es mejor dar el testimonio en la puerta, en vez de entrar. En caso de que exista interés, podemos volver acompañados de otro publicador o cuando haya otras personas en la casa. Si esto no es posible, sería prudente encomendar la revisita a un publicador del mismo sexo que el amo de casa. Este principio es igualmente aplicable al dirigir estudios con alguien del sexo contrario. ( Mat. 10:16 .)", "Hay que tener cuidado al escoger un compañero para trabajar en el ministerio. Si bien en ocasiones los publicadores de distinto sexo pueden trabajar juntos, es mejor hacerlo cuando estén en grupo. Por lo general, no es sabio, ni siquiera en el ministerio, pasar tiempo solos con alguien del sexo opuesto que no sea nuestro cónyuge. Por lo tanto, el hermano encargado del grupo debe usar buen juicio al asignar a los publicadores, incluidos los adolescentes, para que trabajen juntos.", "Al mostrar buen juicio en todo tiempo evitaremos ‘dar causa alguna para tropiezo’, ya sea de nosotros mismos o de los demás. ( 2 Cor. 6:3 .)"]},
+ 'w23.04 pág. 24, recuadro':{titulo:'Animémonos unos a otros en las reuniones',pub:'La Atalaya, abril de 2023, página 24, recuadro',url:'https://wol.jw.org/es/wol/pc/r4/lp-s/1201038/6/0',parrafos:["Si usted dirige una parte de la reunión con preguntas y respuestas, intente que respondan tantos como sea posible. ¿Cómo puede lograr eso?", "No hable mucho. Sus palabras de introducción y conclusión deben ser breves. Y, durante el estudio, haga solo unos pocos comentarios cuando sea necesario y oportuno. e No tiene que introducir cada párrafo antes de su lectura.", "Después de leer la pregunta, haga una pausa para que más hermanos tengan tiempo de levantar la mano. No les vuelva a dar comentario a quienes ya han participado si los que todavía no lo han hecho alzan la mano. Recuerde que hasta los hermanos maduros se pueden desanimar si se les pasa por alto muchas veces.", "No diga: “Estoy buscando manos nuevas” o “¿Quién no ha comentado todavía?”.", "Si le toca dirigir una sección con preguntas y respuestas en la parte final de la reunión de entre semana, trate de recordar quiénes han comentado antes en la reunión para darles a otros la oportunidad de participar.", "Esté pendiente del tiempo. Si se demora demasiado en los primeros párrafos de una lección, luego tendrá que correr en la última parte del artículo, y muchos podrían quedarse sin comentar."]}
 };
 function linkifyPubRefs(root){
  if(!root||typeof document==='undefined')return;
@@ -2166,11 +2166,16 @@ function linkifyPubRefs(root){
 function openPubFloat(ref,anchor){
  closeBibleFloat();
  const isPar=/^párrafos?/.test(ref);
- const info=isPar?{titulo:'Instrucciones para la reunión Vida y Ministerio Cristianos',pub:'S-38 · '+ref,url:'https://wol.jw.org/es/wol/d/r4/lp-s/1201038',texto:'Toca el título azul para abrir estas instrucciones en la Biblioteca en línea. En esta app, ese párrafo está en el capítulo de instrucciones de VYMC.'}:(PUB_REFS[ref]||{titulo:ref,pub:'',url:'https://wol.jw.org/es/wol/l/r4/lp-s?q='+encodeURIComponent(ref),texto:''});
+ let info;
+ if(isPar){const nums=[...ref.matchAll(/\d+/g)].map(x=>+x[0]);let list=[];if(nums.length===2&&/[-–]/.test(ref)){for(let n=nums[0];n<=nums[1];n++)list.push(n);}else list=nums;
+  const vymc=SESIONES.find(s=>s.id==='vymc');const caps=libroCapitulos(vymc);const pars=[];
+  list.forEach(n=>{caps.forEach(c=>{const i=n-(c.inicio||1);if(c.inicio&&i>=0&&i<c.parrafos.length)pars.push(c.parrafos[i].replace(/<[^>]+>/g,'').trim());});});
+  info={titulo:'Instrucciones para la reunión Vida y Ministerio Cristianos',pub:'S-38 · '+ref,url:'https://wol.jw.org/es/wol/d/r4/lp-s/1201038',parrafos:pars,ir:list[0]};}
+ else info=PUB_REFS[ref]||{titulo:ref,pub:'',url:'https://wol.jw.org/es/wol/l/r4/lp-s?q='+encodeURIComponent(ref),parrafos:[]};
  const box=document.createElement('div');box.id='bibleFloat';box.className='bible-float no-print';box.setAttribute('role','dialog');
  box.innerHTML='<div class="bible-float-head"><span>Referencias a publicaciones</span><button type="button" class="bible-float-x" aria-label="Cerrar">×</button></div>'+
  '<div class="bible-float-strip"><img src="img/vymc-instrucciones.jpg" alt=""><div class="bible-float-titles"><a class="bible-float-title" target="_blank" rel="noopener" href="'+info.url+'">'+esc(info.titulo)+' ›</a><span class="bible-float-pub">'+esc(info.pub)+'</span></div></div>'+
- '<div class="bible-float-body"><p>'+esc(info.texto)+'</p></div>';
+ '<div class="bible-float-body">'+(info.parrafos||[]).map(p=>'<p>'+esc(p)+'</p>').join('')+(info.ir?'<button type="button" class="btn libro-ir-par" data-ir-par="'+info.ir+'">Ir al párrafo '+info.ir+' ›</button>':'')+'</div>';
  document.body.appendChild(box);
  const r=anchor.getBoundingClientRect(),w=box.offsetWidth;
  box.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left))+'px';
@@ -2178,7 +2183,8 @@ function openPubFloat(ref,anchor){
  box.querySelector('.bible-float-x').addEventListener('click',closeBibleFloat);
  setTimeout(()=>document.addEventListener('pointerdown',bibleOutside,true),0);
 }
-document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.pub-ref');if(r){e.preventDefault();openPubFloat(r.dataset.pubRef,r);}});
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.pub-ref');if(r){e.preventDefault();openPubFloat(r.dataset.pubRef,r);return;}
+ const ir=e.target.closest&&e.target.closest('[data-ir-par]');if(ir){const n=+ir.dataset.irPar;closeBibleFloat();uiLibro='vymc';uiLibroCap=n<=15?1:2;renderAll();setTimeout(()=>{const t=document.getElementById('libro-p-'+(n-(n<=15?1:16)));if(t)t.scrollIntoView({behavior:'smooth',block:'start'});},60);}});
 /* Subrayados como JW Library/JW Notes: seleccionar texto en el libro */
 function libroMarks(){try{return JSON.parse(localStorage.getItem('programaLibroSubrayados')||'{}');}catch(e){return{};}}
 function restoreLibroMarks(root){const marks=libroMarks();root.querySelectorAll('.libro-par[data-libro-key]').forEach(p=>{if(marks[p.dataset.libroKey])p.innerHTML=marks[p.dataset.libroKey];});}
@@ -2502,10 +2508,10 @@ document.addEventListener('click', (e) => {
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('[data-libro-back]')) { uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const capBtn = e.target.closest('[data-libro-cap]');
-  if (capBtn) { uiLibroCap = Number(capBtn.dataset.libroCap); renderAll(); window.scrollTo(0, 0); return; }
+  if (capBtn) { uiLibroCap = Number(capBtn.dataset.libroCap); closeBibleFloat(); renderAll(); window.scrollTo({top:0,behavior:'smooth'}); const ac=document.querySelector('.libro-chip.active'); if(ac)ac.scrollIntoView({inline:'center',block:'nearest'}); return; }
   if (e.target.closest('[data-libro-index]')) { uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const parBtn = e.target.closest('[data-libro-par]');
-  if (parBtn) { const t = document.getElementById('libro-p-' + parBtn.dataset.libroPar); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (parBtn) { document.querySelectorAll('[data-libro-par]').forEach(b=>b.classList.toggle('active',b===parBtn)); parBtn.scrollIntoView({inline:'center',block:'nearest'}); const t = document.getElementById('libro-p-' + parBtn.dataset.libroPar); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('libro-par-flash'); setTimeout(()=>t.classList.remove('libro-par-flash'),1600);} return; }
   const servBtn = e.target.closest('[data-db-servicio]');
   if (servBtn) {
     const [pid, sid] = servBtn.dataset.dbServicio.split(':');

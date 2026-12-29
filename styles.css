@@ -676,3 +676,15 @@ mark.mark-amarillo{background:#fff3a3}mark.mark-verde{background:#c8f0c0}mark.ma
 .libro-mark-bar button{background:none;border:none;color:#fff;font:inherit;cursor:pointer}
 .libro-mark-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff!important}
 .libro-mark-dot.mark-amarillo{background:#fff3a3}.libro-mark-dot.mark-verde{background:#c8f0c0}.libro-mark-dot.mark-azul{background:#c7e3ff}.libro-mark-dot.mark-rosa{background:#ffd6e7}
+
+/* v39 interacción libro */
+.libro-nav-end{display:flex;justify-content:space-between;gap:12px;margin:22px 0 0}
+.libro-nav-btn{flex:1;padding:14px;font-weight:700;color:#1a5fb4}
+.libro-nav-next{background:#1a5fb4;color:#fff;border-color:#1a5fb4}
+.libro-index-item:active,.libro-chip:active{transform:scale(.98)}
+.libro-index-item{transition:background .15s}
+.libro-index-item:hover{background:#eef3fa}
+.pub-ref,.bible-ref{cursor:pointer}
+.libro-par-flash{background:#fff3a3;transition:background .4s;border-radius:6px}
+.libro-ir-par{width:100%;margin-top:8px;padding:12px;font-weight:700;color:#1a5fb4}
+.bible-float-body{scroll-behavior:smooth}
