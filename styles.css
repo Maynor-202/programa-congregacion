@@ -879,3 +879,10 @@ html[data-mode="oscuro"] .db-add-cancel{background:#162231;border-color:#344a66;
 .puede-opt .puede-label{display:block;flex:1 1 auto;min-width:0;margin:0;color:#31465e;font-size:12.5px;line-height:1.25;text-align:left;overflow-wrap:anywhere}
 .puede-opt input[type="checkbox"]{width:17px;height:17px;min-width:17px;flex:0 0 17px;margin:0 0 0 auto;padding:0;accent-color:#2456e6}
 html[data-mode="oscuro"] .puede-opt .puede-label{color:#dbe6f3}
+
+.grupo-totales{font-size:12px;color:#6b7a8d;margin:10px 2px 2px;text-align:left}
+.estado-lista{background:#fff;border:1px solid #d7e0ea;border-radius:12px;padding:2px 0}
+.estado-lista .puede-opt{border-top:1px solid #edf2f7}
+.estado-lista .puede-opt:first-child{border-top:0}
+html[data-mode="oscuro"] .estado-lista{background:#182738;border-color:#2b3d55}
+html[data-mode="oscuro"] .grupo-totales{color:#9fb3c8}

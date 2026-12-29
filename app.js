@@ -1676,7 +1676,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v53';
+const VERSION = 'v54';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1931,6 +1931,10 @@ function publisherRowHTML(p) {
         '</div></div>' +
         '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
           '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
+        '<div class="field"><span>Estado</span><div class="estado-lista">' +
+        '<label class="puede-opt"><span class="puede-label">Inactivo</span><input type="checkbox" data-db-estado="' + p.id + ':inactivo"' + (p.estado === 'inactivo' ? ' checked' : '') + '></label>' +
+        '<label class="puede-opt"><span class="puede-label">Irregular</span><input type="checkbox" data-db-estado="' + p.id + ':irregular"' + (p.estado === 'irregular' ? ' checked' : '') + '></label>' +
+        '</div></div>' +
         '<div class="field"><span>¿Qué asignaciones puede hacer?</span>' +
         '<div class="puede-lista">' + ASIGNACIONES_PUEDE.map((g) => {
           const items = g.items.filter(([aid]) => puedeMarcar(p, aid));
@@ -1947,10 +1951,10 @@ function groupPageHTML(g) {
   const titulo = g ? 'Grupo ' + g : 'Sin grupo';
   const btn = (t) => '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-group-leader="' + g + ':' + (t === lead.sup ? 'sup' : 'aux') + '">' + (taskName(t) ? taskNameHTML(t) : 'Tocar para asignar') + '</button>';
   return '<button type="button" class="btn" data-act="group-back">‹ Secretario</button>' +
-    '<h2 class="view-title">' + titulo + '</h2><p class="hint">Total: ' + members.length + ' publicadores</p>' +
+    '<h2 class="view-title">' + titulo + '</h2>' +
     (g ? '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
     '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' : '') +
-    '<div class="card"><h3>Publicadores del ' + titulo + ' (' + members.length + ')</h3>' +
+    '<div class="card"><h3>Publicadores del ' + titulo + '</h3>' +
     (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
     '<button type="button" class="db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
     (dbAddOpen
@@ -1968,7 +1972,11 @@ function groupPageHTML(g) {
     '</div></div>' +
     '<div class="db-window-actions"><button type="button" class="db-add-cancel" data-act="db-add-close">Cancelar</button>' +
     '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
-      : '') + '</div>';
+      : '') +
+    '<p class="grupo-totales">Pub. ' + members.length + ' · Pre. Aux. ' + members.filter((p) => servicioDe(p) === 'pre-aux').length +
+    ' · Pre. Reg. ' + members.filter((p) => servicioDe(p) === 'pre-reg').length +
+    ' · Inactivo ' + members.filter((p) => p.estado === 'inactivo').length +
+    ' · Irregular ' + members.filter((p) => p.estado === 'irregular').length + '</p></div>';
 }
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3>' +
@@ -2918,6 +2926,8 @@ document.addEventListener('change', (e) => {
   if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); renderAll(); } return; }
   const nm = e.target.closest('[data-db-name]');
   if (nm) { const p = state.publishers.find((x) => x.id === nm.dataset.dbName); const v = nm.value.trim(); if (p && v) { p.name = v; save(); renderAll(); } return; }
+  const est = e.target.closest('[data-db-estado]');
+  if (est) { const i = est.dataset.dbEstado.indexOf(':'); const p = state.publishers.find((x) => x.id === est.dataset.dbEstado.slice(0, i)); const v = est.dataset.dbEstado.slice(i + 1); if (p) { p.estado = est.checked ? v : ''; save(); renderAll(); } return; }
   const puede = e.target.closest('[data-db-puede]');
   if (puede) {
     const i = puede.dataset.dbPuede.indexOf(':');
