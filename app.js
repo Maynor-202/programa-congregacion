@@ -1677,7 +1677,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v64';
+const VERSION = 'v65';
 let uiGroup = -1;
 let uiInformes = false;
 let uiInformeGrupo = 1;
@@ -2031,7 +2031,8 @@ function groupPageHTML(g) {
    lleva «Horas». Sin conteo en la cinta. Resumen del mes separado:
    Pub. participaron/estudios, Aux. horas/estudios, Reg. horas/estudios.
    Se guarda por mes en el teléfono (state.informes, campo n = Notas) y baja en PDF/PNG.
-   Notas: columna fina a la derecha, alineada en todos los bloques. */
+   Notas: columna fina a la derecha, alineada en todos los bloques.
+   Línea horizontal de color arriba de Pub./Pre. Aux./Pre. Reg. para separar, también en PDF/PNG. */
 const MESES_INF = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 function informeMesKey() {
   if (!/^\d{4}-\d{2}$/.test(uiInformeMes)) {
@@ -2100,7 +2101,8 @@ function informesHTML() {
     esc(informeDe(p.id).n || '') + '" aria-label="Notas">';
   const bloques = informesBloques(members).map((b) => {
     const cols = b[3] ? 'inf-cols-pre' : 'inf-cols-pub';
-    const cinta = '<div class="inf-bloque-label inf-label-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
+    const cinta = '<div class="inf-linea inf-linea-' + b[0] + '" aria-hidden="true"></div>' +
+      '<div class="inf-bloque-label inf-label-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
       '<div class="bloque-cinta bloque-' + b[0] + ' inf-cinta ' + cols + '">' +
       '<span class="inf-col-h inf-col-nombre">Nombre</span>' +
       '<span class="inf-col-h">Participó</span><span class="inf-col-h">Estudios</span>' +
@@ -2141,7 +2143,8 @@ function informesCanvas() {
   const rowH = 46, cintaH = 44;
   const filas = bloques.reduce((a, b) => a + Math.max(b[2].length, 1), 0);
   const labelH = 38;
-  const H = 300 + bloques.length * (labelH + cintaH + 14) + filas * rowH + 260;
+  const lineaH = 16;
+  const H = 300 + bloques.length * (lineaH + labelH + cintaH + 14) + filas * rowH + 260;
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
@@ -2159,10 +2162,14 @@ function informesCanvas() {
   ctx.fillText('Superintendente: ' + (taskName(lead.sup) || '—'), M, 158);
   ctx.fillText('Auxiliar: ' + (taskName(lead.aux) || '—'), M + inner / 2, 158);
   const pastel = { pub: ['#e4efe7', '#0e4d3a'], aux: ['#e2ebfa', '#274b7a'], reg: ['#f8e4e4', '#7a2e2e'], ms: ['#efe8f7', '#4b3570'], esp: ['#fdf1da', '#7a5a1e'] };
+  const lineaColor = { pub: '#2e8b6e', aux: '#4a76b8', reg: '#b85a5a', ms: '#7a5fa8', esp: '#c19a2e' };
   const xPart = W - M - 570, xEst = W - M - 420, xHor = W - M - 290, xNotas = W - M - 185;
   let y = 196;
   bloques.forEach((b) => {
     const c = pastel[b[0]] || pastel.pub;
+    ctx.fillStyle = lineaColor[b[0]] || lineaColor.pub;
+    rr(M, y + 4, inner, 4, 2); ctx.fill();
+    y += lineaH;
     ctx.fillStyle = c[1]; ctx.font = 'bold 29px sans-serif';
     ctx.fillText(b[1], M + 4, y + labelH / 2 + 1);
     y += labelH;
