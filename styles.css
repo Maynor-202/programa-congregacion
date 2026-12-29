@@ -214,7 +214,8 @@ html[data-design="4"] .sala-box{background:#f3e8cf;border-color:#d8c58a}
 /* v18: categorías y aviso «Se repite» en rojo */
 .cat-chip{display:inline-block;font-size:11px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:999px;vertical-align:1px;white-space:nowrap}
 .cat-anc{background:#0e4d3a;color:#fff}.cat-sie{background:#dcebe2;color:#0e4d3a}
-.cat-h{background:#e3ecf7;color:#1d4e79}.cat-m{background:#f7e3ee;color:#7a1d4e}
+.cat-h{background:#e3ecf7;color:#1d4e79}.cat-m{background:#e6f0e9;color:#14532d}
+.cat-precursor{background:#b42318;color:#fff}
 .cat-verify{background:#fde8e8;color:#b3261e}
 .rep-badge{color:#b3261e;font-weight:800;font-size:11.5px;white-space:nowrap}
 .rep-banner{background:#fde8e8;color:#7a1610;border:1px solid #f2b8b5;border-radius:10px;padding:8px 11px;margin:8px 0;font-size:13.5px;line-height:1.45}
@@ -513,3 +514,9 @@ body{font-size:calc(16px * var(--fscale,1))}
 .name-btn{font-size:calc(14.5px * var(--fscale,1))}
 .db-name{font-size:calc(15px * var(--fscale,1))}
 .theme-chip{font-size:calc(15.5px * var(--fscale,1))}
+
+/* v29 precursores regulares y editor en Secretario */
+.db-edit-btn{background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit;padding:2px 0}
+.db-edit-hint{color:var(--accent);font-size:12.5px;font-weight:700;white-space:nowrap}
+.db-editor{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:4px 0 10px;background:var(--card)}
+.db-editor .field{margin:8px 0}.db-editor select{width:100%}

@@ -5,6 +5,7 @@ const STORE_KEY = 'programaCongregacion_v1';
    botones de edición; editar es un modo aparte que se activa a propósito. */
 let cleanMonthStart = '';
 let monthEditMode = false;
+let dbEditId = '';
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
 const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
 const SECTION_BAR = {
@@ -19,7 +20,8 @@ const DEFAULT_CATEGORIES = ['Ancianos', 'Siervos ministeriales', 'Publicadores',
 
 
 /* Miembros precargados: Grupos de Predicación de la Congregación Pueblo Nuevo (grupos 1 a 7).
-   El tercer valor conserva, sin interpretarla, la marca en rojo/rosado de la lista original. */
+   El tercer valor es la letra roja de la lista original: precursor regular
+   (confirmado por el usuario el 2026-12-28). */
 const SEED_MEMBERS = [
   ['Mario Alarcón', 1, true],
   ['José Ramirez', 1, true],
@@ -184,6 +186,26 @@ function applyRoles(st) {
   st.rolesV2 = true;
   return true;
 }
+/* v29: la letra roja de la foto original = precursor regular. Se marca una
+   sola vez desde la semilla (nombre+grupo, por el duplicado Marta de López)
+   sin borrar asignaciones; después el usuario lo cambia en Secretario y no
+   se vuelve a imponer. David Zárate es anciano (confirmado 2026-12-28). */
+function applyPrecursores(st) {
+  if (!st || st.precursoresV1) return false;
+  if (!Array.isArray(st.publishers)) st.publishers = [];
+  const red = new Map(SEED_MEMBERS.map(([name, group, marked]) => [normName(name) + '|' + group, !!marked]));
+  st.publishers.forEach((pub) => {
+    if (pub.precursorRegular === undefined) {
+      const key = normName(pub.name) + '|' + Number(pub.group || 0);
+      pub.precursorRegular = red.has(key) ? red.get(key) : !!pub.marked;
+    }
+    if (normName(pub.name) === 'david zarate') {
+      pub.category = 'Ancianos'; pub.sex = 'hombre'; pub.verified = true;
+    }
+  });
+  st.precursoresV1 = true;
+  return true;
+}
 function isHipolito(pub) { return !!pub && normName(pub.name) === 'hipolito rosales'; }
 function canPreside(pub) { return !!pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') && pub.canPreside !== false; }
 function isDiscurso5(part) { const t = normName(part && part.title || ''); return !!part && part.section === 'Seamos mejores maestros' && /(^|\s)discurso(\s|$)/.test(t) && !/publico/.test(t); }
@@ -284,7 +306,6 @@ const VERIFY_CASES = [
   { name: 'Meltem Viveros', type: 'sex', q: '¿Meltem Viveros es hombre o mujer?' },
   { name: 'Jamin Martínez', type: 'sex', q: '¿Jamin Martínez es hombre o mujer?' },
   { name: 'Mainor Calero', type: 'confirm', q: '¿Mainor Calero es Maynor, el anciano? (en la lista venía «Mainor»)' },
-  { name: 'David Zárate', type: 'confirm', q: '¿David Zárate es el David anciano? (también hay David González)' },
   { name: 'Jadiel López', type: 'confirm', q: '¿Jadiel López es Jadhiel, el siervo ministerial?' },
   { name: 'Salvador Morales', type: 'confirm', q: '¿Salvador Morales es el siervo que en tu lista decía «SALVACIÓN»?' }
 ];
@@ -373,7 +394,7 @@ function ensureSeedMembers(st) {
       if (noGroup.marked === undefined) noGroup.marked = marked;
       return;
     }
-    st.publishers.push({ id: 'pn-' + (i + 1), name, category: 'Publicadores', group, marked });
+    st.publishers.push({ id: 'pn-' + (i + 1), name, category: 'Publicadores', group, marked, precursorRegular: !!marked });
   });
   (st.programs || []).forEach((pr) => { if (!pr.congregation) pr.congregation = 'Pueblo Nuevo'; });
   st[SEED_FLAG] = true;
@@ -524,6 +545,7 @@ function load() {
       if (s && Array.isArray(s.programs) && s.programs.length) {
         ensureSeedMembers(s);
         applyRoles(s);
+        applyPrecursores(s);
         ensureState(s);
         try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {}
         return s;
@@ -534,6 +556,7 @@ function load() {
   const fresh = ensureState({ programs: [prog], publishers: [], categories: DEFAULT_CATEGORIES.slice(), currentProgramId: prog.id, style: 'clasico' });
   ensureSeedMembers(fresh);
   applyRoles(fresh);
+  applyPrecursores(fresh);
   return fresh;
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
@@ -552,13 +575,18 @@ function catTag(pub) {
   if (!pub) return { label: '⚠ Verificar', cls: 'cat-verify' };
   if (pub.category === 'Ancianos') return { label: 'Anciano', cls: 'cat-anc' };
   if (pub.category === 'Siervos ministeriales') return { label: 'Siervo ms', cls: 'cat-sie' };
-  if (pub.category === 'Publicadoras' || pub.sex === 'mujer') return { label: 'Publicadora · M.', cls: 'cat-m' };
-  if (pub.category === 'Publicadores' && pub.sex === 'hombre') return { label: 'Publicador · H.', cls: 'cat-h' };
+  if (pub.category === 'Publicadoras' || pub.sex === 'mujer') return { label: 'Publicadora · Mujer', cls: 'cat-m' };
+  if (pub.category === 'Publicadores' && pub.sex === 'hombre') return { label: 'Publicador · Hombre', cls: 'cat-h' };
   return { label: '⚠ Verificar', cls: 'cat-verify' };
+}
+function precursorChip(pub) {
+  if (!pub || !pub.precursorRegular) return '';
+  const fem = pub.sex === 'mujer' || pub.category === 'Publicadoras';
+  return ' <span class="cat-chip cat-precursor">' + (fem ? 'Precursora regular' : 'Precursor regular') + '</span>';
 }
 function catChip(pub) {
   const t = catTag(pub);
-  return '<span class="cat-chip ' + t.cls + '">' + esc(t.label) + (needsVerify(pub) && t.cls !== 'cat-verify' ? ' · ⚠ Verificar' : '') + '</span>';
+  return '<span class="cat-chip ' + t.cls + '">' + esc(t.label) + (needsVerify(pub) && t.cls !== 'cat-verify' ? ' · ⚠ Verificar' : '') + '</span>' + precursorChip(pub);
 }
 /* Repeticiones en la semana y en el mes (2026-12-28): si el mismo
    hermano se repite, avisa con letra roja «Se repite». La oración y la
@@ -1496,7 +1524,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v28';
+const VERSION = 'v29';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1737,7 +1765,7 @@ function groupPageHTML(g) {
     '<h2 class="view-title">Grupo ' + g + '</h2><p class="hint">Total: ' + members.length + ' publicadores</p>' +
     '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
     '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' +
-    '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3>' +
+    '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3><p class="hint">Etiqueta roja: precursor regular. Para modificar categoría o precursor, ve a Secretario y toca el nombre en la base de datos.</p>' +
     (members.length ? members.map((p) => '<div class="db-row"><span class="db-name">' + esc(p.name) + ' ' + catChip(p) + '</span></div>').join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') + '</div>';
 }
 function mechanicalHTML() {
@@ -1755,15 +1783,24 @@ function publishersDBHTML() {
     '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
     '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
     '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
+    '<p class="hint">Toca un nombre para modificar su categoría y si es precursor regular. La etiqueta roja «Precursor regular» es la letra roja de la lista original; «Mujer» y «Hombre» van en la etiqueta de categoría.</p>' +
     list.map((p) =>
-      '<div class="db-row"><span class="db-name">' + esc(p.name) + ' ' + catChip(p) + '</span>' +
-      '<select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
-        '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
-      '<select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
-        '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>G' + g + '</option>').join('') + '</select>' +
-      ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
-        ? '<select data-db-preside="' + p.id + '" title="¿Puede presidir?"><option value="si"' + (p.canPreside !== false ? ' selected' : '') + '>Preside: sí</option><option value="no"' + (p.canPreside === false ? ' selected' : '') + '>Preside: no</option></select>' : '') +
-      '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>').join('') +
+      '<div class="db-row"><button type="button" class="db-name db-edit-btn" data-db-edit="' + p.id + '">' +
+      esc(p.name) + ' ' + catChip(p) + ' <span class="db-edit-hint">Modificar ›</span></button>' +
+      '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
+      (dbEditId === p.id
+        ? '<div class="db-editor"><strong>' + esc(p.name) + '</strong>' +
+          '<label class="field"><span>Categoría</span><select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
+            '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
+          '<label class="field"><span>Precursor regular</span><select data-db-precursor="' + p.id + '">' +
+            '<option value="si"' + (p.precursorRegular ? ' selected' : '') + '>Sí, precursor regular</option>' +
+            '<option value="no"' + (!p.precursorRegular ? ' selected' : '') + '>No</option></select></label>' +
+          '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
+            '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
+          ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
+            ? '<label class="field"><span>¿Puede presidir?</span><select data-db-preside="' + p.id + '"><option value="si"' + (p.canPreside !== false ? ' selected' : '') + '>Preside: sí</option><option value="no"' + (p.canPreside === false ? ' selected' : '') + '>Preside: no</option></select></label>' : '') +
+          '</div>'
+        : '')).join('') +
     '</div>';
 }
 function verifyHTML() {
@@ -1795,8 +1832,10 @@ function viewSecretario() {
   return '<h2 class="view-title">Secretario</h2><p class="hint">Base de datos de publicadores, los 7 grupos y tus tareas de secretario. La reunión pública y la limpieza las hace el Coordinador; la hoja de entre semana va en VYMC.</p>' +
     groupsHTML() +
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
-    ['Anciano','Siervo ms','Publicador · H.','Publicadora · M.','⚠ Verificar'].map((l) =>
+    ['Anciano','Siervo ms','Publicador · Hombre','Publicadora · Mujer','⚠ Verificar'].map((l) =>
       l + ' ' + state.publishers.filter((p) => catTag(p).label === l).length).join(' · ') + '.</p>' +
+    '<p class="hint">Etiqueta roja: <span class="cat-chip cat-precursor">Precursor regular</span> (la letra roja de la lista original). Son ' +
+    state.publishers.filter((p) => p.precursorRegular).length + '. Para modificar a alguien, toca su nombre abajo en la base de datos.</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
     verifyHTML() + publishersDBHTML() + roleTasksHTML('secretario');
 }
@@ -1921,7 +1960,7 @@ function importBackup(e) {
     const datos = JSON.parse(txt);
     if (!datos || !Array.isArray(datos.programs) || !Array.isArray(datos.publishers)) throw new Error('formato');
     if (!confirm('¿Restaurar esta copia? Se reemplazan los datos de este teléfono.')) return;
-    ensureSeedMembers(datos); applyRoles(datos); ensureState(datos);
+    ensureSeedMembers(datos); applyRoles(datos); applyPrecursores(datos); ensureState(datos);
     state = datos; save(); renderAll();
     alert('Copia restaurada: ' + state.publishers.length + ' publicadores.');
   }).catch(() => alert('Ese archivo no es una copia válida de Programa Congregación.'));
@@ -2216,6 +2255,8 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  const dbEdit = e.target.closest('[data-db-edit]');
+  if (dbEdit) { dbEditId = dbEditId === dbEdit.dataset.dbEdit ? '' : dbEdit.dataset.dbEdit; renderAll(); return; }
   const dbDel = e.target.closest('[data-db-del]');
   if (dbDel) {
     const pub = state.publishers.find((p) => p.id === dbDel.dataset.dbDel);
@@ -2246,7 +2287,7 @@ document.addEventListener('click', (e) => {
     const name = document.getElementById('dbNewName').value.trim();
     if (!name) { alert('Escribe el nombre primero.'); return; }
     state.publishers.push({ id: uid(), name, category: document.getElementById('dbNewCat').value,
-      group: document.getElementById('dbNewGroup').value, sex: sexByName(name), ageGroup: '' });
+      group: document.getElementById('dbNewGroup').value, sex: sexByName(name), ageGroup: '', precursorRegular: false });
     save(); renderAll();
   }
 });
@@ -2259,7 +2300,9 @@ document.addEventListener('change', (e) => {
     return;
   }
   const cat = e.target.closest('[data-db-cat]');
-  if (cat) { const p = state.publishers.find((x) => x.id === cat.dataset.dbCat); if (p) { p.category = cat.value; save(); } return; }
+  if (cat) { const p = state.publishers.find((x) => x.id === cat.dataset.dbCat); if (p) { p.category = cat.value; if (cat.value === 'Publicadoras') p.sex = 'mujer'; else if (cat.value === 'Publicadores' || cat.value === 'Ancianos' || cat.value === 'Siervos ministeriales') p.sex = 'hombre'; p.verified = true; save(); renderAll(); } return; }
+  const prec = e.target.closest('[data-db-precursor]');
+  if (prec) { const p = state.publishers.find((x) => x.id === prec.dataset.dbPrecursor); if (p) { p.precursorRegular = prec.value === 'si'; p.marked = p.precursorRegular; save(); renderAll(); } return; }
   const grp = e.target.closest('[data-db-group]');
   if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); } return; }
   const pre = e.target.closest('[data-db-preside]');
