@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v68';
+const VERSION = 'v69';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2145,6 +2145,7 @@ function informesHTML() {
     const cols = b[3] ? 'inf-cols-pre' : 'inf-cols-pub';
     const cinta = '<div class="inf-linea inf-linea-' + b[0] + '" aria-hidden="true"></div>' +
       '<div class="inf-bloque-label inf-label-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
+      '<div class="inf-scroll"><div class="inf-ancho">' +
       '<div class="bloque-cinta bloque-' + b[0] + ' inf-cinta ' + cols + '">' +
       '<span class="inf-col-h inf-col-nombre">Nombre</span>' +
       '<span class="inf-col-h">Participó</span><span class="inf-col-h">Estudios</span>' +
@@ -2156,7 +2157,7 @@ function informesHTML() {
         '<label class="inf-check"><input type="checkbox" data-inf="' + p.id + ':p"' + (informeDe(p.id).p ? ' checked' : '') + ' aria-label="Participó"></label>' +
         num(p, 'e') + (b[3] ? num(p, 'h') : '<span></span>') + nota(p) + '</div>';
     }).join('') : '<p class="empty bloque-empty">—</p>';
-    return cinta + '<div class="card bloque-card inf-card">' + filas + '</div>';
+    return cinta + '<div class="card bloque-card inf-card">' + filas + '</div></div></div>';
   }).join('');
   return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="informes-back">‹ ' +
     (uiGroup >= 0 ? titulo : 'Secretario') + '</button>' +
