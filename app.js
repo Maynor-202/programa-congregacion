@@ -8,7 +8,7 @@ let monthEditMode = false;
 let dbEditId = '';
 let dbEditPos = null; /* v44 posición ventana modificaciones */
 let dbNewSel = 'Ancianos'; let dbNewBase = 'Ancianos'; let dbNewNameVal = ''; /* v47 agregar: categoría única deslizable */
-let dbAddOpen = false; let dbAddPos = null; /* v48 ventana agregar/categorías flotante movible */
+let dbAddOpen = false; let dbAddPos = null; let dbNewEstado = ''; /* v58 agregar: Estado */ /* v48 ventana agregar/categorías flotante movible */
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
 const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
 const SECTION_BAR = {
@@ -1676,7 +1676,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v57';
+const VERSION = 'v58';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1996,6 +1996,10 @@ function groupPageHTML(g) {
     SERVICIOS.filter((sv) => sv.id).map((sv) => '<button type="button" class="cat-float-opt' + (dbNewSel === sv.id ? ' active' : '') +
       '" data-db-newcat="' + sv.id + '"><span class="cat-float-radio"></span><span class="cat-float-label">' + esc(sv.label) + '</span>' +
       (dbNewSel === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
+    '</div></div>' +
+    '<div class="field"><span>Estado</span><div class="estado-lista">' +
+    '<label class="puede-opt"><span class="puede-label">Inactivo</span><input type="checkbox" data-db-newestado="inactivo"' + (dbNewEstado === 'inactivo' ? ' checked' : '') + '></label>' +
+    '<label class="puede-opt"><span class="puede-label">Irregular</span><input type="checkbox" data-db-newestado="irregular"' + (dbNewEstado === 'irregular' ? ' checked' : '') + '></label>' +
     '</div></div>' +
     '<div class="db-window-actions"><button type="button" class="db-add-cancel" data-act="db-add-close">Cancelar</button>' +
     '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
@@ -2937,8 +2941,8 @@ document.addEventListener('click', (e) => {
     state.publishers.push({ id: uid(), name, category: dbNewBase,
       group: act.dataset.group || '', sex: dbNewBase === 'Publicadoras' ? 'mujer' : 'hombre',
       ageGroup: '', servicio: esServicio ? dbNewSel : '',
-      precursorRegular: dbNewSel === 'pre-reg', marked: dbNewSel === 'pre-reg', verified: true });
-    dbNewNameVal = ''; dbAddOpen = false; dbAddPos = null;
+      precursorRegular: dbNewSel === 'pre-reg', marked: dbNewSel === 'pre-reg', estado: dbNewEstado, verified: true });
+    dbNewNameVal = ''; dbNewEstado = ''; dbAddOpen = false; dbAddPos = null;
     save(); renderAll();
   }
 });
@@ -2958,6 +2962,8 @@ document.addEventListener('change', (e) => {
   if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; uiGroup = grp.value ? Number(grp.value) : 0; save(); renderAll(); } return; }
   const nm = e.target.closest('[data-db-name]');
   if (nm) { const p = state.publishers.find((x) => x.id === nm.dataset.dbName); const v = nm.value.trim(); if (p && v) { p.name = v; save(); renderAll(); } return; }
+  const newEst = e.target.closest('[data-db-newestado]');
+  if (newEst) { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbNewEstado = newEst.checked ? newEst.dataset.dbNewestado : ''; renderAll(); return; }
   const est = e.target.closest('[data-db-estado]');
   if (est) { const i = est.dataset.dbEstado.indexOf(':'); const p = state.publishers.find((x) => x.id === est.dataset.dbEstado.slice(0, i)); const v = est.dataset.dbEstado.slice(i + 1); if (p) { p.estado = est.checked ? v : ''; save(); renderAll(); } return; }
   const puede = e.target.closest('[data-db-puede]');
