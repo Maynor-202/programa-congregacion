@@ -1681,7 +1681,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v51';
+const VERSION = 'v52';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1940,10 +1940,9 @@ function publisherRowHTML(p) {
         '<div class="puede-lista">' + ASIGNACIONES_PUEDE.map((g) => {
           const items = g.items.filter(([aid]) => puedeMarcar(p, aid));
           return items.length ? '<div class="puede-grupo">' + esc(g.grupo) + '</div>' + items.map(([aid, label]) =>
-            '<label class="puede-opt">' +
+            '<label class="puede-opt"><span class="puede-label">' + esc(label) + '</span>' +
             '<input type="checkbox" data-db-puede="' + p.id + ':' + aid + '"' +
-            (puedeDar(p, aid) ? ' checked' : '') + '> ' +
-            '<span>' + esc(label) + '</span></label>').join('') : '';
+            (puedeDar(p, aid) ? ' checked' : '') + '></label>').join('') : '';
         }).join('') + '</div></div>' +
 '</div></div>'
       : '');

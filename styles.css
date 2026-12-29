@@ -869,3 +869,13 @@ html[data-mode="oscuro"] .db-add-cancel{background:#162231;border-color:#344a66;
 .db-window-actions{gap:6px}
 .db-add-cancel{padding:6px 11px;font-size:12.5px}
 .db-add-submit{padding:6px 13px;font-size:12.5px}
+
+
+/* v52 asignaciones bonita: texto izquierda, casilla derecha, deslizable.
+   Causa foto: input width:100% empujaba texto fuera y centraba casilla. */
+.puede-lista{max-height:150px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:2px 0}
+.puede-grupo{padding:7px 9px 2px;font-size:10.5px}
+.puede-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;min-height:30px;text-align:left}
+.puede-opt .puede-label{display:block;flex:1 1 auto;min-width:0;margin:0;color:#31465e;font-size:12.5px;line-height:1.25;text-align:left;overflow-wrap:anywhere}
+.puede-opt input[type="checkbox"]{width:17px;height:17px;min-width:17px;flex:0 0 17px;margin:0 0 0 auto;padding:0;accent-color:#2456e6}
+html[data-mode="oscuro"] .puede-opt .puede-label{color:#dbe6f3}
