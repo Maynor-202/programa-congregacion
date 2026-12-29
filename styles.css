@@ -1072,14 +1072,17 @@ html[data-mode="oscuro"] .inf-card-esp .inf-row{border-bottom-color:#977f3d}
    botón verde Grupo; imagen horizontal tipo tarjeta, sin borde ni línea,
    difuminada en los bordes. */
 .hist-foto{position:relative;margin:2px 0 10px;border:0;border-radius:18px;overflow:hidden}
-.hist-foto img{display:block;width:100%;height:132px;object-fit:cover;border:0;
+.hist-foto img{display:block;width:100%;height:228px;object-fit:cover;object-position:50% 28%;border:0;
   -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 82%,transparent 100%);
   mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 82%,transparent 100%)}
-.hist-foto::after{content:"";position:absolute;inset:auto 0 0;height:62%;pointer-events:none;
-  background:linear-gradient(to top,rgba(6,38,29,.62),rgba(6,38,29,0))}
-.hist-title{position:absolute;left:16px;bottom:14px;z-index:1;margin:0;color:#fff;
-  text-shadow:0 1px 8px rgba(0,0,0,.55)}
-html[data-mode="oscuro"] .hist-title{color:#fff}
+.hist-foto::after{content:"";position:absolute;inset:0 0 auto;height:58%;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.88),rgba(255,255,255,.45) 55%,rgba(255,255,255,0))}
+.hist-texto{position:absolute;left:16px;right:16px;top:14px;z-index:1}
+.hist-title{margin:0;color:#0b3d2e;text-shadow:0 1px 6px rgba(255,255,255,.9)}
+.hist-verso{margin:4px 0 0;max-width:300px;color:#173f33;font-size:15px;line-height:1.35;
+  font-weight:600;text-shadow:0 1px 6px rgba(255,255,255,.95)}
+.hist-verso span{white-space:nowrap;color:#0b5a43}
+html[data-mode="oscuro"] .hist-title{color:#0b3d2e}
 .hist-fecha{border:0;background:none;padding:0;margin:0;cursor:pointer;color:inherit;
   font:inherit;text-align:left}
 .hist-fecha strong{white-space:nowrap}
