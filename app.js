@@ -1677,7 +1677,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v62';
+const VERSION = 'v63';
 let uiGroup = -1;
 let uiInformes = false;
 let uiInformeGrupo = 1;
@@ -2030,7 +2030,8 @@ function groupPageHTML(g) {
    (y desde cada grupo). Pub. sin Horas; la cinta Pre. Aux. / Pre. Reg.
    lleva «Horas». Sin conteo en la cinta. Resumen del mes separado:
    Pub. participaron/estudios, Aux. horas/estudios, Reg. horas/estudios.
-   Se guarda por mes en el teléfono (state.informes) y baja en PDF/PNG. */
+   Se guarda por mes en el teléfono (state.informes, campo n = Notas) y baja en PDF/PNG.
+   Notas: columna fina a la derecha, alineada en todos los bloques. */
 const MESES_INF = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 function informeMesKey() {
   if (!/^\d{4}-\d{2}$/.test(uiInformeMes)) {
@@ -2095,19 +2096,22 @@ function informesHTML() {
     return '<input type="number" inputmode="numeric" min="0" class="inf-num" data-inf="' + p.id + ':' + campo +
       '" value="' + (v === undefined || v === '' ? '' : esc(v)) + '" aria-label="' + (campo === 'h' ? 'Horas' : 'Estudios') + '">';
   };
+  const nota = (p) => '<input type="text" class="inf-nota" data-inf="' + p.id + ':n" value="' +
+    esc(informeDe(p.id).n || '') + '" aria-label="Notas">';
   const bloques = informesBloques(members).map((b) => {
     const cols = b[3] ? 'inf-cols-pre' : 'inf-cols-pub';
     const cinta = '<div class="inf-bloque-label inf-label-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
       '<div class="bloque-cinta bloque-' + b[0] + ' inf-cinta ' + cols + '">' +
       '<span class="inf-col-h inf-col-nombre">Nombre</span>' +
       '<span class="inf-col-h">Participó</span><span class="inf-col-h">Estudios</span>' +
-      (b[3] ? '<span class="inf-col-h">Horas</span>' : '') + '</div>';
+      (b[3] ? '<span class="inf-col-h">Horas</span>' : '<span class="inf-col-h"></span>') +
+      '<span class="inf-col-h inf-col-notas">Notas</span></div>';
     const filas = b[2].length ? b[2].map((p, i) => {
       const rol = p.category === 'Ancianos' ? 'Anciano' : (p.category === 'Siervos ministeriales' ? 'Siervo ms' : '');
       return '<div class="inf-row ' + cols + '"><span class="bloque-num">' + (i + 1) + '.</span>' +
         '<span class="inf-name">' + pubNameHTML(p) + (rol ? ' <span class="bloque-rol">' + rol + '</span>' : '') + '</span>' +
         '<label class="inf-check"><input type="checkbox" data-inf="' + p.id + ':p"' + (informeDe(p.id).p ? ' checked' : '') + ' aria-label="Participó"></label>' +
-        num(p, 'e') + (b[3] ? num(p, 'h') : '') + '</div>';
+        num(p, 'e') + (b[3] ? num(p, 'h') : '<span></span>') + nota(p) + '</div>';
     }).join('') : '<p class="empty bloque-empty">—</p>';
     return cinta + '<div class="card bloque-card inf-card">' + filas + '</div>';
   }).join('');
@@ -2156,7 +2160,7 @@ function informesCanvas() {
   ctx.fillText('Superintendente: ' + (taskName(lead.sup) || '—'), M, 158);
   ctx.fillText('Auxiliar: ' + (taskName(lead.aux) || '—'), M + inner / 2, 158);
   const pastel = { pub: ['#e4efe7', '#0e4d3a'], aux: ['#e2ebfa', '#274b7a'], reg: ['#f8e4e4', '#7a2e2e'], ms: ['#efe8f7', '#4b3570'], esp: ['#fdf1da', '#7a5a1e'] };
-  const xPart = W - M - 360, xEst = W - M - 210, xHor = W - M - 80;
+  const xPart = W - M - 570, xEst = W - M - 420, xHor = W - M - 290, xNotas = W - M - 185;
   let y = 196;
   bloques.forEach((b) => {
     const c = pastel[b[0]] || pastel.pub;
@@ -2170,6 +2174,7 @@ function informesCanvas() {
     ctx.fillText('Participó', xPart, y + cintaH / 2 + 1);
     ctx.fillText('Estudios', xEst, y + cintaH / 2 + 1);
     if (b[3]) ctx.fillText('Horas', xHor, y + cintaH / 2 + 1);
+    ctx.fillText('Notas', xNotas + 85, y + cintaH / 2 + 1);
     ctx.textAlign = 'left';
     y += cintaH + 8;
     if (!b[2].length) {
@@ -2183,7 +2188,10 @@ function informesCanvas() {
       ctx.fillStyle = servicioDe(p) === 'pre-reg' ? '#b3261e' : '#24302a';
       ctx.font = (servicioDe(p) === 'pre-reg' ? 'bold ' : '') + '27px sans-serif';
       const rol = p.category === 'Ancianos' ? ' · Anciano' : (p.category === 'Siervos ministeriales' ? ' · Siervo ms' : '');
-      ctx.fillText(p.name + rol, M + 66, y + rowH / 2);
+      let nombreTxt = p.name + rol;
+      while (nombreTxt.length > 4 && ctx.measureText(nombreTxt).width > xPart - M - 96) nombreTxt = nombreTxt.slice(0, -2);
+      if (nombreTxt !== p.name + rol) nombreTxt = nombreTxt.trimEnd() + '…';
+      ctx.fillText(nombreTxt, M + 66, y + rowH / 2);
       ctx.strokeStyle = '#0e4d3a'; ctx.lineWidth = 2.5;
       rr(xPart - 17, y + rowH / 2 - 17, 34, 34, 8);
       if (inf.p) { ctx.fillStyle = '#0e7a55'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
@@ -2193,6 +2201,11 @@ function informesCanvas() {
       ctx.fillText(inf.e === undefined || inf.e === '' ? '—' : String(inf.e), xEst, y + rowH / 2);
       if (b[3]) { ctx.font = 'bold 27px sans-serif'; ctx.fillText(inf.h === undefined || inf.h === '' ? '—' : String(inf.h), xHor, y + rowH / 2); }
       ctx.textAlign = 'left';
+      if (inf.n) { ctx.fillStyle = '#24302a'; ctx.font = '22px sans-serif';
+        let notaTxt = String(inf.n);
+        while (notaTxt.length > 3 && ctx.measureText(notaTxt).width > 172) notaTxt = notaTxt.slice(0, -2);
+        if (notaTxt !== String(inf.n)) notaTxt = notaTxt.trimEnd() + '…';
+        ctx.fillText(notaTxt, xNotas, y + rowH / 2); }
       ctx.strokeStyle = '#e6ebdf'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(M, y + rowH); ctx.lineTo(W - M, y + rowH); ctx.stroke();
       y += rowH;
@@ -3254,8 +3267,9 @@ document.addEventListener('input', (e) => {
   const inf = e.target.closest && e.target.closest('[data-inf]');
   if (!inf || inf.type === 'checkbox') return;
   const i = inf.dataset.inf.indexOf(':');
-  const v = inf.value === '' ? '' : Math.max(0, Math.floor(Number(inf.value) || 0));
-  informeSet(inf.dataset.inf.slice(0, i), inf.dataset.inf.slice(i + 1), v);
+  const campo = inf.dataset.inf.slice(i + 1);
+  const v = campo === 'n' ? inf.value : (inf.value === '' ? '' : Math.max(0, Math.floor(Number(inf.value) || 0)));
+  informeSet(inf.dataset.inf.slice(0, i), campo, v);
   const box = document.getElementById('infResumen');
   if (box) box.innerHTML = informesResumenHTML(groupMembers(uiInformeGrupo || ''));
 });
