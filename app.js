@@ -1681,7 +1681,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v50';
+const VERSION = 'v51';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -2474,7 +2474,7 @@ function placeDbEditor(){
   const head=box.querySelector('.db-editor-head'); if(!head) return;
   head.addEventListener('pointerdown',(e)=>{
     if(e.target.closest('.db-editor-x')) return;
-    e.preventDefault();
+    e.preventDefault(); try{head.setPointerCapture(e.pointerId);}catch(_){}
     const dx=e.clientX-box.offsetLeft, dy=e.clientY-box.offsetTop;
     const move=(ev)=>{ box.style.left=(ev.clientX-dx)+'px'; box.style.top=(ev.clientY-dy)+'px';
       floatClamp(box); dbEditPos={left:box.offsetLeft,top:box.offsetTop}; };
@@ -2496,7 +2496,7 @@ function placeDbAdd(){
   const head=box.querySelector('.db-add-head'); if(!head) return;
   head.addEventListener('pointerdown',(e)=>{
     if(e.target.closest('.db-add-x')) return;
-    e.preventDefault();
+    e.preventDefault(); try{head.setPointerCapture(e.pointerId);}catch(_){}
     const dx=e.clientX-box.offsetLeft, dy=e.clientY-box.offsetTop;
     const move=(ev)=>{ box.style.left=(ev.clientX-dx)+'px'; box.style.top=(ev.clientY-dy)+'px';
       floatClamp(box); dbAddPos={left:box.offsetLeft,top:box.offsetTop}; };
