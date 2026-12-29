@@ -1677,7 +1677,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v65';
+const VERSION = 'v66';
 let uiGroup = -1;
 let uiInformes = false;
 let uiInformeGrupo = 1;
@@ -1999,8 +1999,8 @@ function groupPageHTML(g) {
   const btn = (t) => '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-group-leader="' + g + ':' + (t === lead.sup ? 'sup' : 'aux') + '">' + (taskName(t) ? taskNameHTML(t) : 'Tocar para asignar') + '</button>';
   return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="group-back">‹ Secretario</button>' +
     '<h2 class="grupo-title">' + titulo + '</h2></div>' +
-    (g ? '<div class="card grupo-leaders"><div class="grupo-leader"><small>Superintendente</small>' + btn(lead.sup) + '</div>' +
-    '<div class="grupo-leader"><small>Auxiliar</small>' + btn(lead.aux) + '</div></div>' : '') +
+    (g ? '<div class="card grupo-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small>' + btn(lead.sup) + '</div>' +
+    '<div class="grupo-leader leader-aux"><small>Auxiliar</small>' + btn(lead.aux) + '</div></div>' : '') +
     grupoBloquesHTML(members) +
     resumenGrupoHTML(members, titulo) +
     '<button type="button" class="db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
@@ -2124,9 +2124,9 @@ function informesHTML() {
     '<h2 class="grupo-title inf-title">Informes del grupo</h2><p class="inf-sub">' + titulo + '</p>' +
     '<div class="inf-grupos">' + [1,2,3,4,5,6,7].map((n) =>
       '<button type="button" class="inf-grupo-chip' + (n === g ? ' active' : '') + '" data-inf-grupo="' + n + '">' + n + '</button>').join('') + '</div>' +
-    (g ? '<div class="card grupo-leaders"><div class="grupo-leader"><small>Superintendente</small><strong>' +
+    (g ? '<div class="card grupo-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small><strong>' +
       esc(taskName(lead.sup) || '—') + '</strong></div>' +
-      '<div class="grupo-leader"><small>Auxiliar</small><strong>' + esc(taskName(lead.aux) || '—') + '</strong></div></div>' : '') +
+      '<div class="grupo-leader leader-aux"><small>Auxiliar</small><strong>' + esc(taskName(lead.aux) || '—') + '</strong></div></div>' : '') +
     bloques +
     '<div class="resumen-grupo resumen-3 inf-resumen"><div class="resumen-head"><strong>Resumen del mes</strong><span>' +
     informeMesLabel(key) + '</span></div><div id="infResumen">' + informesResumenHTML(members) + '</div></div>' +
@@ -2158,9 +2158,16 @@ function informesCanvas() {
   ctx.fillText(informeMesLabel(), W - M, 66); ctx.textAlign = 'left';
   ctx.fillStyle = '#5a665e'; ctx.font = 'bold 28px sans-serif';
   ctx.fillText(titulo + ' · ' + congName(), M, 112);
+  ctx.font = 'bold 25px sans-serif'; ctx.fillStyle = '#147a5c';
+  ctx.fillText('Superintendente: ', M, 158);
+  const supW = ctx.measureText('Superintendente: ').width;
   ctx.font = '25px sans-serif'; ctx.fillStyle = '#24302a';
-  ctx.fillText('Superintendente: ' + (taskName(lead.sup) || '—'), M, 158);
-  ctx.fillText('Auxiliar: ' + (taskName(lead.aux) || '—'), M + inner / 2, 158);
+  ctx.fillText(taskName(lead.sup) || '—', M + supW, 158);
+  ctx.font = 'bold 25px sans-serif'; ctx.fillStyle = '#3565a8';
+  ctx.fillText('Auxiliar: ', M + inner / 2, 158);
+  const auxW = ctx.measureText('Auxiliar: ').width;
+  ctx.font = '25px sans-serif'; ctx.fillStyle = '#24302a';
+  ctx.fillText(taskName(lead.aux) || '—', M + inner / 2 + auxW, 158);
   const pastel = { pub: ['#e4efe7', '#0e4d3a'], aux: ['#e2ebfa', '#274b7a'], reg: ['#f8e4e4', '#7a2e2e'], ms: ['#efe8f7', '#4b3570'], esp: ['#fdf1da', '#7a5a1e'] };
   const lineaColor = { pub: '#2e8b6e', aux: '#4a76b8', reg: '#b85a5a', ms: '#7a5fa8', esp: '#c19a2e' };
   const xPart = W - M - 570, xEst = W - M - 420, xHor = W - M - 290, xNotas = W - M - 185;
