@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v77';
+const VERSION = 'v78';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2190,7 +2190,7 @@ function informesHTML() {
     '<div class="actions no-print"><button type="button" class="btn" data-act="inf-pdf">PDF</button>' +
     '<button type="button" class="btn" data-act="inf-png">PNG</button></div>';
 }
-function informesCanvas() {
+async function informesCanvas() {
   const g = uiInformeGrupo;
   const members = groupMembers(g || '');
   const lead = state.groupLeaders[g] || {};
@@ -2207,7 +2207,25 @@ function informesCanvas() {
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
   ctx.fillStyle = '#f4f6f1'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#ffffff'; rr(18, 18, W - 36, H - 36, 16); ctx.fill();
-  ctx.strokeStyle = '#d9e2d5'; ctx.lineWidth = 2; ctx.stroke();
+  /* Foto de fondo como marca de agua en toda la hoja, suave para que el
+     texto se lea bien; si la foto no carga, la hoja sale como antes. */
+  const fotoMarca = await new Promise((res) => {
+    const im = new Image(); let listo = false;
+    const fin = (v) => { if (!listo) { listo = true; res(v); } };
+    im.onload = () => fin(im); im.onerror = () => fin(null);
+    setTimeout(() => fin(null), 2500);
+    im.src = 'img/informes-predican.jpg';
+  });
+  if (fotoMarca && fotoMarca.width) {
+    ctx.save(); rr(18, 18, W - 36, H - 36, 16); ctx.clip();
+    const escFoto = Math.max((W - 36) / fotoMarca.width, (H - 36) / fotoMarca.height);
+    const fotoW = fotoMarca.width * escFoto, fotoH = fotoMarca.height * escFoto;
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(fotoMarca, (W - fotoW) / 2, (H - fotoH) / 2, fotoW, fotoH);
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(18, 18, W - 36, H - 36); ctx.restore();
+  }
+  ctx.strokeStyle = '#d9e2d5'; ctx.lineWidth = 2; rr(18, 18, W - 36, H - 36, 16); ctx.stroke();
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0e4d3a'; ctx.font = 'bold 40px sans-serif';
   ctx.fillText(g ? 'Informes del grupo ' + g : 'Informes · Sin grupo', M, 66);
@@ -2226,13 +2244,13 @@ function informesCanvas() {
   ctx.font = '25px sans-serif'; ctx.fillStyle = '#24302a';
   ctx.fillText(taskName(lead.aux) || '—', M + inner / 2 + auxW, 158);
   const pastel = { pub: ['#e4efe7', '#0e4d3a'], aux: ['#e2ebfa', '#274b7a'], reg: ['#f8e4e4', '#7a2e2e'], ms: ['#efe8f7', '#4b3570'], esp: ['#fdf1da', '#7a5a1e'] };
-  const lineaColor = { pub: '#2e8b6e', aux: '#4a76b8', reg: '#b85a5a', ms: '#7a5fa8', esp: '#c19a2e' };
+  const lineaColor = { pub: '#7fb8a4', aux: '#93b1d8', reg: '#d89a9a', ms: '#b3a1d1', esp: '#d9bd7f' };
   const xPart = W - M - 570, xEst = W - M - 420, xHor = W - M - 290, xNotas = W - M - 185;
   let y = 196;
   bloques.forEach((b) => {
     const c = pastel[b[0]] || pastel.pub;
     ctx.fillStyle = lineaColor[b[0]] || lineaColor.pub;
-    rr(M, y + 4, inner, 4, 2); ctx.fill();
+    rr(M, y + 5, inner, 2, 1); ctx.fill();
     y += lineaH;
     ctx.fillStyle = c[1]; ctx.font = 'bold 29px sans-serif';
     ctx.fillText(b[1], M + 4, y + labelH / 2 + 1);
@@ -2275,7 +2293,7 @@ function informesCanvas() {
         while (notaTxt.length > 3 && ctx.measureText(notaTxt).width > 172) notaTxt = notaTxt.slice(0, -2);
         if (notaTxt !== String(inf.n)) notaTxt = notaTxt.trimEnd() + '…';
         ctx.fillText(notaTxt, xNotas, y + rowH / 2); }
-      if (i < b[2].length - 1) { ctx.strokeStyle = lineaColor[b[0]] || lineaColor.pub; ctx.globalAlpha = .45; ctx.lineWidth = 2;
+      if (i < b[2].length - 1) { ctx.strokeStyle = lineaColor[b[0]] || lineaColor.pub; ctx.globalAlpha = .55; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(M, y + rowH); ctx.lineTo(W - M, y + rowH); ctx.stroke(); ctx.globalAlpha = 1; }
       y += rowH;
     });
@@ -2297,16 +2315,16 @@ function informesCanvas() {
 function informesNombreArchivo(ext) {
   return 'informes-grupo-' + (uiInformeGrupo || 'sin-grupo') + '-' + informeMesKey() + '.' + ext;
 }
-function informesPNG() {
+async function informesPNG() {
   informesMarcarEnviado();
   const a = document.createElement('a');
-  a.href = informesCanvas().toDataURL('image/png');
+  a.href = (await informesCanvas()).toDataURL('image/png');
   a.download = informesNombreArchivo('png');
   a.click();
 }
-function informesPDF() {
+async function informesPDF() {
   informesMarcarEnviado();
-  const canvas = informesCanvas();
+  const canvas = await informesCanvas();
   const data = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
   const bin = atob(data); const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
