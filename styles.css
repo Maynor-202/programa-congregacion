@@ -549,3 +549,84 @@ html[data-mode="oscuro"] .sesion-body h3{color:var(--ink)}
 .cat-float-opt:last-child{border-bottom:0}
 .cat-float-opt.active{font-weight:800;color:#b3261e}
 .cat-float-check{color:#b8860b;font-weight:900}
+
+
+/* v33 ventana flotante wol/JW Notes para textos bíblicos */
+.bible-ref{background:none;border:0;padding:0;margin:0;font:inherit;color:#1a5fb4;font-weight:600;cursor:pointer;text-decoration:none}
+.bible-ref:active{text-decoration:underline}
+.bible-float{position:fixed;z-index:90;width:min(78vw,350px);max-height:64vh;display:flex;flex-direction:column;background:#fff;color:#222;border-radius:8px;overflow:hidden;box-shadow:0 10px 34px rgba(0,0,0,.34);font-family:system-ui,sans-serif}
+.bible-float-head{display:flex;justify-content:space-between;align-items:center;background:#5a5a5a;color:#fff;padding:8px 12px;font-size:14px;font-weight:600;cursor:move;touch-action:none}
+.bible-float-x{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
+.bible-float-strip{display:flex;align-items:center;gap:10px;background:#e8e8e8;padding:0 10px 0 0;min-height:56px}
+.bible-float-strip img{width:56px;height:56px;object-fit:cover;flex:0 0 56px}
+.bible-float-titles{flex:1;min-width:0;display:flex;flex-direction:column}
+.bible-float-title{color:#1a5fb4;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bible-float-pub{color:#1a5fb4;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bible-float-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:#1a5fb4;color:#fff;font-size:15px;cursor:pointer}
+.bible-float-body{overflow-y:auto;padding:12px 14px;font-size:16px;line-height:1.55}
+.bible-float-body p{margin:0 0 8px}
+.bible-vnum{color:#1a5fb4}
+.bible-float-loading{color:#666}
+html[data-mode="oscuro"] .bible-float{background:#242424;color:#eee}
+html[data-mode="oscuro"] .bible-float-strip{background:#333}
+@media print{.bible-float{display:none}}
+
+
+/* v34: escritura y tema visual estilo jw.org en las páginas de recordatorio.
+   Solo Secretario / Coordinador / SP / VYMC (Inicio y página de cada sesión):
+   sans limpia, blanco, gris oscuro, azul de enlace, reglas finas, sin Georgia
+   ni esmeralda/dorado de la app. Respeta claro/oscuro y Formato de la letra. */
+.sesion-jworg{
+  --jw-ink:#292929; --jw-muted:#666; --jw-blue:#1a5fb4; --jw-line:#d9d9d9;
+  --jw-paper:#fff; --jw-soft:#f4f4f4;
+  background:var(--jw-paper); color:var(--jw-ink);
+  border:1px solid var(--jw-line); border-radius:4px;
+  box-shadow:0 1px 3px rgba(0,0,0,.08); overflow:hidden; margin:16px 0;
+  font-family:"Noto Sans",Arial,Helvetica,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+.sesion-jworg .sesion-img{height:190px;border-bottom:1px solid var(--jw-line)}
+.sesion-jworg .sesion-body{padding:20px 20px 22px;max-width:46rem}
+.sesion-jworg .sesion-kicker{
+  margin:0 0 6px;color:var(--jw-muted);font-size:calc(12px * var(--fscale,1));
+  font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.35;
+}
+.sesion-jworg .sesion-body h3{
+  margin:0 0 12px;color:var(--jw-ink);font-family:inherit;
+  font-size:calc(25px * var(--fscale,1));font-weight:700;line-height:1.25;letter-spacing:-.01em;
+}
+.sesion-jworg .sesion-rec{
+  margin:0 0 16px;padding:12px 14px;background:var(--jw-soft);
+  border-left:4px solid var(--jw-blue);color:var(--jw-ink);
+  font-size:calc(16px * var(--fscale,1));line-height:1.55;
+}
+.sesion-jworg .sesion-rec strong{font-weight:700}
+.sesion-jworg .btn-primary{
+  background:var(--jw-blue);border-color:var(--jw-blue);color:#fff;border-radius:3px;
+  font-family:inherit;font-size:calc(15px * var(--fscale,1));font-weight:700;padding:10px 18px;
+}
+.sesion-jworg .sesion-info{margin-top:18px;border-top:1px solid var(--jw-line);padding-top:16px}
+.sesion-jworg .sesion-info p{
+  margin:0 0 14px;color:var(--jw-ink);
+  font-size:calc(17px * var(--fscale,1));line-height:1.65;font-weight:400;
+}
+.sesion-jworg .sesion-info p:last-child{margin-bottom:0}
+.sesion-jworg .sesion-img-dentro{
+  height:170px;border-radius:2px;margin:4px 0 16px;border:1px solid var(--jw-line);
+}
+.sesion-jworg .bible-ref{color:var(--jw-blue);font-weight:600}
+.sesion-jworg .bible-ref:hover,.sesion-jworg .bible-ref:focus{text-decoration:underline}
+html[data-mode="oscuro"] .sesion-jworg{
+  --jw-ink:#ececec; --jw-muted:#b8b8b8; --jw-blue:#7ab3f0;
+  --jw-line:#444; --jw-paper:#242424; --jw-soft:#2e2e2e;
+  box-shadow:0 1px 3px rgba(0,0,0,.35);
+}
+html[data-mode="oscuro"] .sesion-jworg .btn-primary{background:#1a5fb4;border-color:#1a5fb4;color:#fff}
+@media (max-width:760px){
+  .sesion-jworg .sesion-img{height:165px}
+  .sesion-jworg .sesion-body{padding:17px 16px 19px}
+  .sesion-jworg .sesion-body h3{font-size:calc(23px * var(--fscale,1))}
+  .sesion-jworg .sesion-info p{font-size:calc(16.5px * var(--fscale,1));line-height:1.62}
+  .sesion-jworg .sesion-img-dentro{height:150px}
+}
+@media print{.sesion-jworg{box-shadow:none}}

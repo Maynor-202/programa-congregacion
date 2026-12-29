@@ -1548,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v32';
+const VERSION = 'v34';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1852,9 +1852,9 @@ const SESIONES = [
 let uiSesionAbierta = '';
 function sesionCardHTML(ses) {
   const abierta = uiSesionAbierta === ses.id;
-  return '<article class="sesion-card"><img class="sesion-img" src="' + ses.img + '" alt="">' +
-    '<div class="sesion-body"><h3>' + esc(ses.nombre) + '</h3>' +
-    '<p class="sesion-rec"><strong>Recordatorio:</strong> ' + esc(ses.recordatorio) + '</p>' +
+  return '<article class="sesion-card sesion-jworg"><img class="sesion-img" src="' + ses.img + '" alt="">' +
+    '<div class="sesion-body"><p class="sesion-kicker">Recordatorio</p><h3>' + esc(ses.nombre) + '</h3>' +
+    '<p class="sesion-rec">' + esc(ses.recordatorio) + '</p>' +
     '<button type="button" class="btn btn-primary" data-sesion-open="' + ses.id + '">' + (abierta ? 'Cerrar' : 'Abrir') + '</button>' +
     (abierta ? '<div class="sesion-info"><img class="sesion-img-dentro" src="' + ses.dentro + '" alt="">' + ses.info + '</div>' : '') +
     '</div></article>';
@@ -1862,9 +1862,9 @@ function sesionCardHTML(ses) {
 function sesionHeadHTML(id) {
   const ses = SESIONES.find((x) => x.id === id);
   if (!ses) return '';
-  return '<article class="sesion-card sesion-head"><img class="sesion-img" src="' + ses.img + '" alt="">' +
-    '<div class="sesion-body"><h3>' + esc(ses.nombre) + '</h3>' +
-    '<p class="sesion-rec"><strong>Recordatorio:</strong> ' + esc(ses.recordatorio) + '</p>' +
+  return '<article class="sesion-card sesion-head sesion-jworg"><img class="sesion-img" src="' + ses.img + '" alt="">' +
+    '<div class="sesion-body"><p class="sesion-kicker">Recordatorio</p><h3>' + esc(ses.nombre) + '</h3>' +
+    '<p class="sesion-rec">' + esc(ses.recordatorio) + '</p>' +
     '<img class="sesion-img-dentro" src="' + ses.dentro + '" alt="">' +
     '<div class="sesion-info">' + ses.info + '</div></div></article>';
 }
@@ -1983,10 +1983,128 @@ function viewConfig() {
     '<div class="card"><h3>Más opciones</h3><p class="hint">Aquí iremos metiendo más opciones para configurar el programa.</p></div>';
 }
 const VIEWS = { inicio: viewInicio, secretario: viewSecretario, coordinador: viewCoordinador, sp: viewSP, vymc: viewVYMC, config: viewConfig };
+
+/* v33 textos bíblicos tocables: ventana flotante wol/JW Notes, texto y
+   audio original jw.org solo de los versículos citados. */
+const BIBLE_BOOKS = 'Génesis|Gén\\.|Éxodo|Éx\\.|Levítico|Lev\\.|Números|Núm\\.|Deuteronomio|Deut\\.|Josué|Jos\\.|Jueces|Jue\\.|Rut|1 Samuel|1 Sam\\.|2 Samuel|2 Sam\\.|1 Reyes|1 Rey\\.|2 Reyes|2 Rey\\.|1 Crónicas|1 Crón\\.|2 Crónicas|2 Crón\\.|Esdras|Esd\\.|Nehemías|Neh\\.|Ester|Est\\.|Job|Salmos|Sal\\.|Proverbios|Prov\\.|Eclesiastés|Ecl\\.|Cantar de los Cantares|Cant\\.|Isaías|Is\\.|Jeremías|Jer\\.|Lamentaciones|Lam\\.|Ezequiel|Ezeq\\.|Daniel|Dan\\.|Oseas|Os\\.|Joel|Amós|Am\\.|Abdías|Abd\\.|Jonás|Jon\\.|Miqueas|Miq\\.|Nahúm|Nah\\.|Habacuc|Hab\\.|Sofonías|Sof\\.|Ageo|Ag\\.|Zacarías|Zac\\.|Malaquías|Mal\\.|Mateo|Mat\\.|Marcos|Mar\\.|Lucas|Luc\\.|Juan|Hechos|Hech\\.|Romanos|Rom\\.|1 Corintios|1 Cor\\.|2 Corintios|2 Cor\\.|Gálatas|Gál\\.|Efesios|Efes\\.|Filipenses|Filip\\.|Colosenses|Col\\.|1 Tesalonicenses|1 Tes\\.|2 Tesalonicenses|2 Tes\\.|1 Timoteo|1 Tim\\.|2 Timoteo|2 Tim\\.|Tito|Filemón|Filem\\.|Hebreos|Heb\\.|Santiago|Sant\\.|1 Pedro|1 Ped\\.|2 Pedro|2 Ped\\.|1 Juan|2 Juan|3 Juan|Judas|Jud\\.|Apocalipsis|Apoc\\.';
+const BIBLE_RE = new RegExp('\\b(?:' + BIBLE_BOOKS + ')\\s+\\d+(?::\\d+(?:\\s*[-–]\\s*(?:\\d+:)?\\d+)?(?:\\s*,\\s*\\d+(?:\\s*[-–]\\s*\\d+)?)*|(?:\\s*,\\s*\\d+)+)?', 'gi');
+function linkifyBibleRefs(root) {
+  if (!root || typeof document === 'undefined') return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const p = node.parentElement;
+      if (!p || p.closest('button,select,input,textarea,a,.bible-ref,#bibleFloat')) return NodeFilter.FILTER_REJECT;
+      BIBLE_RE.lastIndex = 0;
+      return BIBLE_RE.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach((node) => {
+    const frag = document.createDocumentFragment();
+    let last = 0; let m; BIBLE_RE.lastIndex = 0;
+    while ((m = BIBLE_RE.exec(node.nodeValue))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(node.nodeValue.slice(last, m.index)));
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'bible-ref'; b.dataset.bibleRef = m[0]; b.textContent = m[0];
+      frag.appendChild(b); last = m.index + m[0].length;
+    }
+    if (last < node.nodeValue.length) frag.appendChild(document.createTextNode(node.nodeValue.slice(last)));
+    node.parentNode.replaceChild(frag, node);
+  });
+}
+let bibleAudio = null;
+function closeBibleFloat() {
+  const el = document.getElementById('bibleFloat');
+  if (el) el.remove();
+  if (bibleAudio) { bibleAudio.pause(); bibleAudio = null; }
+  document.removeEventListener('pointerdown', bibleOutside, true);
+}
+function bibleOutside(e) {
+  const el = document.getElementById('bibleFloat');
+  if (el && !el.contains(e.target) && !e.target.closest('.bible-ref')) closeBibleFloat();
+}
+function playBibleAudio(audio, btn) {
+  if (!audio || !audio.url) return;
+  if (bibleAudio && !bibleAudio.paused) { bibleAudio.pause(); btn.textContent = '▶'; return; }
+  const parts = [audio].concat(audio.next || []);
+  let pi = 0; let si = 0;
+  const playPart = () => {
+    const part = parts[pi]; if (!part) { btn.textContent = '▶'; return; }
+    const segs = (part.segments && part.segments.length) ? part.segments : [{ start: part.start || 0, end: part.end }];
+    si = 0;
+    bibleAudio = new Audio(part.url);
+    bibleAudio.currentTime = segs[0].start || 0;
+    bibleAudio.ontimeupdate = () => {
+      const seg = segs[si]; if (!seg || seg.end == null) return;
+      if (bibleAudio.currentTime >= seg.end) {
+        si++;
+        if (si < segs.length) bibleAudio.currentTime = segs[si].start;
+        else { bibleAudio.pause(); pi++; playPart(); }
+      }
+    };
+    bibleAudio.onended = () => { pi++; playPart(); };
+    bibleAudio.play().then(() => { btn.textContent = '❚❚'; }).catch(() => { btn.textContent = '▶'; });
+  };
+  playPart();
+}
+async function openBibleFloat(ref, anchor) {
+  closeBibleFloat();
+  const box = document.createElement('div');
+  box.id = 'bibleFloat'; box.className = 'bible-float no-print'; box.setAttribute('role', 'dialog');
+  box.innerHTML =
+    '<div class="bible-float-head"><span>Pasaje bíblico citado</span>' +
+    '<button type="button" class="bible-float-x" aria-label="Cerrar">×</button></div>' +
+    '<div class="bible-float-strip"><img src="img/sesion-vymc.jpg" alt="">' +
+    '<div class="bible-float-titles"><a class="bible-float-title" target="_blank" rel="noopener" href="https://wol.jw.org/es/wol/l/r4/lp-s?q=' + encodeURIComponent(ref) + '">' + esc(ref) + ' ›</a>' +
+    '</div>' +
+    '<button type="button" class="bible-float-play" aria-label="Escuchar audio original" hidden>▶</button></div>' +
+    '<div class="bible-float-body"><p class="bible-float-loading">Cargando texto…</p></div>';
+  document.body.appendChild(box);
+  const r = anchor.getBoundingClientRect();
+  const w = box.offsetWidth;
+  box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  box.style.top = Math.max(8, Math.min(window.innerHeight - 180, r.bottom + 8)) + 'px';
+  box.querySelector('.bible-float-x').addEventListener('click', closeBibleFloat);
+  setTimeout(() => document.addEventListener('pointerdown', bibleOutside, true), 0);
+  /* Arrastrar por la cinta gris, como en JW Notes. */
+  const head = box.querySelector('.bible-float-head');
+  head.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.bible-float-x')) return;
+    const dx = e.clientX - box.offsetLeft, dy = e.clientY - box.offsetTop;
+    const move = (ev) => { box.style.left = (ev.clientX - dx) + 'px'; box.style.top = (ev.clientY - dy) + 'px'; };
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  });
+  try {
+    const res = await fetch('api/texto?q=' + encodeURIComponent(ref));
+    if (!res.ok) throw new Error('texto');
+    const data = await res.json();
+    const body = box.querySelector('.bible-float-body');
+    body.innerHTML = (data.verses && data.verses.length)
+      ? data.verses.map((v) => '<p><strong class="bible-vnum">' + esc(v.n || '') + '</strong> ' + esc(v.text) + '</p>').join('')
+      : '<p>' + esc(data.text || '') + '</p>';
+    if (data.url) box.querySelector('.bible-float-title').href = data.url;
+    if (data.audio && data.audio.url) {
+      const play = box.querySelector('.bible-float-play');
+      play.hidden = false;
+      play.addEventListener('click', () => playBibleAudio(data.audio, play));
+    }
+  } catch (e) {
+    const body = box.querySelector('.bible-float-body');
+    if (body) body.innerHTML = '<p>No se pudo cargar el texto ahora. Toca el título azul para abrirlo en jw.org.</p>';
+  }
+}
+document.addEventListener('click', (e) => {
+  const ref = e.target.closest && e.target.closest('.bible-ref');
+  if (ref) { e.preventDefault(); openBibleFloat(ref.dataset.bibleRef, ref); }
+});
+
 function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
   el.innerHTML = (VIEWS[uiTab] || viewInicio)();
+  linkifyBibleRefs(el);
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
   const cfgCong = document.getElementById('cfgCong');
   if (cfgCong) cfgCong.addEventListener('change', (e) => { state.congregation = e.target.value.trim() || 'Pueblo Nuevo'; save(); renderAll(); });
