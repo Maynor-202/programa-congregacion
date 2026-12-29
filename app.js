@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v69';
+const VERSION = 'v70';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2157,7 +2157,7 @@ function informesHTML() {
         '<label class="inf-check"><input type="checkbox" data-inf="' + p.id + ':p"' + (informeDe(p.id).p ? ' checked' : '') + ' aria-label="Participó"></label>' +
         num(p, 'e') + (b[3] ? num(p, 'h') : '<span></span>') + nota(p) + '</div>';
     }).join('') : '<p class="empty bloque-empty">—</p>';
-    return cinta + '<div class="card bloque-card inf-card">' + filas + '</div></div></div>';
+    return cinta + '<div class="card bloque-card inf-card inf-card-' + b[0] + '">' + filas + '</div></div></div>';
   }).join('');
   return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="informes-back">‹ ' +
     (uiGroup >= 0 ? titulo : 'Secretario') + '</button>' +
@@ -2183,10 +2183,10 @@ function informesCanvas() {
   const titulo = g ? 'Grupo ' + g : 'Sin grupo';
   const bloques = informesBloques(members);
   const W = 1240, M = 44, inner = W - M * 2;
-  const rowH = 46, cintaH = 44;
+  const rowH = 42, cintaH = 40;
   const filas = bloques.reduce((a, b) => a + Math.max(b[2].length, 1), 0);
-  const labelH = 38;
-  const lineaH = 16;
+  const labelH = 34;
+  const lineaH = 12;
   const H = 300 + bloques.length * (lineaH + labelH + cintaH + 14) + filas * rowH + 260;
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -2261,8 +2261,8 @@ function informesCanvas() {
         while (notaTxt.length > 3 && ctx.measureText(notaTxt).width > 172) notaTxt = notaTxt.slice(0, -2);
         if (notaTxt !== String(inf.n)) notaTxt = notaTxt.trimEnd() + '…';
         ctx.fillText(notaTxt, xNotas, y + rowH / 2); }
-      ctx.strokeStyle = '#e6ebdf'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(M, y + rowH); ctx.lineTo(W - M, y + rowH); ctx.stroke();
+      if (i < b[2].length - 1) { ctx.strokeStyle = lineaColor[b[0]] || lineaColor.pub; ctx.globalAlpha = .45; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(M, y + rowH); ctx.lineTo(W - M, y + rowH); ctx.stroke(); ctx.globalAlpha = 1; }
       y += rowH;
     });
     y += 6;
