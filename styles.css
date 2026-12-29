@@ -707,3 +707,16 @@ body.en-libro #guideStatus{display:none!important}
 .db-editor-float{border:1.5px solid #9fc7ad}
 html[data-mode="oscuro"] .db-editor-body{background:#24382f}
 html[data-mode="oscuro"] .db-editor-float{border-color:#4d7a5f}
+
+/* v46: rojo del precursor no va sobre el gris de la cinta; lista deslizable
+   de asignaciones que puede dar cada publicador */
+.db-editor-head .pub-name-precursor{color:#fff}
+.puede-lista{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;
+ border:1px solid var(--line);border-radius:12px;padding:4px 0}
+html[data-mode="oscuro"] .puede-lista{background:#1d2b23}
+.puede-grupo{font-weight:700;font-size:13px;letter-spacing:.02em;color:var(--muted,#666);
+ padding:10px 12px 4px;text-transform:uppercase}
+.puede-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;
+ border-top:1px solid var(--line);font-size:15px}
+.puede-opt input{width:20px;height:20px;flex:0 0 auto;accent-color:#0e7a4d}
+.puede-opt.puede-no{opacity:.45;cursor:default}

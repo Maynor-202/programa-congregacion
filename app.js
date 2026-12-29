@@ -209,6 +209,119 @@ function applyPrecursores(st) {
 }
 function isHipolito(pub) { return !!pub && normName(pub.name) === 'hipolito rosales'; }
 function canPreside(pub) { return !!pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') && pub.canPreside !== false; }
+
+/* «¿Qué asignaciones puede hacer?» (2026-12-29): lista deslizable con TODAS
+   las asignaciones —entre semana, fin de semana y tareas—. Sin marcar
+   nada a mano, vale lo que permiten su categoría y las reglas de siempre;
+   al tocar una casilla se guarda su lista en el teléfono
+   (pub.puedeAsignaciones) y la asignación automática y el selector de
+   nombres la respetan. Las que su categoría no permite salen apagadas. */
+const ASIGNACIONES_PUEDE = [
+  { grupo: 'Reunión de entre semana', items: [
+    ['vida-presidente', 'Presidente de la reunión'],
+    ['vida-presidente-aux', 'Presidente de la sala auxiliar'],
+    ['vida-oracion', 'Oración'],
+    ['introduccion', 'Palabras de introducción'],
+    ['tesoros', 'Tesoros de la Biblia (discurso)'],
+    ['perlas', 'Busquemos perlas escondidas'],
+    ['lectura', 'Lectura de la Biblia (estudiante)'],
+    ['maestros-estudiante', 'Seamos mejores maestros (estudiante)'],
+    ['maestros-ayudante', 'Seamos mejores maestros (ayudante)'],
+    ['discurso5', 'Discurso de 5 minutos'],
+    ['vida', 'Nuestra vida cristiana (parte)'],
+    ['vida15', 'Nuestra vida cristiana (15 minutos)'],
+    ['estudio-conductor', 'Estudio bíblico de la congregación (conductor)'],
+    ['estudio-lector', 'Estudio bíblico de la congregación (lector)'],
+    ['conclusion', 'Palabras de conclusión']
+  ] },
+  { grupo: 'Reunión del fin de semana', items: [
+    ['finde-presidente', 'Presidente del discurso público'],
+    ['finde-oracion', 'Oración'],
+    ['discurso-publico', 'Discurso público (discursante)'],
+    ['hospitalidad', 'Hospitalidad'],
+    ['atalaya-conductor', 'Estudio de La Atalaya (conductor)'],
+    ['atalaya-lector', 'Estudio de La Atalaya (lector)'],
+    ['anuncios', 'Anuncios']
+  ] },
+  { grupo: 'Tareas y limpieza', items: [
+    ['acomodador-entrada', 'Acomodadores — entrada'],
+    ['acomodador-auditorio', 'Acomodadores — auditorio'],
+    ['microfono', 'Micrófonos'],
+    ['audio-video', 'Audio y video'],
+    ['plataforma', 'Plataforma'],
+    ['limpieza-salon', 'Limpieza del Salón'],
+    ['limpieza-banos', 'Limpieza de baños'],
+    ['recepcion', 'Recepción / literatura'],
+    ['grupo-super', 'Superintendente de grupo'],
+    ['grupo-aux', 'Auxiliar de grupo']
+  ] }
+];
+function puedeMarcar(pub, id) {
+  if (!pub || !id) return false;
+  if (isHipolito(pub)) return id === 'perlas' || id === 'vida15';
+  const anc = pub.category === 'Ancianos', sie = pub.category === 'Siervos ministeriales';
+  const hombre = pub.sex === 'hombre', mujer = pub.sex === 'mujer', menor = pub.ageGroup === 'menor';
+  switch (id) {
+    case 'vida-presidente': return anc;
+    case 'vida-presidente-aux': case 'finde-presidente': return anc || sie;
+    case 'vida-oracion': case 'finde-oracion': case 'vida15': return anc || sie;
+    case 'introduccion': case 'tesoros': case 'perlas': case 'conclusion':
+    case 'estudio-conductor': case 'atalaya-conductor': case 'anuncios': return anc;
+    case 'lectura': return hombre && !anc;
+    case 'maestros-estudiante': case 'maestros-ayudante': return !!pub.sex && !anc && !sie;
+    case 'discurso5': return hombre && !anc && !sie && !menor;
+    case 'vida': return hombre && !menor;
+    case 'estudio-lector': case 'atalaya-lector': return hombre && !menor;
+    case 'discurso-publico': return hombre && (anc || sie);
+    case 'hospitalidad': case 'limpieza-salon': case 'limpieza-banos': return !menor && !!pub.sex;
+    case 'grupo-super': case 'grupo-aux': return anc || sie;
+    default: return hombre && !menor; /* acomodadores, micrófonos, audio, plataforma, recepción */
+  }
+}
+function puedeDefault(pub, id) {
+  if (!puedeMarcar(pub, id)) return false;
+  if (/presidente/.test(id)) return pub.canPreside !== false;
+  return true;
+}
+function puedeDar(pub, id) {
+  if (!pub || !id) return true;
+  if (Array.isArray(pub.puedeAsignaciones)) return pub.puedeAsignaciones.includes(id);
+  return puedeDefault(pub, id);
+}
+function asignacionIdParte(prog, part, field) {
+  if (!part) return '';
+  if (field === 'assistantId' || field === 'auxAssistantId') return 'maestros-ayudante';
+  const t = normName(part.title || '');
+  if (/discursante/.test(t)) return 'discurso-publico';
+  const kind = autoKind(prog, part);
+  if (kind === 'presidente') return prog && prog.template === 'finde' ? 'finde-presidente' : 'vida-presidente';
+  if (kind === 'oracion') return prog && prog.template === 'finde' ? 'finde-oracion' : 'vida-oracion';
+  if (kind === 'maestros') return 'maestros-estudiante';
+  return ['introduccion','tesoros','perlas','lectura','discurso5','vida15','vida',
+    'estudio-conductor','estudio-lector','conclusion','atalaya-conductor','atalaya-lector',
+    'anuncios','hospitalidad'].includes(kind) ? kind : '';
+}
+function asignacionIdTarea(task) {
+  const t = normName(task && task.title || '');
+  if (/superintendente del grupo/.test(t)) return 'grupo-super';
+  if (/auxiliar del grupo/.test(t)) return 'grupo-aux';
+  if (/consejero|presidente de la sala auxiliar/.test(t)) return 'vida-presidente-aux';
+  if (/acomodador/.test(t)) return /auditorio/.test(t) ? 'acomodador-auditorio' : 'acomodador-entrada';
+  if (/microfono/.test(t)) return 'microfono';
+  if (/audio/.test(t)) return 'audio-video';
+  if (/plataforma/.test(t)) return 'plataforma';
+  if (/limpieza/.test(t)) return /bano/.test(t) ? 'limpieza-banos' : 'limpieza-salon';
+  if (/recepcion|literatura/.test(t)) return 'recepcion';
+  if (/hospitalidad/.test(t)) return 'hospitalidad';
+  if (/anuncio/.test(t)) return 'anuncios';
+  if (/lector.*atalaya|atalaya.*lector/.test(t)) return 'atalaya-lector';
+  if (/presidente.*discurso|discurso.*presidente/.test(t)) return 'finde-presidente';
+  if (/discursante|discurso publico/.test(t)) return 'discurso-publico';
+  return '';
+}
+function catLabel(c) {
+  return c === 'Publicadores' ? 'Publicador' : c === 'Publicadoras' ? 'Publicadora' : c;
+}
 function isDiscurso5(part) { const t = normName(part && part.title || ''); return !!part && part.section === 'Seamos mejores maestros' && /(^|\s)discurso(\s|$)/.test(t) && !/publico/.test(t); }
 function isPresidentTied(prog, part) {
   if (!prog || !part) return false;
@@ -230,9 +343,14 @@ function assignmentViolation(pub, prog, part, field) {
   if (!pub || !prog || !part) return '';
   if (field && field !== 'personId' && field !== 'auxPersonId') {
     if (isDiscurso5(part)) return 'El discurso es un solo hermano, sin ayudante';
+    if (Array.isArray(pub.puedeAsignaciones) && !puedeDar(pub, asignacionIdParte(prog, part, field)))
+      return 'No está marcado que puede dar esta asignación';
     return isHipolito(pub) ? 'Hipólito solo puede Perlas escondidas o una asignación de 15 minutos de Nuestra vida cristiana' : '';
   }
   const kind = partKind(prog, part);
+  if (Array.isArray(pub.puedeAsignaciones) && asignacionIdParte(prog, part, field) &&
+      !puedeDar(pub, asignacionIdParte(prog, part, field)))
+    return 'No está marcado que puede dar esta asignación';
   if (isHipolito(pub)) {
     return (kind === 'perlas' || kind === 'vida15') ? '' :
       'Hipólito solo puede Perlas escondidas o una asignación de 15 minutos de Nuestra vida cristiana';
@@ -248,6 +366,7 @@ function assignmentViolation(pub, prog, part, field) {
   if (mujer && (part.section === 'Tesoros de la Biblia' || part.section === 'Nuestra vida cristiana' ||
       /perlas|lectura de la biblia|estudio biblico|conductor de la atalaya|lector de la atalaya|presidente|oracion/.test(t)))
     return 'Esta parte la hacen los hermanos';
+  if (/discursante/.test(t) && mujer) return 'El discurso público lo dan los hermanos';
   if (/oracion/.test(t) && !(pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales'))
     return 'Las oraciones las dan siervos ministeriales o ancianos';
   if (/^presidente/.test(t) && !canPreside(pub))
@@ -282,7 +401,7 @@ function cleanOldViolations(st) {
     if (cons && (cons.personId || cons.freeName)) {
       const cpub = (st.publishers || []).find((x) => x.id === cons.personId) ||
         (cons.freeName ? (st.publishers || []).find((x) => normName(x.name) === normName(cons.freeName)) : null);
-      if (cpub && (!canPreside(cpub) || isHipolito(cpub))) { cons.personId = ''; cons.freeName = ''; cleaned++; }
+      if (cpub && (!canPreside(cpub) || isHipolito(cpub) || !puedeDar(cpub, 'vida-presidente-aux'))) { cons.personId = ''; cons.freeName = ''; cleaned++; }
     }
   });
   if (cleaned) st.cleanedOldAssignments = cleaned;
@@ -929,7 +1048,11 @@ function autoEligible(pub, prog, part, field, mainPub) {
   if (!pub || !prog || !part) return false;
   if (assignmentViolation(pub, prog, part, field)) return false;
   const kind = autoKind(prog, part);
-  if (kind === 'manual') return false;
+  if (kind === 'manual')
+    return asignacionIdParte(prog, part, field) === 'discurso-publico' &&
+      pub.sex === 'hombre' && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') &&
+      puedeDar(pub, 'discurso-publico');
+  if (!puedeDar(pub, asignacionIdParte(prog, part, field))) return false;
   if (isAssistantField(field)) {
     if (kind !== 'maestros') return false;
     if (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') return false;
@@ -987,6 +1110,10 @@ function autoRank(pub, kind, field) {
 }
 function autoTaskEligible(pub, task) {
   if (!pub || isHipolito(pub)) return false;
+  const asigId = asignacionIdTarea(task);
+  if (asigId && !puedeDar(pub, asigId)) return false;
+  if ((asigId === 'grupo-super' || asigId === 'grupo-aux') &&
+      !(pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales')) return false;
   const t = normName(task.title || '');
   if (/hospitalidad/.test(t)) return pub.ageGroup !== 'menor';
   if (/limpieza/.test(t)) return pub.ageGroup !== 'menor';
@@ -1111,7 +1238,7 @@ function assignProgramAuto(prog, hist, opts) {
   if (prog.template === 'vida') {
     if (!prog.consejeroTask) prog.consejeroTask = { id: uid(), title: 'Consejero de la sala auxiliar', personId: '', group: '', freeName: '' };
     slot('Presidente de la sala auxiliar', !!(prog.consejeroTask.personId || prog.consejeroTask.freeName), () => {
-      const pool = state.publishers.filter((pub) => canPreside(pub) && !isHipolito(pub) && !needsVerify(pub));
+      const pool = state.publishers.filter((pub) => canPreside(pub) && !isHipolito(pub) && !needsVerify(pub) && puedeDar(pub, 'vida-presidente-aux'));
       const chosen = pickAuto(pool, { usedProg, usedWeek, usedMonth, hist, histFirst: true, rank: () => 0,
         seed: (prog.weekStart || '') + '|consejero' });
       if (!chosen) return false;
@@ -1217,7 +1344,7 @@ function pickerRuleText(prog, part, field) {
 }
 function pickerPool() {
   const { prog, part, task, field } = pickerCtx;
-  if (task) return state.publishers.filter((pub) => autoTaskEligible(pub, task) || (pickerCtx.kind === 'cleaning' && pub.ageGroup !== 'menor'));
+  if (task) return state.publishers.filter((pub) => autoTaskEligible(pub, task) || (pickerCtx.kind === 'cleaning' && pub.ageGroup !== 'menor' && puedeDar(pub, asignacionIdTarea(task))));
   const mainId = field === 'assistantId' ? part.personId : field === 'auxAssistantId' ? part.auxPersonId : '';
   const mainPub = mainId ? state.publishers.find((x) => x.id === mainId) : null;
   return state.publishers.filter((pub) => autoEligible(pub, prog, part, field, mainPub));
@@ -1551,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v45';
+const VERSION = 'v46';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1792,13 +1919,13 @@ function publisherRowHTML(p) {
     '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
     (dbEditId === p.id
       ? '<div class="db-editor db-editor-float" role="dialog" aria-label="Modificar publicador">' +
-        '<div class="db-editor-head"><strong>Modificar · ' + pubNameHTML(p) + '</strong>' +
+        '<div class="db-editor-head"><strong>Modificar · ' + esc(p.name) + '</strong>' +
         '<button type="button" class="db-editor-x" data-db-edit-close aria-label="Cerrar">×</button></div>' +
         '<div class="db-editor-body">' +
         '<label class="field"><span>Nombre</span><input type="text" data-db-name="' + p.id + '" value="' + esc(p.name) + '"></label>' +
         '<div class="field"><span>Categoría (una sola)</span><div class="cat-float">' +
         DEFAULT_CATEGORIES.map((c) => '<button type="button" class="cat-float-opt' + (!servicioDe(p) && p.category === c ? ' active' : '') +
-          '" data-db-catbtn="' + p.id + ':' + esc(c) + '">' + esc(c) +
+          '" data-db-catbtn="' + p.id + ':' + esc(c) + '">' + esc(catLabel(c)) +
           (!servicioDe(p) && p.category === c ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
         SERVICIOS.filter((sv) => sv.id).map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
           '" data-db-servicio="' + p.id + ':' + sv.id + '">' + esc(sv.label) +
@@ -1806,8 +1933,14 @@ function publisherRowHTML(p) {
         '</div></div>' +
         '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
           '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
-        ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
-          ? '<label class="field"><span>¿Puede presidir?</span><select data-db-preside="' + p.id + '"><option value="si"' + (p.canPreside !== false ? ' selected' : '') + '>Preside: sí</option><option value="no"' + (p.canPreside === false ? ' selected' : '') + '>Preside: no</option></select></label>' : '') +
+        '<div class="field"><span>¿Qué asignaciones puede hacer?</span>' +
+        '<p class="hint">Marca las asignaciones que puede hacer. La lista se desliza hacia arriba y hacia abajo; la asignación automática lo respeta.</p>' +
+        '<div class="puede-lista">' + ASIGNACIONES_PUEDE.map((g) =>
+          '<div class="puede-grupo">' + esc(g.grupo) + '</div>' + g.items.map(([aid, label]) =>
+            '<label class="puede-opt' + (puedeMarcar(p, aid) ? '' : ' puede-no') + '">' +
+            '<input type="checkbox" data-db-puede="' + p.id + ':' + aid + '"' +
+            (puedeDar(p, aid) ? ' checked' : '') + (puedeMarcar(p, aid) ? '' : ' disabled') + '> ' +
+            '<span>' + esc(label) + '</span></label>').join('')).join('') + '</div></div>' +
         '<p class="hint">Los cambios se guardan solos en este teléfono. Arrastra la ventana por la cinta de arriba a cualquier lado.</p></div></div>'
       : '');
 }
@@ -1823,7 +1956,7 @@ function groupPageHTML(g) {
     '<p class="hint">Toca un nombre para modificarlo. Los cambios se guardan solos.</p>' +
     (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
     '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
-    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
+    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option value="' + esc(c) + '">' + esc(catLabel(c)) + '</option>').join('') + '</select>' +
     '<button type="button" class="btn btn-primary" data-act="db-add" data-group="' + (g || '') + '">Agregar al ' + titulo + '</button></div></div>';
 }
 function mechanicalHTML() {
@@ -2641,7 +2774,7 @@ document.addEventListener('click', (e) => {
   if (catBtn) {
     const i = catBtn.dataset.dbCatbtn.indexOf(':'); const pid = catBtn.dataset.dbCatbtn.slice(0,i); const c = catBtn.dataset.dbCatbtn.slice(i+1);
     const pub = state.publishers.find((x) => x.id === pid);
-    if (pub) { pub.category = c; pub.servicio = ''; pub.precursorRegular = false; pub.marked = false; if (c === 'Publicadoras') pub.sex = 'mujer'; else pub.sex = 'hombre'; pub.verified = true; save(); renderAll(); }
+    if (pub) { pub.category = c; delete pub.puedeAsignaciones; pub.servicio = ''; pub.precursorRegular = false; pub.marked = false; if (c === 'Publicadoras') pub.sex = 'mujer'; else pub.sex = 'hombre'; pub.verified = true; save(); renderAll(); }
     return;
   }
   const servBtn = e.target.closest('[data-db-servicio]');
@@ -2743,6 +2876,24 @@ document.addEventListener('change', (e) => {
   if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); renderAll(); } return; }
   const nm = e.target.closest('[data-db-name]');
   if (nm) { const p = state.publishers.find((x) => x.id === nm.dataset.dbName); const v = nm.value.trim(); if (p && v) { p.name = v; save(); renderAll(); } return; }
+  const puede = e.target.closest('[data-db-puede]');
+  if (puede) {
+    const i = puede.dataset.dbPuede.indexOf(':');
+    const p = state.publishers.find((x) => x.id === puede.dataset.dbPuede.slice(0, i));
+    const aid = puede.dataset.dbPuede.slice(i + 1);
+    if (p) {
+      if (!Array.isArray(p.puedeAsignaciones))
+        p.puedeAsignaciones = ASIGNACIONES_PUEDE.flatMap((g) => g.items.map(([id]) => id))
+          .filter((id) => puedeDefault(p, id));
+      if (puede.checked && !p.puedeAsignaciones.includes(aid)) p.puedeAsignaciones.push(aid);
+      if (!puede.checked) p.puedeAsignaciones = p.puedeAsignaciones.filter((id) => id !== aid);
+      /* Presidente marcado = puede presidir; ninguno marcado = no preside. */
+      p.canPreside = ['vida-presidente','vida-presidente-aux','finde-presidente']
+        .some((id) => p.puedeAsignaciones.includes(id));
+      save();
+    }
+    return;
+  }
   const pre = e.target.closest('[data-db-preside]');
   if (pre) { const p = state.publishers.find((x) => x.id === pre.dataset.dbPreside); if (p) { p.canPreside = pre.value !== 'no'; save(); renderAll(); } }
 });
