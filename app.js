@@ -2126,16 +2126,18 @@ function historialHTML() {
         return inf && Object.keys(inf).length;
       });
       if (!trabajado && !env[g]) return;
-      const titulo = informeMesLabel(key) + ' · ' + (g ? 'Grupo ' + g : 'Sin grupo');
-      const chip = '<button type="button" class="inf-grupo-chip hist-chip' + (env[g] ? ' enviado' : '') +
-        '" data-hist="' + key + ':' + g + '">' + (g ? 'Grupo ' + g : 'Sin grupo') + (env[g] ? ' ✓' : '') + '</button>';
-      tarjetas.push('<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head"><strong>' +
-        titulo + '</strong><span>' + (env[g] ? 'Enviado ✓ ' + fecha(env[g]) : 'Sin enviar') + '</span></div>' +
-        informesResumenHTML(members, key) +
-        '<div class="hist-grupos">' + chip + '</div></div>');
+      const mesesCortos = ['Ene.','Feb.','Mar.','Abr.','May.','Jun.','Jul.','Ago.','Sep.','Oct.','Nov.','Dic.'];
+      const mk = /^(\d{4})-(\d{2})$/.exec(key);
+      const titulo = (mk ? mesesCortos[+mk[2] - 1] + ' de ' + mk[1] : informeMesLabel(key)) +
+        ' | ' + (g ? 'Grupo ' + g : 'Sin grupo');
+      /* Sin botón verde: la fecha abre la hoja de ese mes y grupo. */
+      tarjetas.push('<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head">' +
+        '<button type="button" class="hist-fecha" data-hist="' + key + ':' + g + '"><strong>' + titulo + '</strong></button>' +
+        '<span>' + (env[g] ? 'Enviado ✓ ' + fecha(env[g]) : 'Sin enviar') + '</span></div>' +
+        informesResumenHTML(members, key) + '</div>');
     });
   });
-  return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="historial-back">‹ Secretario</button></div>' +
+  return '<div class="hist-foto" aria-hidden="true"><img src="img/sesion-secretario.jpg" alt=""></div>' +
     '<h2 class="grupo-title inf-title">Historial de informes</h2>' +
     (tarjetas.length ? tarjetas.join('') : '<div class="card"><p class="empty">—</p></div>');
 }
