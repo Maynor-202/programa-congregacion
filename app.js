@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v76';
+const VERSION = 'v77';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2173,12 +2173,14 @@ function informesHTML() {
     }).join('') : '<p class="empty bloque-empty">—</p>';
     return cinta + '<div class="card bloque-card inf-card inf-card-' + b[0] + '">' + filas + '</div></div></div>';
   }).join('');
-  return '<div class="grupo-top"><button type="button" class="grupo-back" data-act="informes-back">‹ ' +
-    (uiGroup >= 0 ? titulo : 'Secretario') + '</button>' +
+  /* Sin botón blanco de grupo: la fecha va ahí a la izquierda; el grupo va
+     junto al título sobre la imagen, sin repetir nada. */
+  return '<div class="grupo-top inf-top">' +
     '<div class="inf-mes"><button type="button" class="inf-mes-btn" data-act="inf-mes" data-dir="-1" aria-label="Mes anterior">‹</button>' +
     '<strong>' + informeMesLabel(key) + '</strong>' +
     '<button type="button" class="inf-mes-btn" data-act="inf-mes" data-dir="1" aria-label="Mes siguiente">›</button></div></div>' +
-    '<h2 class="grupo-title inf-title">Informes del grupo</h2><p class="inf-sub">' + titulo + '</p>' +
+    '<div class="inf-foto"><img src="img/informes-predican.jpg" alt="" aria-hidden="true">' +
+    '<h2 class="grupo-title inf-foto-title">' + (g ? 'Informes del grupo ' + g : 'Informes · Sin grupo') + '</h2></div>' +
     (g ? '<div class="card grupo-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small><strong>' +
       esc(taskName(lead.sup) || '—') + '</strong></div>' +
       '<div class="grupo-leader leader-aux"><small>Auxiliar</small><strong>' + esc(taskName(lead.aux) || '—') + '</strong></div></div>' : '') +
@@ -2208,11 +2210,11 @@ function informesCanvas() {
   ctx.strokeStyle = '#d9e2d5'; ctx.lineWidth = 2; ctx.stroke();
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0e4d3a'; ctx.font = 'bold 40px sans-serif';
-  ctx.fillText('Informes del grupo', M, 66);
+  ctx.fillText(g ? 'Informes del grupo ' + g : 'Informes · Sin grupo', M, 66);
   ctx.textAlign = 'right'; ctx.font = 'bold 30px sans-serif';
   ctx.fillText(informeMesLabel(), W - M, 66); ctx.textAlign = 'left';
   ctx.fillStyle = '#5a665e'; ctx.font = 'bold 28px sans-serif';
-  ctx.fillText(titulo + ' · ' + congName(), M, 112);
+  ctx.fillText(congName(), M, 112);
   ctx.font = 'bold 25px sans-serif'; ctx.fillStyle = '#147a5c';
   ctx.fillText('Superintendente: ', M, 158);
   const supW = ctx.measureText('Superintendente: ').width;
