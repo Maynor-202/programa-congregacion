@@ -784,7 +784,8 @@ async function generateBothGuideMonths() {
 /* Asignación automática de un mes completo o de los 2 meses: primero se
    asegura de que el mes esté generado y cargado desde la guía, y reparte
    en orden cronológico con historial compartido para rotar entre semanas. */
-async function autoAssignGuideMonths(infos, label) {
+async function autoAssignGuideMonths(infos, label, scope) {
+  scope = scope || uiTab;
   if (!state.publishers.length) { alert('Primero agrega publicadores en Secretario, en la base de datos.'); return; }
   for (const info of infos) await generateGuideMonth(info, { silent: true });
   const targetKeys = new Set(infos.map((i) => i.key || guideMonthKey(i.weeks[0])));
@@ -802,8 +803,8 @@ async function autoAssignGuideMonths(infos, label) {
       const { vida, finde } = monthWeekPrograms(monday);
       /* Cada sección asigna solo lo suyo: VYMC solo Vida y Ministerio,
          Coordinador solo fin de semana y tareas, Inicio todo aparte. */
-      if (uiTab !== 'coordinador' && vida) progs.push(vida);
-      if (uiTab !== 'vymc' && finde) progs.push(finde);
+      if (scope !== 'coordinador' && vida) progs.push(vida);
+      if (scope !== 'vymc' && finde) progs.push(finde);
     });
     progs.forEach((prog) => clearProgramAssignments(prog));
     const results = progs.map((prog) => assignProgramAuto(prog, hist, { fresh: true }));
@@ -824,7 +825,7 @@ async function autoAssignGuideMonths(infos, label) {
     lines.push(info.label + ' (' + info.weeks.length + ' semanas): asignadas ' + filled + ' de ' + total +
       (newly ? ' (' + newly + ' nuevas ahora)' : ' (ya estaban asignadas)') +
       ' · repetidos en la misma reunión: ' + (repeats.length ? repeats.join('; ') : 'ninguno') +
-      (uiTab === 'vymc' ? '.' : ' · limpieza: Grupo(s) ' + cleanGroups.join(', ') + ' rotando por semana.') +
+      (scope === 'vymc' ? '.' : ' · limpieza: Grupo(s) ' + cleanGroups.join(', ') + ' rotando por semana.') +
       (unfilled.length ? ' Sin cubrir: ' + unfilled.join('; ') + '.' : ''));
     upsertSavedMonth(info, { guideWeeks: monthStatus(info).guideWeeks });
   });
@@ -1493,7 +1494,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v25';
+const VERSION = 'v26';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1620,9 +1621,7 @@ function sheetHTML(prog, withTasks) {
       if (lastSec === 'Seamos mejores maestros') body += '<div class="sala-legend">Estudiante / Ayudante</div>';
       lastSec = part.section;
       if (RIBBON[part.section]) {
-        body += '<div class="ribbon ' + RIBBON[part.section] + '"><span>' + esc(part.section.toUpperCase()) + '</span>' +
-          (isSalaPart(part) || part.section !== 'Nuestra vida cristiana' && part.section !== 'Estudio de La Atalaya'
-            ? '<span class="ribbon-cols"><span>Sala auxiliar</span><span>Auditorio principal</span></span>' : '') + '</div>';
+        body += '<div class="ribbon ' + RIBBON[part.section] + '"><span>' + esc(part.section.toUpperCase()) + '</span></div>';
       }
     }
     const time = fmtClock(mins);
@@ -1636,15 +1635,22 @@ function sheetHTML(prog, withTasks) {
     let who = '';
     if (isSalaPart(part)) {
       const firstSala = !body.includes('sala-boxes');
+      const enMaestros = part.section === 'Seamos mejores maestros';
+      /* El presidente de la sala auxiliar va en línea propia, por fuera
+         de la cinta/encabezado de la Lectura, arriba de los cuadros.
+         En Seamos mejores maestros no se repite Sala auxiliar ni él. */
+      const presLine = firstSala && prog.template === 'vida'
+        ? '<div class="sala-pres-line"><span class="sala-pres-label">Presidente de la sala auxiliar:</span>' +
+          '<button type="button" class="name-btn sala-pres-btn' + (consName ? '' : ' empty') + (consName && repeatBadge(prog, entryKey(cons.personId, cons.freeName)) ? ' rep' : '') + '" data-consejero="' + prog.id + '">' + esc(consName || 'Tocar para asignar') + (consName ? repeatBadge(prog, entryKey(cons.personId, cons.freeName)) : '') + '</button></div>'
+        : '';
       who = '<span class="sala-boxes">' +
-        '<span class="sala-box aux-box"><span class="sala-box-h">Sala auxiliar' +
-        (firstSala && prog.template === 'vida'
-          ? ' · Presidente: <button type="button" class="name-btn sala-pres-btn' + (consName ? '' : ' empty') + (consName && repeatBadge(prog, entryKey(cons.personId, cons.freeName)) ? ' rep' : '') + '" data-consejero="' + prog.id + '">' + esc(consName || 'Tocar para asignar') + (consName ? repeatBadge(prog, entryKey(cons.personId, cons.freeName)) : '') + '</button>' : '') +
-        '</span>' +
+        '<span class="sala-box aux-box' + (enMaestros ? ' no-head' : '') + '">' +
+        (enMaestros ? '' : '<span class="sala-box-h">Sala auxiliar</span>') +
         pairBtns(prog, part, 'auxPersonId', 'auxAssistantId') + '</span>' +
-        '<span class="sala-box main-box"><span class="sala-box-h">Auditorio principal</span>' +
+        '<span class="sala-box main-box' + (enMaestros ? ' no-head' : '') + '">' +
+        (enMaestros ? '' : '<span class="sala-box-h">Auditorio principal</span>') +
         pairBtns(prog, part, 'personId', 'assistantId') + '</span></span>';
-      body += '<div class="srow sala-row"><span class="stime">' + time + '</span>' +
+      body += presLine + '<div class="srow sala-row"><span class="stime">' + time + '</span>' +
         '<span class="stitle sala-title">' + esc(part.title) + (part.minutes ? ' <span class="smins">(' + part.minutes + ' mins.)</span>' : '') +
         (part.note ? '<span class="snote">' + esc(part.note) + '</span>' : '') + '</span>' + who + '</div>';
       return;
@@ -1660,7 +1666,7 @@ function sheetHTML(prog, withTasks) {
         who = '<span class="who aux"></span><span class="who main">' + pairBtns(prog, part, 'personId', 'assistantId') + '</span>';
       }
     }
-    let rowTitle = autoKind(prog, part) === 'estudio-conductor' ? 'Estudio bíblico de la congregación' : part.title;
+    let rowTitle = autoKind(prog, part) === 'estudio-conductor' ? part.title.replace(/\s*\(\d+\s*mins?\.\)\s*$/i, '') : part.title;
     let rowMins = part.minutes;
     const nextPart = prog.parts[idx + 1];
     if (/palabras de conclusion/.test(normName(part.title)) && nextPart && /cancion/.test(normName(nextPart.title)) && /oracion/.test(normName(nextPart.title))) {
@@ -1774,9 +1780,9 @@ function viewInicio() {
     '<div class="month-head"><h3>' + esc(info.label) + '</h3><span class="hint">' + info.weeks.length + ' semanas · asignadas ' +
     status.filled + ' de ' + status.total + '</span></div>' +
     '<div class="actions no-print">' +
-    '<button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
-    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button>' +
-    '<button type="button" class="btn" data-act="png-month">PNG</button></div>' +
+    '<button type="button" class="btn btn-primary" data-act="auto-month" data-scope="inicio">Asignar el mes en automático</button>' +
+    '<button type="button" class="btn" data-act="print-month" data-scope="inicio">PDF · ambas reuniones</button>' +
+    '<button type="button" class="btn" data-act="png-month" data-scope="inicio">PNG · ambas reuniones</button></div>' +
     '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
 }
 function viewSecretario() {
@@ -1798,8 +1804,8 @@ function viewCoordinador() {
     '<div class="month-list no-print">' + monthList().map((m) =>
       '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
       '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
-    '<div class="actions no-print"><button type="button" class="btn" data-act="print-month">Imprimir / PDF</button>' +
-    '<button type="button" class="btn" data-act="png-month">PNG</button></div>' +
+    '<div class="actions no-print"><button type="button" class="btn" data-act="print-month" data-scope="coordinador">PDF · fin de semana</button>' +
+    '<button type="button" class="btn" data-act="png-month" data-scope="coordinador">PNG · fin de semana</button></div>' +
     '<h3 class="section-h">Reunión pública · ' + esc(info.label) + '</h3>' +
     '<div id="monthSheets">' + monthSheetsHTML(info, 'coordinador') + '</div>' +
     mechanicalHTML() + weekTasksHTML(info) +
@@ -1832,9 +1838,9 @@ function viewVYMC() {
     '<div class="month-list no-print">' + monthList().map((m) =>
       '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
       '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
-    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month">Asignar el mes en automático</button>' +
-    '<button type="button" class="btn" data-act="print-month">Imprimir / PDF</button>' +
-    '<button type="button" class="btn" data-act="png-month">PNG</button></div>' +
+    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month" data-scope="vymc">Asignar el mes en automático</button>' +
+    '<button type="button" class="btn" data-act="print-month" data-scope="vymc">PDF · Vida y Ministerio</button>' +
+    '<button type="button" class="btn" data-act="png-month" data-scope="vymc">PNG · Vida y Ministerio</button></div>' +
     '<div id="monthSheets">' + sheets + '</div>';
 }
 const THEMES = [
@@ -1913,6 +1919,7 @@ function importBackup(e) {
   }).catch(() => alert('Ese archivo no es una copia válida de Programa Congregación.'));
 }
 function meetingCanvas(prog, start, includeTasks) {
+  if (prog.template === 'vida') includeTasks = false; /* VYMC: cero tareas del Coordinador */
   /* PNG con el diseño elegido aplicado: cintas, cuadros y compacto. */
   const design = String(state.uiDesign || '1');
   const pal = {
@@ -1949,10 +1956,11 @@ function meetingCanvas(prog, start, includeTasks) {
       const firstSala = !rows.some((r) => r.sala);
       rows.push({ time, title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
         aux: pair(part, 'auxPersonId', 'auxAssistantId'), main: pair(part, 'personId', 'assistantId'), sala: true,
-        auxPres: firstSala && prog.template === 'vida' ? taskName(prog.consejeroTask || {}) : '' });
+        maestros: part.section === 'Seamos mejores maestros',
+        auxPres: firstSala && prog.template === 'vida' ? (taskName(prog.consejeroTask || {}) || '—') : '' });
     } else if (autoKind(prog, part) === 'estudio-conductor') {
       const lector = prog.parts.find((x) => autoKind(prog, x) === 'estudio-lector');
-      rows.push({ time, vida: true, title: 'Estudio bíblico de la congregación' + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
+      rows.push({ time, vida: true, title: part.title.replace(/\s*\(\d+\s*mins?\.\)\s*$/i, '') + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''),
         who: 'Conductor: ' + slotName(part, 'personId') + (lector && slotName(lector, 'personId') ? ' / Lector: ' + slotName(lector, 'personId') : '') });
     } else if (isPresidentTied(prog, part)) {
       let title = part.title, mm = part.minutes;
@@ -1986,8 +1994,8 @@ function meetingCanvas(prog, start, includeTasks) {
     return lines;
   };
   const fitHead = (txt, maxW, font) => { const t = String(txt || ''); const m = font.match(/(\d+(?:\.\d+)?)px/); let size = m ? parseFloat(m[1]) : 23; ctx.font = font; while (ctx.measureText(t).width > maxW && size > 14) { size -= 1; ctx.font = font.replace(m[0], size + 'px'); } return t; };
-  rows.forEach((r) => { if (!r.ribbon && !r.legend) r.titleLines = wrap(r.title, r.sala ? 380 : 600, '25px ' + pal.font); });
-  const rowH = (r) => r.ribbon ? 34 : r.legend ? 26 : r.sala ? Math.max(104, 62 + 28 * (r.titleLines ? r.titleLines.length : 1)) : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
+  rows.forEach((r) => { if (!r.ribbon && !r.legend) r.titleLines = wrap(r.title, r.sala || r.vida ? 355 : 500, '25px ' + pal.font); });
+  const rowH = (r) => r.ribbon ? 34 : r.legend ? 26 : r.sala ? Math.max(r.maestros ? 78 : 104, 62 + 28 * (r.titleLines ? r.titleLines.length : 1)) + (r.auxPres ? 36 : 0) : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
   const H = 196 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
   canvas.height = H;
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
@@ -2040,28 +2048,36 @@ function meetingCanvas(prog, start, includeTasks) {
       y += 26; return;
     }
     ctx.fillStyle = '#5a665e'; ctx.font = '20px ' + pal.font;
-    ctx.fillText(r.time || '', M + (design === '4' ? 22 : 0), y + (r.sala ? 40 : 24));
+    const presOff = r.auxPres ? 36 : 0;
+    ctx.fillText(r.time || '', M + (design === '4' ? 22 : 0), y + presOff + (r.sala ? 40 : 24));
     ctx.fillStyle = pal.ink; ctx.font = '25px ' + pal.font;
     (r.titleLines || []).forEach((ln, li) => {
-      ctx.fillText(ln, M + 78, y + (r.sala ? 40 + li * 28 : 24 + li * 30));
+      ctx.fillText(ln, M + 122, y + presOff + (r.sala ? 40 + li * 28 : 24 + li * 30));
     });
     if (r.sala) {
       const bw = (inner - 500) / 2, bx = M + 482;
+      const boxY = y + presOff + 6, boxH = rowH(r) - presOff - 12;
+      if (r.auxPres) {
+        /* Línea propia, por fuera de la cinta de la Lectura */
+        ctx.fillStyle = '#0e6b7a'; ctx.font = 'bold 21px ' + pal.font;
+        ctx.fillText(fit('Presidente de la sala auxiliar: ' + r.auxPres, inner - 482, 'bold 21px ' + pal.font), bx, y + 20);
+      }
       [['Sala auxiliar', r.aux, bx], ['Auditorio principal', r.main, bx + bw + 18]].forEach(([h, who, x]) => {
-        ctx.fillStyle = pal.box; rr(x, y + 6, bw, 88, 10); ctx.fill();
+        ctx.fillStyle = pal.box; rr(x, boxY, bw, boxH, 10); ctx.fill();
         ctx.strokeStyle = design === '4' ? pal.boxLine : '#0e6b7a'; ctx.lineWidth = 2; ctx.stroke();
-        const head = h + (h === 'Sala auxiliar' && r.auxPres ? ' · Presidente: ' + r.auxPres : '');
-        if (design === '4') {
-          ctx.fillStyle = '#0e6b7a';
-          ctx.fillText(fit(head, bw - 24, 'bold 19px ' + pal.font), x + 12, y + 24);
-        } else {
-          ctx.fillStyle = '#0e6b7a'; rr(x, y + 6, bw, 30, 10); ctx.fill(); ctx.fillRect(x, y + 24, bw, 12);
-          ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-          ctx.fillText(fit(head, bw - 20, 'bold 18px sans-serif'), x + bw / 2, y + 22); ctx.textAlign = 'left';
+        if (!r.maestros) {
+          if (design === '4') {
+            ctx.fillStyle = '#0e6b7a';
+            ctx.fillText(fit(h, bw - 24, 'bold 19px ' + pal.font), x + 12, boxY + 18);
+          } else {
+            ctx.fillStyle = '#0e6b7a'; rr(x, boxY, bw, 30, 10); ctx.fill(); ctx.fillRect(x, boxY + 18, bw, 12);
+            ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+            ctx.fillText(fit(h, bw - 20, 'bold 18px sans-serif'), x + bw / 2, boxY + 16); ctx.textAlign = 'left';
+          }
         }
         ctx.fillStyle = '#14532d';
         wrap(who || '—', bw - 24, '600 22px ' + pal.font).forEach((ln, li) =>
-          ctx.fillText(ln, x + 12, y + 58 + li * 26));
+          ctx.fillText(ln, x + 12, boxY + (r.maestros ? 26 : 52) + li * 26));
       });
     } else if (r.who) {
       if (r.vida && design !== '1') {
@@ -2081,16 +2097,20 @@ function meetingCanvas(prog, start, includeTasks) {
   });
   return canvas;
 }
-function meetingJobs() {
+function meetingJobs(scope) {
+  scope = scope || uiTab;
   const info = currentMonthInfo();
   const jobs = [];
   info.weeks.forEach((start) => {
     const { vida, finde } = monthWeekPrograms(fmtDate(start));
-    if (uiTab === 'vymc') { if (vida) jobs.push([vida, start, false]); }
-    else if (uiTab === 'coordinador') { if (finde) jobs.push([finde, start, true]); }
+    /* Alcance cerrado por botón: VYMC solo entre semana, sin tareas del
+       Coordinador; Coordinador solo fin de semana con tareas; Inicio
+       ambas reuniones, cada una en su página/imagen separada. */
+    if (scope === 'vymc') { if (vida) jobs.push([vida, start, false]); }
+    else if (scope === 'coordinador') { if (finde) jobs.push([finde, start, true]); }
     else { if (vida) jobs.push([vida, start, false]); if (finde) jobs.push([finde, start, false]); }
   });
-  return { info, jobs };
+  return { info, jobs, scope };
 }
 function pngOneMeeting(prog, start, includeTasks) {
   const canvas = meetingCanvas(prog, start, includeTasks);
@@ -2099,16 +2119,16 @@ function pngOneMeeting(prog, start, includeTasks) {
   a.download = 'programa-' + fmtDate(start) + '-' + (prog.template === 'finde' ? 'fin-de-semana' : 'vida-y-ministerio') + '.png';
   a.click();
 }
-function pngMonth() {
-  const { jobs } = meetingJobs();
+function pngMonth(scope) {
+  const { jobs } = meetingJobs(scope);
   if (!jobs.length) { alert('Todavía no hay hojas cargadas en este mes.'); return; }
   jobs.forEach(([prog, start, tasks], i) => setTimeout(() => pngOneMeeting(prog, start, tasks), i * 450));
   alert('Se guarda una imagen por reunión (' + jobs.length + ' en total), cada una por separado, con el diseño elegido.');
 }
 /* PDF directo al tocar, sin vista previa: cada reunión una página con
    el diseño elegido (la misma hoja del PNG, en imagen dentro del PDF). */
-function pdfMonth() {
-  const { info, jobs } = meetingJobs();
+function pdfMonth(scope) {
+  const { info, jobs, scope: sc } = meetingJobs(scope);
   if (!jobs.length) { alert('Todavía no hay hojas cargadas en este mes.'); return; }
   const pages = jobs.map(([prog, start, tasks]) => {
     const canvas = meetingCanvas(prog, start, tasks);
@@ -2144,7 +2164,7 @@ function pdfMonth() {
   const blob = new Blob(chunks, { type: 'application/pdf' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'programa-' + (info.key || 'mes') + (uiTab === 'vymc' ? '-vida-y-ministerio' : uiTab === 'coordinador' ? '-fin-de-semana' : '') + '.pdf';
+  a.download = 'programa-' + (info.key || 'mes') + (sc === 'vymc' ? '-vida-y-ministerio' : sc === 'coordinador' ? '-fin-de-semana' : '-ambas-reuniones') + '.pdf';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -2206,9 +2226,9 @@ document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   if (!act) return;
   const a = act.dataset.act;
-  if (a === 'auto-month') autoAssignGuideMonths([currentMonthInfo()], currentMonthInfo().label).then(renderAll);
-  else if (a === 'print-month') pdfMonth();
-  else if (a === 'png-month') pngMonth();
+  if (a === 'auto-month') autoAssignGuideMonths([currentMonthInfo()], currentMonthInfo().label, act.dataset.scope).then(renderAll);
+  else if (a === 'print-month') pdfMonth(act.dataset.scope);
+  else if (a === 'png-month') pngMonth(act.dataset.scope);
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
   else if (a === 'group-back') { uiGroup = 0; renderAll(); window.scrollTo(0,0); }

@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v25-pdf-directo-png-tema';
+const CACHE = 'programa-congregacion-v26-vymc-sin-mezcla';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
