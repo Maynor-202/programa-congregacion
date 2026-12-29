@@ -1486,10 +1486,7 @@ function applyGuideToProgram(prog, data) {
 }
 function setGuideStatus(message, kind) {
   ['guideStatus', 'homeGuideStatus', 'monthsGuideStatus'].forEach((id) => {
-    const el = $(id); if (!el) return;
-    el.hidden = !message;
-    el.className = 'guide-status no-print ' + (kind || '');
-    el.textContent = message || '';
+    const el = $(id); if (el) { el.hidden = true; el.textContent = ''; }
   });
 }
 function fetchGuide(monday) {
@@ -1548,20 +1545,18 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v41';
-let uiGroup = 0;
+const VERSION = 'v42';
+let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
 let dbQuery = '';
 function congName() { return state.congregation || (program() && program().congregation) || 'Pueblo Nuevo'; }
 function startTime() { return (state.viewOpts && state.viewOpts.start) || '19:30'; }
 function setGuideStatus(message, kind) {
+  /* Sin cuadro del mes/guía en ninguna sección del pie (Inicio,
+     Secretario, Coordinador, SP, VYMC) ni en los libros. */
   const el = document.getElementById('guideStatus');
-  if (!el) return;
-  /* En el libro de cada sesión no va el cuadro del mes/guía. */
-  el.hidden = !message || document.body.classList.contains('en-libro');
-  el.className = 'guide-status no-print ' + (kind || '');
-  el.textContent = message || '';
+  if (el) { el.hidden = true; el.textContent = ''; }
 }
 function monthInfoByKey(key) {
   const m = /^(\d{4})-(\d{2})$/.exec(key || '');
@@ -1778,62 +1773,57 @@ function roleTasksHTML(key) {
     '<button type="button" class="icon-btn" data-role-del="' + key + ':' + t.id + '" aria-label="Borrar tarea">×</button></div>').join('') +
     '<button type="button" class="btn" data-role-add="' + key + '">+ Agregar tarea</button></div>';
 }
-function groupMembers(g) { return state.publishers.filter((p) => String(p.group) === String(g)).slice().sort((a,b)=>a.name.localeCompare(b.name,'es')); }
+function groupMembers(g) { return state.publishers.filter((p) => String(p.group || '') === String(g || '')).slice().sort((a,b)=>a.name.localeCompare(b.name,'es')); }
 function groupsHTML() {
-  return '<div class="card"><h3>Grupos de predicación</h3><p class="hint">Toca un grupo para abrir su página.</p>' +
-    [1,2,3,4,5,6,7].map((g) => '<button type="button" class="group-btn" data-group-open="' + g + '"><span>● Grupo ' + g + '</span><small>' + groupMembers(g).length + ' publicadores ›</small></button>').join('') + '</div>';
+  const sin = groupMembers('').length;
+  return '<div class="card"><h3>Grupos de predicación</h3><p class="hint">Toca un grupo para abrirlo: adentro están sus publicadores y ahí se modifican.</p>' +
+    [1,2,3,4,5,6,7].map((g) => '<button type="button" class="group-btn" data-group-open="' + g + '"><span>● Grupo ' + g + '</span><small>' + groupMembers(g).length + ' publicadores ›</small></button>').join('') +
+    (sin ? '<button type="button" class="group-btn" data-group-open="0"><span>● Sin grupo</span><small>' + sin + ' publicadores ›</small></button>' : '') + '</div>';
+}
+function publisherRowHTML(p) {
+  return '<div class="db-row"><button type="button" class="db-name db-edit-btn" data-db-edit="' + p.id + '">' +
+    pubNameHTML(p) + ' ' + catChip(p) + ' <span class="db-edit-hint">Modificar ›</span></button>' +
+    '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
+    (dbEditId === p.id
+      ? '<div class="db-editor"><strong>' + pubNameHTML(p) + '</strong>' +
+        '<label class="field"><span>Nombre</span><input type="text" data-db-name="' + p.id + '" value="' + esc(p.name) + '"></label>' +
+        '<label class="field"><span>Categoría</span><select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
+          '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
+        '<div class="field"><span>Categoría de servicio</span><div class="cat-float">' +
+        SERVICIOS.map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
+          '" data-db-servicio="' + p.id + ':' + sv.id + '">' + esc(sv.label) +
+          (servicioDe(p) === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
+        '</div></div>' +
+        '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
+          '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
+        ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
+          ? '<label class="field"><span>¿Puede presidir?</span><select data-db-preside="' + p.id + '"><option value="si"' + (p.canPreside !== false ? ' selected' : '') + '>Preside: sí</option><option value="no"' + (p.canPreside === false ? ' selected' : '') + '>Preside: no</option></select></label>' : '') +
+        '<p class="hint">Los cambios se guardan solos en este teléfono.</p></div>'
+      : '');
 }
 function groupPageHTML(g) {
-  const members = groupMembers(g); const lead = state.groupLeaders[g] || {};
+  const members = groupMembers(g || ''); const lead = state.groupLeaders[g] || {};
+  const titulo = g ? 'Grupo ' + g : 'Sin grupo';
   const btn = (t) => '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-group-leader="' + g + ':' + (t === lead.sup ? 'sup' : 'aux') + '">' + (taskName(t) ? taskNameHTML(t) : 'Tocar para asignar') + '</button>';
   return '<button type="button" class="btn" data-act="group-back">‹ Secretario</button>' +
-    '<h2 class="view-title">Grupo ' + g + '</h2><p class="hint">Total: ' + members.length + ' publicadores</p>' +
-    '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
-    '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' +
-    '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3>' +
-    (members.length ? members.map((p) => '<div class="db-row"><span class="db-name">' + pubNameHTML(p) + ' ' + catChip(p) + '</span></div>').join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') + '</div>';
+    '<h2 class="view-title">' + titulo + '</h2><p class="hint">Total: ' + members.length + ' publicadores</p>' +
+    (g ? '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
+    '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' : '') +
+    '<div class="card"><h3>Publicadores del ' + titulo + ' (' + members.length + ')</h3>' +
+    '<p class="hint">Toca un nombre para modificarlo. Los cambios se guardan solos.</p>' +
+    (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
+    '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
+    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
+    '<button type="button" class="btn btn-primary" data-act="db-add" data-group="' + (g || '') + '">Agregar al ' + titulo + '</button></div></div>';
 }
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3><p class="hint">Acomodadores, micrófonos y demás tareas. Cada tarea tendrá sus responsabilidades.</p>' +
     state.mechanicalTasks.map((t) => '<div class="task-row"><span class="task-main"><strong>' + esc(t.title) + '</strong>' + (t.detail ? '<small>' + esc(t.detail) + '</small>' : '<small>Responsabilidades: por agregar</small>') + '</span>' +
     '<button type="button" class="name-btn' + (taskName(t) ? '' : ' empty') + '" data-mech-pick="' + t.id + '">' + esc(taskName(t) || 'Asignar') + '</button></div>').join('') + '</div>';
 }
-function publishersDBHTML() {
-  const q = normName(dbQuery);
-  const list = state.publishers.filter((p) => !q || normName(p.name).includes(q))
-    .slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  return '<div class="card"><h3>Base de datos de publicadores (' + state.publishers.length + ')</h3>' +
-    '<input id="dbSearch" type="search" placeholder="Buscar nombre…" value="' + esc(dbQuery) + '">' +
-    '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
-    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
-    '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
-    '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
-    '<p class="hint">Toca un nombre para modificarlo.</p>' +
-    list.map((p) =>
-      '<div class="db-row"><button type="button" class="db-name db-edit-btn" data-db-edit="' + p.id + '">' +
-      pubNameHTML(p) + ' ' + catChip(p) + ' <span class="db-edit-hint">Modificar ›</span></button>' +
-      '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
-      (dbEditId === p.id
-        ? '<div class="db-editor"><strong>' + pubNameHTML(p) + '</strong>' +
-          '<label class="field"><span>Categoría</span><select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
-            '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
-          '<div class="field"><span>Categoría de servicio</span><div class="cat-float">' +
-          SERVICIOS.map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
-            '" data-db-servicio="' + p.id + ':' + sv.id + '">' + esc(sv.label) +
-            (servicioDe(p) === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
-          '</div></div>' +
-          '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
-            '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
-          ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
-            ? '<label class="field"><span>¿Puede presidir?</span><select data-db-preside="' + p.id + '"><option value="si"' + (p.canPreside !== false ? ' selected' : '') + '>Preside: sí</option><option value="no"' + (p.canPreside === false ? ' selected' : '') + '>Preside: no</option></select></label>' : '') +
-          '</div>'
-        : '')).join('') +
-    '</div>';
-}
 function verifyHTML() {
   const verify = verifyList();
-  return (verify.length ? '<div class="card warn"><h3>⚠ Por verificar</h3><p class="hint">Estas personas no entran en partes restringidas hasta que confirmes quiénes son:</p><p>' +
-      verify.map((x) => esc(x.pub.name)).join(', ') + '</p></div>' : '');
+  return (verify.length ? '<div class="card warn"><h3>⚠ Por verificar</h3><p class="hint">' + verify.length + ' persona(s) por verificar. Están dentro de su grupo: ahí se modifican.</p></div>' : '');
 }
 
 const SESIONES = [
@@ -1933,7 +1923,7 @@ function viewInicio() {
     SESIONES.map(sesionCardHTML).join('');
 }
 function viewSecretario() {
-  if (uiGroup) return groupPageHTML(uiGroup);
+  if (uiGroup >= 0) return groupPageHTML(uiGroup);
   const info = currentMonthInfo();
   const byCat = {};
   state.publishers.forEach((p) => { byCat[p.category] = (byCat[p.category] || 0) + 1; });
@@ -1945,7 +1935,7 @@ function viewSecretario() {
     '<p class="hint"><span class="cat-chip cat-precursor">Pre. Reg.</span> ' +
     state.publishers.filter((p) => servicioDe(p) === 'pre-reg').length + '</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
-    verifyHTML() + publishersDBHTML() + roleTasksHTML('secretario');
+    verifyHTML() + roleTasksHTML('secretario');
 }
 function viewCoordinador() {
   const info = currentMonthInfo();
@@ -2316,7 +2306,7 @@ function renderAll() {
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
   document.body.classList.toggle('en-libro', !!uiLibro);
   const gs = document.getElementById('guideStatus');
-  if (gs) gs.hidden = !!uiLibro || !gs.textContent;
+  if (gs) { gs.hidden = true; gs.textContent = ''; }
   const gear = document.getElementById('btnGear');
   if (gear) gear.style.display = (!uiLibro && uiTab === 'inicio') ? '' : 'none';
   restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el);
@@ -2604,7 +2594,7 @@ function pdfMonth(scope) {
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
@@ -2685,14 +2675,14 @@ document.addEventListener('click', (e) => {
   else if (a === 'png-month') pngMonth(act.dataset.scope);
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
-  else if (a === 'group-back') { uiGroup = 0; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'group-back') { uiGroup = -1; dbEditId=''; renderAll(); window.scrollTo(0,0); }
   else if (a === 'backup') exportBackup();
   else if (a === 'restore') { const f = document.getElementById('backupFile'); if (f) f.click(); }
   else if (a === 'db-add') {
     const name = document.getElementById('dbNewName').value.trim();
     if (!name) { alert('Escribe el nombre primero.'); return; }
     state.publishers.push({ id: uid(), name, category: document.getElementById('dbNewCat').value,
-      group: document.getElementById('dbNewGroup').value, sex: sexByName(name), ageGroup: '', precursorRegular: false });
+      group: act.dataset.group || '', sex: sexByName(name), ageGroup: '', precursorRegular: false });
     save(); renderAll();
   }
 });
@@ -2709,7 +2699,9 @@ document.addEventListener('change', (e) => {
   const prec = e.target.closest('[data-db-precursor]');
   if (prec) { const p = state.publishers.find((x) => x.id === prec.dataset.dbPrecursor); if (p) { p.precursorRegular = prec.value === 'si'; p.marked = p.precursorRegular; save(); renderAll(); } return; }
   const grp = e.target.closest('[data-db-group]');
-  if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); } return; }
+  if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); renderAll(); } return; }
+  const nm = e.target.closest('[data-db-name]');
+  if (nm) { const p = state.publishers.find((x) => x.id === nm.dataset.dbName); const v = nm.value.trim(); if (p && v) { p.name = v; save(); renderAll(); } return; }
   const pre = e.target.closest('[data-db-preside]');
   if (pre) { const p = state.publishers.find((x) => x.id === pre.dataset.dbPreside); if (p) { p.canPreside = pre.value !== 'no'; save(); renderAll(); } }
 });
