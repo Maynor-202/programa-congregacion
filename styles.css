@@ -493,3 +493,23 @@ html[data-design="4"] .sala-pres-label{font-family:Georgia,serif}
   .sala-pres-line{font-size:12px;padding:8px 2px 1px}
   .sala-pres-line .sala-pres-btn{font-size:12px}
 }
+
+/* v28 Formato de la letra */
+.font-slider{display:flex;align-items:center;gap:14px;padding:6px 2px}
+.font-slider input[type=range]{flex:1;accent-color:var(--accent);height:32px}
+.font-a-small{font-size:14px;font-weight:700}.font-a-large{font-size:26px;font-weight:700}
+body{font-size:calc(16px * var(--fscale,1))}
+.hint{font-size:calc(14px * var(--fscale,1))}
+.card h3{font-size:calc(17px * var(--fscale,1))}
+.view-title{font-size:calc(26px * var(--fscale,1))}
+.btn{font-size:calc(15px * var(--fscale,1))}
+.sheet-cong{font-size:calc(19px * var(--fscale,1))}
+.sheet-kind{font-size:calc(15.5px * var(--fscale,1))}
+.sheet-sub,.sheet-sub2{font-size:calc(14.5px * var(--fscale,1))}
+.ribbon{font-size:calc(15px * var(--fscale,1))}
+.stime{font-size:calc(13px * var(--fscale,1))}
+.stitle{font-size:calc(14.5px * var(--fscale,1))}
+.smins{font-size:calc(13px * var(--fscale,1))}
+.name-btn{font-size:calc(14.5px * var(--fscale,1))}
+.db-name{font-size:calc(15px * var(--fscale,1))}
+.theme-chip{font-size:calc(15.5px * var(--fscale,1))}

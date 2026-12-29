@@ -829,11 +829,13 @@ async function autoAssignGuideMonths(infos, label, scope) {
       (unfilled.length ? ' Sin cubrir: ' + unfilled.join('; ') + '.' : ''));
     upsertSavedMonth(info, { guideWeeks: monthStatus(info).guideWeeks });
   });
+  lines.push('💾 Consejo: guarda una Copia de seguridad (en la tuerca ⚙) para no perder el programa si cambias de teléfono.');
   lines.push('Se rehizo todo el mes desde cero. Solo se conservó el tema y el discursante del discurso público, que son manuales. Para cambiar a alguien, toca su nombre en la hoja del mes.');
   state.lastAutoSummary = { label, lines, doubts: verifyList().map((x) => x.pub.name) };
   save(); renderAll();
   const doubts = state.lastAutoSummary.doubts;
   alert('Asignación automática lista (' + label + '): ' + totF + ' de ' + totT + ' asignadas.' +
+    '\n💾 Consejo: guarda una Copia de seguridad en la tuerca ⚙, por si cambias de teléfono.' +
     (doubts.length ? '\n⚠ Dudas por verificar: ' + doubts.join(', ') + '. No se usaron en partes restringidas; están en Secretario, en «Por verificar».' : ''));
 }
 function autoKind(prog, part) {
@@ -1494,7 +1496,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v27';
+const VERSION = 'v28';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1855,7 +1857,9 @@ const DESIGNS = [
   { id: '3', name: 'Diseño 3 · Esmeralda y círculos' },
   { id: '4', name: 'Diseño 4 · Cuaderno crema y dorado' }
 ];
+function fontNum() { const n = Number(state.uiFont); return n >= 12 && n <= 24 ? n : 16; }
 function applyTheme() {
+  document.documentElement.style.setProperty('--fscale', String(fontNum() / 16));
   document.documentElement.dataset.design = state.uiDesign || '1';
   document.documentElement.dataset.theme = state.uiTheme || 'esmeralda';
   document.documentElement.dataset.mode = state.uiMode || 'claro';
@@ -1876,6 +1880,8 @@ function viewConfig() {
       '" data-theme-pick="' + t.id + '"><span class="theme-swatch"></span>' + esc(t.name) + '</button>').join('') + '</div>' +
     '<div class="actions"><button type="button" class="btn' + ((state.uiMode || 'claro') === 'claro' ? ' btn-primary' : '') + '" data-mode-pick="claro">Claro</button>' +
     '<button type="button" class="btn' + (state.uiMode === 'oscuro' ? ' btn-primary' : '') + '" data-mode-pick="oscuro">Oscuro</button></div></div>' +
+    '<div class="card"><h3>Formato de la letra</h3><p class="hint">Desliza para hacer la letra más pequeña o más grande, como en JW Notes. Se guarda en este teléfono.</p>' +
+    '<div class="font-slider"><span class="font-a-small">A</span><input id="cfgFont" type="range" min="12" max="24" step="1" value="' + fontNum() + '" aria-label="Tamaño de la letra"><span class="font-a-large">A</span></div></div>' +
     '<div class="card"><h3>Copia de seguridad</h3><p class="hint">Guarda una copia de nombres, meses y asignaciones, o restaura una copia anterior.</p>' +
     '<button type="button" class="btn" data-act="backup">Exportar copia</button> ' +
     '<button type="button" class="btn" data-act="restore">Importar copia</button>' +
@@ -1895,6 +1901,8 @@ function renderAll() {
   if (cfgStart) cfgStart.addEventListener('change', (e) => { state.viewOpts.start = e.target.value || '19:30'; save(); renderAll(); });
   const dbSearch = document.getElementById('dbSearch');
   if (dbSearch) dbSearch.addEventListener('input', (e) => { dbQuery = e.target.value; const pos = e.target.selectionStart; renderAll(); const s = document.getElementById('dbSearch'); s.focus(); s.setSelectionRange(pos, pos); });
+  const cfgFont = document.getElementById('cfgFont');
+  if (cfgFont) cfgFont.addEventListener('input', (e) => { state.uiFont = Number(e.target.value); save(); applyTheme(); });
   const backupFile = document.getElementById('backupFile');
   if (backupFile) backupFile.addEventListener('change', importBackup);
 }

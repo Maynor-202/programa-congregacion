@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v27-pdf-limpio';
+const CACHE = 'programa-congregacion-v28-mejoras-letra-copia';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
