@@ -7,6 +7,8 @@ let cleanMonthStart = '';
 let monthEditMode = false;
 let dbEditId = '';
 let dbEditPos = null; /* v44 posición ventana modificaciones */
+let dbNewSel = 'Ancianos'; let dbNewBase = 'Ancianos'; let dbNewNameVal = ''; /* v47 agregar: categoría única deslizable */
+let dbAddOpen = false; let dbAddPos = null; /* v48 ventana agregar/categorías flotante movible */
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
 const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
 const SECTION_BAR = {
@@ -265,7 +267,8 @@ function puedeMarcar(pub, id) {
     case 'vida-presidente': return anc;
     case 'vida-presidente-aux': case 'finde-presidente': return anc || sie;
     case 'vida-oracion': case 'finde-oracion': case 'vida15': return anc || sie;
-    case 'introduccion': case 'tesoros': case 'perlas': case 'conclusion':
+    case 'tesoros': return anc || sie;
+    case 'introduccion': case 'perlas': case 'conclusion':
     case 'estudio-conductor': case 'atalaya-conductor': case 'anuncios': return anc;
     case 'lectura': return hombre && !anc;
     case 'maestros-estudiante': case 'maestros-ayudante': return !!pub.sex && !anc && !sie;
@@ -273,7 +276,7 @@ function puedeMarcar(pub, id) {
     case 'vida': return hombre && !menor;
     case 'estudio-lector': case 'atalaya-lector': return hombre && !menor;
     case 'discurso-publico': return hombre && (anc || sie);
-    case 'hospitalidad': case 'limpieza-salon': case 'limpieza-banos': return !menor && !!pub.sex;
+    case 'hospitalidad': case 'limpieza-salon': case 'limpieza-banos': case 'recepcion': return !menor && !!pub.sex;
     case 'grupo-super': case 'grupo-aux': return anc || sie;
     default: return hombre && !menor; /* acomodadores, micrófonos, audio, plataforma, recepción */
   }
@@ -320,7 +323,7 @@ function asignacionIdTarea(task) {
   return '';
 }
 function catLabel(c) {
-  return c === 'Publicadores' ? 'Publicador' : c === 'Publicadoras' ? 'Publicadora' : c;
+  return c === 'Ancianos' ? 'Anciano' : c === 'Siervos ministeriales' ? 'Siervo ministerial' : c === 'Publicadores' ? 'Publicador' : c === 'Publicadoras' ? 'Publicadora' : c;
 }
 function isDiscurso5(part) { const t = normName(part && part.title || ''); return !!part && part.section === 'Seamos mejores maestros' && /(^|\s)discurso(\s|$)/.test(t) && !/publico/.test(t); }
 function isPresidentTied(prog, part) {
@@ -1678,7 +1681,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v46';
+const VERSION = 'v48';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1934,13 +1937,15 @@ function publisherRowHTML(p) {
         '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
           '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
         '<div class="field"><span>¿Qué asignaciones puede hacer?</span>' +
-        '<p class="hint">Marca las asignaciones que puede hacer. La lista se desliza hacia arriba y hacia abajo; la asignación automática lo respeta.</p>' +
-        '<div class="puede-lista">' + ASIGNACIONES_PUEDE.map((g) =>
-          '<div class="puede-grupo">' + esc(g.grupo) + '</div>' + g.items.map(([aid, label]) =>
-            '<label class="puede-opt' + (puedeMarcar(p, aid) ? '' : ' puede-no') + '">' +
+        '<p class="hint">Solo salen las asignaciones de su categoría. Marca las que sí puede hacer y desmarca las que no; la lista se desliza hacia arriba y hacia abajo y la asignación automática lo respeta.</p>' +
+        '<div class="puede-lista">' + ASIGNACIONES_PUEDE.map((g) => {
+          const items = g.items.filter(([aid]) => puedeMarcar(p, aid));
+          return items.length ? '<div class="puede-grupo">' + esc(g.grupo) + '</div>' + items.map(([aid, label]) =>
+            '<label class="puede-opt">' +
             '<input type="checkbox" data-db-puede="' + p.id + ':' + aid + '"' +
-            (puedeDar(p, aid) ? ' checked' : '') + (puedeMarcar(p, aid) ? '' : ' disabled') + '> ' +
-            '<span>' + esc(label) + '</span></label>').join('')).join('') + '</div></div>' +
+            (puedeDar(p, aid) ? ' checked' : '') + '> ' +
+            '<span>' + esc(label) + '</span></label>').join('') : '';
+        }).join('') + '</div></div>' +
         '<p class="hint">Los cambios se guardan solos en este teléfono. Arrastra la ventana por la cinta de arriba a cualquier lado.</p></div></div>'
       : '');
 }
@@ -1955,9 +1960,22 @@ function groupPageHTML(g) {
     '<div class="card"><h3>Publicadores del ' + titulo + ' (' + members.length + ')</h3>' +
     '<p class="hint">Toca un nombre para modificarlo. Los cambios se guardan solos.</p>' +
     (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
-    '<div class="db-add"><input id="dbNewName" type="text" placeholder="Nombre nuevo">' +
-    '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option value="' + esc(c) + '">' + esc(catLabel(c)) + '</option>').join('') + '</select>' +
-    '<button type="button" class="btn btn-primary" data-act="db-add" data-group="' + (g || '') + '">Agregar al ' + titulo + '</button></div></div>';
+    '<button type="button" class="btn btn-primary db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
+    (dbAddOpen
+      ? '<div class="db-add-float" role="dialog" aria-label="Agregar publicador">' +
+        '<div class="db-add-head"><strong>Agregar publicador · ' + titulo + '</strong>' +
+        '<button type="button" class="db-add-x" data-act="db-add-close" aria-label="Cerrar">×</button></div>' +
+        '<div class="db-add-body"><input id="dbNewName" type="text" placeholder="Nombre nuevo" value="' + esc(dbNewNameVal) + '">' +
+    '<div class="field"><span>Categoría (una sola)</span><div class="cat-float">' +
+    DEFAULT_CATEGORIES.map((c) => '<button type="button" class="cat-float-opt' + (dbNewSel === c ? ' active' : '') +
+      '" data-db-newcat="' + esc(c) + '">' + esc(catLabel(c)) +
+      (dbNewSel === c ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
+    SERVICIOS.filter((sv) => sv.id).map((sv) => '<button type="button" class="cat-float-opt' + (dbNewSel === sv.id ? ' active' : '') +
+      '" data-db-newcat="' + sv.id + '">' + esc(sv.label) +
+      (dbNewSel === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
+    '</div><p class="hint">La lista se desliza hacia arriba y hacia abajo. Si es Pre. Reg., Pre. Aux., Ms. o Pre. Especial, toca primero Anciano, Siervo ministerial, Publicador o Publicadora según corresponda y después su categoría de servicio. Arrastra la ventana por la cinta de arriba a cualquier lado.</p></div>' +
+    '<button type="button" class="btn btn-primary" data-act="db-add" data-group="' + (g || '') + '">Agregar al ' + titulo + '</button></div></div>'
+      : '') + '</div>';
 }
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3><p class="hint">Acomodadores, micrófonos y demás tareas. Cada tarea tendrá sus responsabilidades.</p>' +
@@ -2466,6 +2484,28 @@ function placeDbEditor(){
     document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
   });
 }
+/* v48 ventana flotante de agregar/categorías: bonita y movible a
+   cualquier lado arrastrando por la cinta de arriba; conserva su
+   posición al tocar una categoría (renderAll) y queda en pantalla. */
+function placeDbAdd(){
+  const box=document.querySelector('.db-add-float'); if(!box) return;
+  if(dbAddPos){ box.style.left=dbAddPos.left+'px'; box.style.top=dbAddPos.top+'px'; }
+  else { box.style.left=Math.max(8,(window.innerWidth-box.offsetWidth)/2)+'px';
+         box.style.top=Math.max(8,Math.min(window.innerHeight-box.offsetHeight-8,90))+'px'; }
+  floatClamp(box); dbAddPos={left:box.offsetLeft,top:box.offsetTop};
+  const head=box.querySelector('.db-add-head'); if(!head) return;
+  head.addEventListener('pointerdown',(e)=>{
+    if(e.target.closest('.db-add-x')) return;
+    e.preventDefault();
+    const dx=e.clientX-box.offsetLeft, dy=e.clientY-box.offsetTop;
+    const move=(ev)=>{ box.style.left=(ev.clientX-dx)+'px'; box.style.top=(ev.clientY-dy)+'px';
+      floatClamp(box); dbAddPos={left:box.offsetLeft,top:box.offsetTop}; };
+    const up=()=>{ document.removeEventListener('pointermove',move);
+      document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up); };
+    document.addEventListener('pointermove',move);
+    document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
+  });
+}
 function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
@@ -2475,7 +2515,7 @@ function renderAll() {
   if (gs) { gs.hidden = true; gs.textContent = ''; }
   const gear = document.getElementById('btnGear');
   if (gear) gear.style.display = (!uiLibro && uiTab === 'inicio') ? '' : 'none';
-  restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el); placeDbEditor();
+  restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el); placeDbEditor(); placeDbAdd();
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
   const cfgCong = document.getElementById('cfgCong');
   if (cfgCong) cfgCong.addEventListener('change', (e) => { state.congregation = e.target.value.trim() || 'Pueblo Nuevo'; save(); renderAll(); });
@@ -2760,7 +2800,7 @@ function pdfMonth(scope) {
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
@@ -2776,6 +2816,13 @@ document.addEventListener('click', (e) => {
     const pub = state.publishers.find((x) => x.id === pid);
     if (pub) { pub.category = c; delete pub.puedeAsignaciones; pub.servicio = ''; pub.precursorRegular = false; pub.marked = false; if (c === 'Publicadoras') pub.sex = 'mujer'; else pub.sex = 'hombre'; pub.verified = true; save(); renderAll(); }
     return;
+  }
+  const newCatBtn = e.target.closest('[data-db-newcat]');
+  if (newCatBtn) {
+    const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value;
+    dbNewSel = newCatBtn.dataset.dbNewcat;
+    if (DEFAULT_CATEGORIES.includes(dbNewSel)) dbNewBase = dbNewSel;
+    renderAll(); return;
   }
   const servBtn = e.target.closest('[data-db-servicio]');
   if (servBtn) {
@@ -2825,7 +2872,7 @@ document.addEventListener('click', (e) => {
   }
   if (e.target.closest('[data-db-edit-close]')) { dbEditId=''; dbEditPos=null; renderAll(); return; }
   const dbEdit = e.target.closest('[data-db-edit]');
-  if (dbEdit) { const abrir = dbEditId !== dbEdit.dataset.dbEdit; dbEditId = abrir ? dbEdit.dataset.dbEdit : ''; if (abrir) dbEditPos=null; renderAll(); return; }
+  if (dbEdit) { const abrir = dbEditId !== dbEdit.dataset.dbEdit; dbEditId = abrir ? dbEdit.dataset.dbEdit : ''; if (abrir) { dbEditPos=null; dbAddOpen=false; dbAddPos=null; } renderAll(); return; }
   const dbDel = e.target.closest('[data-db-del]');
   if (dbDel) {
     const pub = state.publishers.find((p) => p.id === dbDel.dataset.dbDel);
@@ -2849,14 +2896,20 @@ document.addEventListener('click', (e) => {
   else if (a === 'png-month') pngMonth(act.dataset.scope);
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
-  else if (a === 'group-back') { uiGroup = -1; dbEditId=''; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'group-back') { uiGroup = -1; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'db-add-open') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = true; dbAddPos = null; dbEditId=''; dbEditPos=null; renderAll(); }
+  else if (a === 'db-add-close') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = false; dbAddPos = null; renderAll(); }
   else if (a === 'backup') exportBackup();
   else if (a === 'restore') { const f = document.getElementById('backupFile'); if (f) f.click(); }
   else if (a === 'db-add') {
     const name = document.getElementById('dbNewName').value.trim();
     if (!name) { alert('Escribe el nombre primero.'); return; }
-    state.publishers.push({ id: uid(), name, category: document.getElementById('dbNewCat').value,
-      group: act.dataset.group || '', sex: sexByName(name), ageGroup: '', precursorRegular: false });
+    const esServicio = SERVICIOS.some((sv) => sv.id && sv.id === dbNewSel);
+    state.publishers.push({ id: uid(), name, category: dbNewBase,
+      group: act.dataset.group || '', sex: dbNewBase === 'Publicadoras' ? 'mujer' : 'hombre',
+      ageGroup: '', servicio: esServicio ? dbNewSel : '',
+      precursorRegular: dbNewSel === 'pre-reg', marked: dbNewSel === 'pre-reg', verified: true });
+    dbNewNameVal = ''; dbAddOpen = false; dbAddPos = null;
     save(); renderAll();
   }
 });
