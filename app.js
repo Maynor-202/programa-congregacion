@@ -1676,7 +1676,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v55';
+const VERSION = 'v56';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1946,6 +1946,32 @@ function publisherRowHTML(p) {
 '</div></div>'
       : '');
 }
+function resumenGrupoHTML(members, titulo) {
+  const datos = [
+    ['Pub.', members.length, '#0b7a55'],
+    ['Pre. Aux.', members.filter((p) => servicioDe(p) === 'pre-aux').length, '#2563eb'],
+    ['Pre. Reg.', members.filter((p) => servicioDe(p) === 'pre-reg').length, '#dc2626'],
+    ['Inactivo', members.filter((p) => p.estado === 'inactivo').length, '#64748b'],
+    ['Irregular', members.filter((p) => p.estado === 'irregular').length, '#d97706']
+  ];
+  const estilo = ['3', '4', '5'].indexOf(state.uiResumenGrupo) >= 0 ? state.uiResumenGrupo : '3';
+  const head = '<div class="resumen-head"><strong>Resumen del grupo</strong><span>' + esc(titulo) + '</span></div>';
+  let body = '';
+  if (estilo === '4') {
+    body = '<div class="resumen-pastillas"><div class="resumen-pub"><strong>' + datos[0][1] + '</strong><small>Pub.</small></div>' +
+      '<div class="resumen-pills">' + datos.slice(1).map((d) =>
+        '<span class="resumen-pill"><i style="background:' + d[2] + '"></i>' + d[0] + '<b>' + d[1] + '</b></span>').join('') + '</div></div>';
+  } else if (estilo === '5') {
+    const max = Math.max(datos[0][1], 1);
+    body = datos.map((d, i) =>
+      '<div class="resumen-bar-row"><span>' + d[0] + '</span><span class="resumen-track"><i style="width:' +
+      Math.round(d[1] * 100 / max) + '%;background:' + (i === 0 ? '#2dd4bf' : d[2]) + '"></i></span><b>' + d[1] + '</b></div>').join('');
+  } else {
+    body = datos.map((d) =>
+      '<div class="resumen-row"><i style="background:' + d[2] + '"></i><span>' + d[0] + '</span><span class="resumen-dots"></span><b>' + d[1] + '</b></div>').join('');
+  }
+  return '<div class="resumen-grupo resumen-' + estilo + '">' + head + body + '</div>';
+}
 function groupPageHTML(g) {
   const members = groupMembers(g || ''); const lead = state.groupLeaders[g] || {};
   const titulo = g ? 'Grupo ' + g : 'Sin grupo';
@@ -1956,6 +1982,7 @@ function groupPageHTML(g) {
     '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' : '') +
     '<div class="card"><h3>Publicadores del ' + titulo + '</h3>' +
     (members.length ? members.map(publisherRowHTML).join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') +
+    resumenGrupoHTML(members, titulo) +
     '<button type="button" class="db-add-open-btn" data-act="db-add-open" data-group="' + (g || '') + '">+ Agregar publicador</button>' +
     (dbAddOpen
       ? '<div class="db-add-float" role="dialog" aria-label="Agregar publicador">' +
@@ -1973,10 +2000,7 @@ function groupPageHTML(g) {
     '<div class="db-window-actions"><button type="button" class="db-add-cancel" data-act="db-add-close">Cancelar</button>' +
     '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
       : '') +
-    '<p class="grupo-totales">Pub. ' + members.length + ' · Pre. Aux. ' + members.filter((p) => servicioDe(p) === 'pre-aux').length +
-    ' · Pre. Reg. ' + members.filter((p) => servicioDe(p) === 'pre-reg').length +
-    ' · Inactivo ' + members.filter((p) => p.estado === 'inactivo').length +
-    ' · Irregular ' + members.filter((p) => p.estado === 'irregular').length + '</p></div>';
+    '</div>';
 }
 function mechanicalHTML() {
   return '<div class="card"><h3>Tareas mecánicas de la congregación</h3>' +
@@ -2171,6 +2195,10 @@ function viewConfig() {
       '" data-theme-pick="' + t.id + '"><span class="theme-swatch"></span>' + esc(t.name) + '</button>').join('') + '</div>' +
     '<div class="actions"><button type="button" class="btn' + ((state.uiMode || 'claro') === 'claro' ? ' btn-primary' : '') + '" data-mode-pick="claro">Claro</button>' +
     '<button type="button" class="btn' + (state.uiMode === 'oscuro' ? ' btn-primary' : '') + '" data-mode-pick="oscuro">Oscuro</button></div></div>' +
+    '<div class="card"><h3>Resumen del grupo</h3>' +
+    '<div class="theme-list">' + [['3', '3 · Lista fina'], ['4', '4 · Pastillas'], ['5', '5 · Barras']].map((o) =>
+      '<button type="button" class="theme-chip resumen-chip-' + o[0] + (((state.uiResumenGrupo || '3')) === o[0] ? ' active' : '') +
+      '" data-resumen-pick="' + o[0] + '"><span class="theme-swatch"></span>' + o[1] + '</button>').join('') + '</div></div>' +
     '<div class="card"><h3>Formato de la letra</h3>' +
     '<div class="font-slider"><span class="font-a-small">A</span><input id="cfgFont" type="range" min="12" max="24" step="1" value="' + fontNum() + '" aria-label="Tamaño de la letra"><span class="font-a-large">A</span></div></div>' +
     '<div class="card"><h3>Copia de seguridad</h3>' +
@@ -2885,6 +2913,8 @@ document.addEventListener('click', (e) => {
   if (themePick) { state.uiTheme = themePick.dataset.themePick; save(); applyTheme(); renderAll(); return; }
   const modePick = e.target.closest('[data-mode-pick]');
   if (modePick) { state.uiMode = modePick.dataset.modePick; save(); applyTheme(); renderAll(); return; }
+  const resumenPick = e.target.closest('[data-resumen-pick]');
+  if (resumenPick) { state.uiResumenGrupo = resumenPick.dataset.resumenPick; save(); renderAll(); return; }
   const act = e.target.closest('[data-act]');
   if (!act) return;
   const a = act.dataset.act;
