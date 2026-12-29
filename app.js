@@ -1524,7 +1524,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v29';
+const VERSION = 'v30';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1765,7 +1765,7 @@ function groupPageHTML(g) {
     '<h2 class="view-title">Grupo ' + g + '</h2><p class="hint">Total: ' + members.length + ' publicadores</p>' +
     '<div class="card"><p class="group-line"><strong>Superintendente del grupo</strong><br>' + btn(lead.sup) + '</p>' +
     '<p class="group-line"><strong>Auxiliar</strong><br>' + btn(lead.aux) + '</p></div>' +
-    '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3><p class="hint">Etiqueta roja: precursor regular. Para modificar categoría o precursor, ve a Secretario y toca el nombre en la base de datos.</p>' +
+    '<div class="card"><h3>Publicadores del Grupo ' + g + ' (' + members.length + ')</h3>' +
     (members.length ? members.map((p) => '<div class="db-row"><span class="db-name">' + esc(p.name) + ' ' + catChip(p) + '</span></div>').join('') : '<p class="empty">Sin publicadores en este grupo todavía.</p>') + '</div>';
 }
 function mechanicalHTML() {
@@ -1783,7 +1783,7 @@ function publishersDBHTML() {
     '<select id="dbNewCat">' + DEFAULT_CATEGORIES.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
     '<select id="dbNewGroup"><option value="">Grupo —</option>' + [1,2,3,4,5,6,7].map((g) => '<option value="' + g + '">Grupo ' + g + '</option>').join('') + '</select>' +
     '<button type="button" class="btn btn-primary" data-act="db-add">Agregar</button></div>' +
-    '<p class="hint">Toca un nombre para modificar su categoría y si es precursor regular. La etiqueta roja «Precursor regular» es la letra roja de la lista original; «Mujer» y «Hombre» van en la etiqueta de categoría.</p>' +
+    '<p class="hint">Toca un nombre para modificarlo.</p>' +
     list.map((p) =>
       '<div class="db-row"><button type="button" class="db-name db-edit-btn" data-db-edit="' + p.id + '">' +
       esc(p.name) + ' ' + catChip(p) + ' <span class="db-edit-hint">Modificar ›</span></button>' +
@@ -1834,8 +1834,8 @@ function viewSecretario() {
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
     ['Anciano','Siervo ms','Publicador · Hombre','Publicadora · Mujer','⚠ Verificar'].map((l) =>
       l + ' ' + state.publishers.filter((p) => catTag(p).label === l).length).join(' · ') + '.</p>' +
-    '<p class="hint">Etiqueta roja: <span class="cat-chip cat-precursor">Precursor regular</span> (la letra roja de la lista original). Son ' +
-    state.publishers.filter((p) => p.precursorRegular).length + '. Para modificar a alguien, toca su nombre abajo en la base de datos.</p>' +
+    '<p class="hint"><span class="cat-chip cat-precursor">Precursor regular</span> ' +
+    state.publishers.filter((p) => p.precursorRegular).length + '</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
     verifyHTML() + publishersDBHTML() + roleTasksHTML('secretario');
 }

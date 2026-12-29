@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v29-precursores-regulares';
+const CACHE = 'programa-congregacion-v30-sin-explicar-rojo';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
