@@ -6,6 +6,7 @@ const STORE_KEY = 'programaCongregacion_v1';
 let cleanMonthStart = '';
 let monthEditMode = false;
 let dbEditId = '';
+let dbEditPos = null; /* v44 posición ventana modificaciones */
 const SECTIONS = ['Apertura', 'Tesoros de la Biblia', 'Seamos mejores maestros', 'Nuestra vida cristiana', 'Discurso público', 'Estudio de La Atalaya', 'Tareas técnicas', 'Cierre'];
 const TEMPLATES = { vida: 'Vida y Ministerio', finde: 'Fin de semana', tecnicas: 'Tareas técnicas' };
 const SECTION_BAR = {
@@ -1550,7 +1551,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v43';
+const VERSION = 'v44';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1790,7 +1791,10 @@ function publisherRowHTML(p) {
     pubNameHTML(p) + ' ' + catChip(p) + ' <span class="db-edit-hint">Modificar ›</span></button>' +
     '<button type="button" class="icon-btn" data-db-del="' + p.id + '" aria-label="Borrar">×</button></div>' +
     (dbEditId === p.id
-      ? '<div class="db-editor"><strong>' + pubNameHTML(p) + '</strong>' +
+      ? '<div class="db-editor db-editor-float" role="dialog" aria-label="Modificar publicador">' +
+        '<div class="db-editor-head"><strong>Modificar · ' + pubNameHTML(p) + '</strong>' +
+        '<button type="button" class="db-editor-x" data-db-edit-close aria-label="Cerrar">×</button></div>' +
+        '<div class="db-editor-body">' +
         '<label class="field"><span>Nombre</span><input type="text" data-db-name="' + p.id + '" value="' + esc(p.name) + '"></label>' +
         '<div class="field"><span>Categoría (una sola)</span><div class="cat-float">' +
         DEFAULT_CATEGORIES.map((c) => '<button type="button" class="cat-float-opt' + (!servicioDe(p) && p.category === c ? ' active' : '') +
@@ -1804,7 +1808,7 @@ function publisherRowHTML(p) {
           '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
         ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
           ? '<label class="field"><span>¿Puede presidir?</span><select data-db-preside="' + p.id + '"><option value="si"' + (p.canPreside !== false ? ' selected' : '') + '>Preside: sí</option><option value="no"' + (p.canPreside === false ? ' selected' : '') + '>Preside: no</option></select></label>' : '') +
-        '<p class="hint">Los cambios se guardan solos en este teléfono.</p></div>'
+        '<p class="hint">Los cambios se guardan solos en este teléfono. Arrastra la ventana por la cinta de arriba a cualquier lado.</p></div></div>'
       : '');
 }
 function groupPageHTML(g) {
@@ -2306,6 +2310,29 @@ document.addEventListener('click',e=>{
  libroShowMarkBar(mk.getBoundingClientRect());
 });
 
+
+/* v44 ventana flotante de modificaciones: se mueve a cualquier lado
+   arrastrando por la cinta de arriba; guarda su posición al cambiar
+   categoría/grupo (renderAll) y queda dentro de la pantalla. */
+function placeDbEditor(){
+  const box=document.querySelector('.db-editor-float'); if(!box) return;
+  if(dbEditPos){ box.style.left=dbEditPos.left+'px'; box.style.top=dbEditPos.top+'px'; }
+  else { box.style.left=Math.max(8,(window.innerWidth-box.offsetWidth)/2)+'px';
+         box.style.top=Math.max(8,Math.min(window.innerHeight-box.offsetHeight-8,90))+'px'; }
+  floatClamp(box); dbEditPos={left:box.offsetLeft,top:box.offsetTop};
+  const head=box.querySelector('.db-editor-head'); if(!head) return;
+  head.addEventListener('pointerdown',(e)=>{
+    if(e.target.closest('.db-editor-x')) return;
+    e.preventDefault();
+    const dx=e.clientX-box.offsetLeft, dy=e.clientY-box.offsetTop;
+    const move=(ev)=>{ box.style.left=(ev.clientX-dx)+'px'; box.style.top=(ev.clientY-dy)+'px';
+      floatClamp(box); dbEditPos={left:box.offsetLeft,top:box.offsetTop}; };
+    const up=()=>{ document.removeEventListener('pointermove',move);
+      document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up); };
+    document.addEventListener('pointermove',move);
+    document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
+  });
+}
 function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
@@ -2315,7 +2342,7 @@ function renderAll() {
   if (gs) { gs.hidden = true; gs.textContent = ''; }
   const gear = document.getElementById('btnGear');
   if (gear) gear.style.display = (!uiLibro && uiTab === 'inicio') ? '' : 'none';
-  restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el);
+  restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el); placeDbEditor();
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
   const cfgCong = document.getElementById('cfgCong');
   if (cfgCong) cfgCong.addEventListener('change', (e) => { state.congregation = e.target.value.trim() || 'Pueblo Nuevo'; save(); renderAll(); });
@@ -2663,8 +2690,9 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
+  if (e.target.closest('[data-db-edit-close]')) { dbEditId=''; dbEditPos=null; renderAll(); return; }
   const dbEdit = e.target.closest('[data-db-edit]');
-  if (dbEdit) { dbEditId = dbEditId === dbEdit.dataset.dbEdit ? '' : dbEdit.dataset.dbEdit; renderAll(); return; }
+  if (dbEdit) { const abrir = dbEditId !== dbEdit.dataset.dbEdit; dbEditId = abrir ? dbEdit.dataset.dbEdit : ''; if (abrir) dbEditPos=null; renderAll(); return; }
   const dbDel = e.target.closest('[data-db-del]');
   if (dbDel) {
     const pub = state.publishers.find((p) => p.id === dbDel.dataset.dbDel);
