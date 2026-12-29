@@ -1676,7 +1676,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v54';
+const VERSION = 'v55';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -2923,7 +2923,7 @@ document.addEventListener('change', (e) => {
   const prec = e.target.closest('[data-db-precursor]');
   if (prec) { const p = state.publishers.find((x) => x.id === prec.dataset.dbPrecursor); if (p) { p.precursorRegular = prec.value === 'si'; p.marked = p.precursorRegular; save(); renderAll(); } return; }
   const grp = e.target.closest('[data-db-group]');
-  if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; save(); renderAll(); } return; }
+  if (grp) { const p = state.publishers.find((x) => x.id === grp.dataset.dbGroup); if (p) { p.group = grp.value; uiGroup = grp.value ? Number(grp.value) : 0; save(); renderAll(); } return; }
   const nm = e.target.closest('[data-db-name]');
   if (nm) { const p = state.publishers.find((x) => x.id === nm.dataset.dbName); const v = nm.value.trim(); if (p && v) { p.name = v; save(); renderAll(); } return; }
   const est = e.target.closest('[data-db-estado]');
