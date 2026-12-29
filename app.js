@@ -245,8 +245,22 @@ function cleanOldViolations(st) {
       ['personId','assistantId','auxPersonId','auxAssistantId'].forEach((f) => {
         const pub = (st.publishers || []).find((x) => x.id === part[f]);
         if (pub && assignmentViolation(pub, prog, part, f)) { part[f] = ''; cleaned++; }
+        /* Nombre libre viejo que es una persona de la lista y rompe la
+           norma (p. ej. hermana en el Discurso): también se limpia. */
+        const free = part.freeNames && part.freeNames[f];
+        if (free) {
+          const fpub = (st.publishers || []).find((x) => normName(x.name) === normName(free));
+          if (fpub && assignmentViolation(fpub, prog, part, f)) { part.freeNames[f] = ''; cleaned++; }
+        }
       });
     });
+    /* Presidente de la sala auxiliar: solo quien puede presidir. */
+    const cons = prog.consejeroTask;
+    if (cons && (cons.personId || cons.freeName)) {
+      const cpub = (st.publishers || []).find((x) => x.id === cons.personId) ||
+        (cons.freeName ? (st.publishers || []).find((x) => normName(x.name) === normName(cons.freeName)) : null);
+      if (cpub && (!canPreside(cpub) || isHipolito(cpub))) { cons.personId = ''; cons.freeName = ''; cleaned++; }
+    }
   });
   if (cleaned) st.cleanedOldAssignments = cleaned;
   return cleaned;
@@ -703,6 +717,7 @@ function autoSlotCounts(prog) {
   if (prog.template === 'finde') (prog.tasks || []).concat(prog.cleaning || []).forEach((t) => {
     total++; if (t.personId || t.group || t.freeName) filled++;
   });
+  if (prog.template === 'vida') { total++; if (prog.consejeroTask && (prog.consejeroTask.personId || prog.consejeroTask.freeName)) filled++; }
   return { total, filled };
 }
 function monthStatus(info) {
@@ -1478,7 +1493,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v24';
+const VERSION = 'v25';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1897,14 +1912,7 @@ function importBackup(e) {
     alert('Copia restaurada: ' + state.publishers.length + ' publicadores.');
   }).catch(() => alert('Ese archivo no es una copia válida de Programa Congregación.'));
 }
-function printMonth() {
-  const info = currentMonthInfo();
-  const area = document.getElementById('printArea');
-  area.innerHTML = monthSheetsHTML(info, uiTab === 'vymc' ? 'vymc' : uiTab === 'coordinador' ? 'coordinador' : 'inicio');
-  document.body.classList.add('printing');
-  setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 60);
-}
-function pngOneMeeting(prog, start) {
+function meetingCanvas(prog, start, includeTasks) {
   /* PNG con el diseño elegido aplicado: cintas, cuadros y compacto. */
   const design = String(state.uiDesign || '1');
   const pal = {
@@ -1913,7 +1921,7 @@ function pngOneMeeting(prog, start) {
     '3': { bg:'#ffffff', sheet:'#ffffff', ink:'#1d2521', head:'#0e4d3a', headInk:'#ffffff', border:'#0e6b7a', box:'#ffffff', boxLine:'#0e6b7a', font:'sans-serif' },
     '4': { bg:'#f3e8cf', sheet:'#fbf4df', ink:'#0e4d3a', head:'#0e4d3a', headInk:'#fbf4df', border:'#c9a227', box:'#f3e8cf', boxLine:'#d8c58a', font:'Georgia, serif' }
   }[design] || {};
-  const colors = { 'Tesoros de la Biblia':'#0e6b7a', 'Seamos mejores maestros':'#a87b08', 'Nuestra vida cristiana':'#9c2b2b', 'Discurso público':'#0e6b7a', 'Estudio de La Atalaya':'#9c2b2b', 'Apertura':'#5a665e', 'Cierre':'#5a665e' };
+  const colors = { 'Tesoros de la Biblia':'#0e6b7a', 'Seamos mejores maestros':'#a87b08', 'Nuestra vida cristiana':'#9c2b2b', 'Discurso público':'#0e6b7a', 'Estudio de La Atalaya':'#9c2b2b', 'Tareas y limpieza':'#5a665e', 'Apertura':'#5a665e', 'Cierre':'#5a665e' };
   const pres = prog.parts.find((x) => /^presidente/i.test(x.title));
   const presName = pres ? slotName(pres, 'personId') : '';
   const pair = (part, m, a) => [slotName(part, m), autoKind(prog, part) === 'maestros' ? slotName(part, a) : ''].filter(Boolean).join(' / ');
@@ -1958,6 +1966,11 @@ function pngOneMeeting(prog, start) {
       rows.push({ time, vida: part.section === 'Nuestra vida cristiana', title: part.title + (part.minutes ? ' (' + part.minutes + ' mins.)' : ''), who: pair(part, 'personId', 'assistantId') });
     }
   });
+  if (includeTasks && prog.template === 'finde' && ((prog.tasks || []).length || (prog.cleaning || []).length)) {
+    rows.push({ ribbon: 'Tareas y limpieza' });
+    (prog.tasks || []).concat(prog.cleaning || []).forEach((t) =>
+      rows.push({ time: '', vida: true, title: t.title, who: taskName(t) || (t.group ? 'Grupo ' + t.group : '') }));
+  }
   const W = 1240, M = 44, inner = W - M * 2;
   const canvas = document.createElement('canvas'); canvas.width = W;
   const ctx = canvas.getContext('2d');
@@ -1970,10 +1983,11 @@ function pngOneMeeting(prog, start) {
       if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
     });
     if (cur) lines.push(cur);
-    return lines.slice(0, 2);
+    return lines;
   };
+  const fitHead = (txt, maxW, font) => { const t = String(txt || ''); const m = font.match(/(\d+(?:\.\d+)?)px/); let size = m ? parseFloat(m[1]) : 23; ctx.font = font; while (ctx.measureText(t).width > maxW && size > 14) { size -= 1; ctx.font = font.replace(m[0], size + 'px'); } return t; };
   rows.forEach((r) => { if (!r.ribbon && !r.legend) r.titleLines = wrap(r.title, r.sala ? 380 : 600, '25px ' + pal.font); });
-  const rowH = (r) => r.ribbon ? 34 : r.legend ? 26 : r.sala ? 104 : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
+  const rowH = (r) => r.ribbon ? 34 : r.legend ? 26 : r.sala ? Math.max(104, 62 + 28 * (r.titleLines ? r.titleLines.length : 1)) : Math.max(46, 30 * (r.titleLines ? r.titleLines.length : 1) + 16);
   const H = 196 + rows.reduce((a, r) => a + rowH(r), 0) + 56;
   canvas.height = H;
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
@@ -1988,17 +2002,17 @@ function pngOneMeeting(prog, start) {
     for (let ry = 70; ry < H - 40; ry += 92) { ctx.beginPath(); ctx.arc(34, ry, 7, 0, 7); ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; ctx.stroke(); } }
   ctx.fillStyle = design === '3' ? pal.headInk : pal.head;
   ctx.font = 'bold 36px ' + pal.font;
-  ctx.fillText(congName().toUpperCase(), M + (design === '4' ? 22 : 0), 58);
+  ctx.fillText(fitHead(congName().toUpperCase(), inner - 40, 'bold 36px ' + pal.font), M + (design === '4' ? 22 : 0), 58);
   ctx.font = 'bold 25px ' + pal.font;
   ctx.fillText(prog.template === 'finde' ? 'Programa para la reunión de fin de semana' : 'Programa para la reunión de entre semana', M + (design === '4' ? 22 : 0), 94);
   ctx.strokeStyle = design === '3' ? '#b8860b' : '#24302a'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(M, 118); ctx.lineTo(W - M, 118); ctx.stroke();
   ctx.fillStyle = design === '3' ? pal.headInk : pal.ink;
   ctx.font = 'bold 23px ' + pal.font;
-  ctx.fillText((shortWeekLabel(start).replace('Semana del ', '') + (prog.reading ? '  |  ' + prog.reading.toUpperCase() : '')).toUpperCase(), M, 142);
+  ctx.fillText(fitHead((shortWeekLabel(start).replace('Semana del ', '') + (prog.reading ? '  |  ' + prog.reading.toUpperCase() : '')).toUpperCase(), inner, 'bold 23px ' + pal.font), M, 142);
   ctx.font = '23px ' + pal.font;
   ctx.fillText('Presidente:  ' + (presName || '—'), M, 176);
-  if (apertura) { ctx.textAlign = 'right'; ctx.fillText(apertura, W - M, 176); ctx.textAlign = 'left'; }
+  if (apertura) { ctx.textAlign = 'right'; ctx.fillText(fitHead(apertura, inner - 430, '23px ' + pal.font), W - M, 176); ctx.textAlign = 'left'; }
   let y = 196;
   const fit = (txt, maxW, font) => { const t = String(txt || '—');
     const m = font.match(/(\d+(?:\.\d+)?)px/); let size = m ? parseFloat(m[1]) : 23;
@@ -2065,23 +2079,74 @@ function pngOneMeeting(prog, start) {
     ctx.beginPath(); ctx.moveTo(M, y + rowH(r) - 2); ctx.lineTo(W - M, y + rowH(r) - 2); ctx.stroke();
     y += rowH(r);
   });
+  return canvas;
+}
+function meetingJobs() {
+  const info = currentMonthInfo();
+  const jobs = [];
+  info.weeks.forEach((start) => {
+    const { vida, finde } = monthWeekPrograms(fmtDate(start));
+    if (uiTab === 'vymc') { if (vida) jobs.push([vida, start, false]); }
+    else if (uiTab === 'coordinador') { if (finde) jobs.push([finde, start, true]); }
+    else { if (vida) jobs.push([vida, start, false]); if (finde) jobs.push([finde, start, false]); }
+  });
+  return { info, jobs };
+}
+function pngOneMeeting(prog, start, includeTasks) {
+  const canvas = meetingCanvas(prog, start, includeTasks);
   const a = document.createElement('a');
   a.href = canvas.toDataURL('image/png');
   a.download = 'programa-' + fmtDate(start) + '-' + (prog.template === 'finde' ? 'fin-de-semana' : 'vida-y-ministerio') + '.png';
   a.click();
 }
 function pngMonth() {
-  const info = currentMonthInfo();
-  const jobs = [];
-  info.weeks.forEach((start) => {
-    const { vida, finde } = monthWeekPrograms(fmtDate(start));
-    if (uiTab === 'vymc') { if (vida) jobs.push([vida, start]); }
-    else if (uiTab === 'coordinador') { if (finde) jobs.push([finde, start]); }
-    else { if (vida) jobs.push([vida, start]); if (finde) jobs.push([finde, start]); }
-  });
+  const { jobs } = meetingJobs();
   if (!jobs.length) { alert('Todavía no hay hojas cargadas en este mes.'); return; }
-  jobs.forEach(([prog, start], i) => setTimeout(() => pngOneMeeting(prog, start), i * 450));
-  alert('Se guarda una imagen por reunión (' + jobs.length + ' en total), cada una por separado.');
+  jobs.forEach(([prog, start, tasks], i) => setTimeout(() => pngOneMeeting(prog, start, tasks), i * 450));
+  alert('Se guarda una imagen por reunión (' + jobs.length + ' en total), cada una por separado, con el diseño elegido.');
+}
+/* PDF directo al tocar, sin vista previa: cada reunión una página con
+   el diseño elegido (la misma hoja del PNG, en imagen dentro del PDF). */
+function pdfMonth() {
+  const { info, jobs } = meetingJobs();
+  if (!jobs.length) { alert('Todavía no hay hojas cargadas en este mes.'); return; }
+  const pages = jobs.map(([prog, start, tasks]) => {
+    const canvas = meetingCanvas(prog, start, tasks);
+    const data = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const bin = atob(data); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { w: canvas.width, h: canvas.height, bytes };
+  });
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0; const offsets = [];
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(n + ' 0 obj\n'); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  const nPages = pages.length;
+  const pageObj = (i) => 3 + i * 3, contentObj = (i) => 4 + i * 3, imageObj = (i) => 5 + i * 3;
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + pages.map((_, i) => pageObj(i) + ' 0 R').join(' ') + '] /Count ' + nPages + ' >>');
+  pages.forEach((pg, i) => {
+    const pw = 612, ph = Math.round(612 * pg.h / pg.w);
+    obj(pageObj(i), '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im' + i + ' ' + imageObj(i) + ' 0 R >> >> /Contents ' + contentObj(i) + ' 0 R >>');
+    const stream = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im' + i + ' Do Q';
+    obj(contentObj(i), '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+    obj(imageObj(i), () => {
+      push('<< /Type /XObject /Subtype /Image /Width ' + pg.w + ' /Height ' + pg.h +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + pg.bytes.length + ' >>\nstream\n');
+      push(pg.bytes); push('\nendstream');
+    });
+  });
+  const xrefAt = len; const total = 3 + nPages * 3;
+  push('xref\n0 ' + total + '\n0000000000 65535 f \n');
+  for (let n = 1; n < total; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF');
+  const blob = new Blob(chunks, { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'programa-' + (info.key || 'mes') + (uiTab === 'vymc' ? '-vida-y-ministerio' : uiTab === 'coordinador' ? '-fin-de-semana' : '') + '.pdf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
@@ -2142,7 +2207,7 @@ document.addEventListener('click', (e) => {
   if (!act) return;
   const a = act.dataset.act;
   if (a === 'auto-month') autoAssignGuideMonths([currentMonthInfo()], currentMonthInfo().label).then(renderAll);
-  else if (a === 'print-month') printMonth();
+  else if (a === 'print-month') pdfMonth();
   else if (a === 'png-month') pngMonth();
   else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
   else if (a === 'auto-sp') autoAssignSP();
@@ -2180,12 +2245,10 @@ function repairCleanedSlots() {
   const hist = usageHistory();
   let changed = false;
   state.programs.forEach((prog) => {
-    if (prog.template !== 'vida') return;
-    const discursoVacio = (prog.parts || []).some((part) => isDiscurso5(part) &&
-      (!slotName(part, 'personId') || !slotName(part, 'auxPersonId')));
-    const auxPresVacio = !taskName(prog.consejeroTask || {});
+    if (!['vida','finde'].includes(prog.template)) return;
+    const c = autoSlotCounts(prog);
     const hayAsignaciones = (prog.parts || []).some((part) => slotName(part, 'personId'));
-    if ((discursoVacio || auxPresVacio) && hayAsignaciones) {
+    if (c.filled < c.total && hayAsignaciones) {
       assignProgramAuto(prog, hist, {});
       changed = true;
     }

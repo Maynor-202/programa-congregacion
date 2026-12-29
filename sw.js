@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v24-visual-temas';
+const CACHE = 'programa-congregacion-v25-pdf-directo-png-tema';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
