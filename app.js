@@ -1548,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v35';
+const VERSION = 'v36';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1850,6 +1850,7 @@ const SESIONES = [
     info:'<p>Aquí se prepara el programa de la reunión de entre semana con la Guía de actividades: Tesoros de la Biblia, Seamos mejores maestros, Nuestra vida cristiana y el Estudio bíblico de la congregación.</p><p>Elige el mes, toca un nombre para asignar o cambiarlo —solo salen los que pueden hacer esa parte— o asigna el mes en automático. Descarga el programa en PDF o PNG solo de Vida y Ministerio, sin mezclar las tareas del Coordinador.</p>' }
 ];
 let uiLibro = '';
+let uiLibroCap = -1;
 function sesionCardHTML(ses) {
   return '<article class="sesion-card sesion-jworg"><img class="sesion-img" src="' + ses.img + '" alt="">' +
     '<div class="sesion-body"><p class="sesion-kicker">Recordatorio</p><h3>' + esc(ses.nombre) + '</h3>' +
@@ -1866,20 +1867,50 @@ function sesionHeadHTML(id) {
    de La Atalaya / del libro, con todo el contenido de responsabilidades
    ya guardado (sin inventar información). Las referencias bíblicas se
    vuelven azules y tocables en renderAll, con ventana flotante y audio. */
+function libroCapitulos(ses) {
+  if (Array.isArray(ses.capitulos) && ses.capitulos.length) return ses.capitulos;
+  const pars = (ses.info.match(/<p>[\s\S]*?<\/p>/g) || [ses.info]);
+  return [{ titulo: 'Responsabilidades', parrafos: pars }];
+}
+function libroMenuCapHTML(ses, caps) {
+  return '<nav class="libro-menu no-print" aria-label="Capítulos"><span class="libro-menu-label">Capítulos</span><div class="libro-menu-row">' +
+    caps.map((c, i) => '<button type="button" class="libro-chip' + (i === uiLibroCap ? ' active' : '') + '" data-libro-cap="' + i + '">' + (i + 1) + '. ' + esc(c.titulo) + '</button>').join('') +
+    '</div></nav>';
+}
+function libroMenuParHTML(cap) {
+  return '<nav class="libro-menu libro-menu-par no-print" aria-label="Párrafos"><span class="libro-menu-label">Párrafos</span><div class="libro-menu-row">' +
+    cap.parrafos.map((_, i) => '<button type="button" class="libro-chip" data-libro-par="' + i + '">¶ ' + (i + 1) + '</button>').join('') +
+    '</div></nav>';
+}
 function viewLibro() {
   const ses = SESIONES.find((x) => x.id === uiLibro);
   if (!ses) return viewInicio();
-  return '<button type="button" class="btn libro-back no-print" data-libro-back="1">‹ Volver</button>' +
-    '<article class="sesion-card sesion-jworg libro-page">' +
+  const caps = libroCapitulos(ses);
+  const cap = caps[uiLibroCap];
+  const head = '<button type="button" class="btn libro-back no-print" data-libro-back="1">‹ Volver</button>' +
+    libroMenuCapHTML(ses, caps) + (cap ? libroMenuParHTML(cap) : '');
+  if (!cap) {
+    return head + '<article class="sesion-card sesion-jworg libro-page">' +
+      '<img class="sesion-img libro-cover" src="' + ses.img + '" alt="">' +
+      '<div class="sesion-body libro-body">' +
+      '<p class="sesion-kicker">Libro de introducción</p>' +
+      '<h2 class="libro-title">' + esc(ses.nombre) + '</h2>' +
+      '<p class="sesion-rec libro-rec">' + esc(ses.recordatorio) + '</p>' +
+      '<img class="sesion-img-dentro libro-img" src="' + ses.dentro + '" alt="">' +
+      '<h3 class="libro-chapter">Capítulos</h3><div class="libro-index">' +
+      caps.map((c, i) => '<button type="button" class="libro-index-item" data-libro-cap="' + i + '"><span>' + (i + 1) + '. ' + esc(c.titulo) + '</span><span aria-hidden="true">›</span></button>').join('') +
+      '</div></div></article>';
+  }
+  return head + '<article class="sesion-card sesion-jworg libro-page">' +
     '<img class="sesion-img libro-cover" src="' + ses.img + '" alt="">' +
     '<div class="sesion-body libro-body">' +
-    '<p class="sesion-kicker">Libro de introducción</p>' +
-    '<h2 class="libro-title">' + esc(ses.nombre) + '</h2>' +
-    '<p class="sesion-rec libro-rec">' + esc(ses.recordatorio) + '</p>' +
+    '<p class="sesion-kicker">' + esc(ses.nombre) + ' · Capítulo ' + (uiLibroCap + 1) + '</p>' +
+    '<h2 class="libro-title">' + esc(cap.titulo) + '</h2>' +
     '<img class="sesion-img-dentro libro-img" src="' + ses.dentro + '" alt="">' +
-    '<h3 class="libro-chapter">Responsabilidades</h3>' +
-    '<div class="sesion-info libro-info">' + ses.info + '</div>' +
-    '<button type="button" class="btn libro-back libro-back-end no-print" data-libro-back="1">‹ Volver</button>' +
+    '<div class="sesion-info libro-info">' +
+    cap.parrafos.map((par, i) => par.replace('<p>', '<p id="libro-p-' + i + '" class="libro-par"><span class="libro-par-num" aria-hidden="true">' + (i + 1) + '</span> ')).join('') +
+    '</div>' +
+    '<button type="button" class="btn libro-back libro-back-end no-print" data-libro-index="1">‹ Capítulos</button>' +
     '</div></article>';
 }
 function monthPickerHTML(info) {
@@ -2118,6 +2149,8 @@ function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
+  const gear = document.getElementById('btnGear');
+  if (gear) gear.style.display = (!uiLibro && uiTab === 'inicio') ? '' : 'none';
   linkifyBibleRefs(el);
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === uiTab));
   const cfgCong = document.getElementById('cfgCong');
@@ -2403,11 +2436,16 @@ function pdfMonth(scope) {
 }
 document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
-  if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; renderAll(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('[data-libro-back]')) { uiLibro = ''; renderAll(); window.scrollTo(0, 0); return; }
+  if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('[data-libro-back]')) { uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
+  const capBtn = e.target.closest('[data-libro-cap]');
+  if (capBtn) { uiLibroCap = Number(capBtn.dataset.libroCap); renderAll(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('[data-libro-index]')) { uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
+  const parBtn = e.target.closest('[data-libro-par]');
+  if (parBtn) { const t = document.getElementById('libro-p-' + parBtn.dataset.libroPar); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const servBtn = e.target.closest('[data-db-servicio]');
   if (servBtn) {
     const [pid, sid] = servBtn.dataset.dbServicio.split(':');

@@ -649,3 +649,20 @@ html[data-mode="oscuro"] .sesion-jworg .btn-primary{background:#1a5fb4;border-co
   .sesion-jworg .libro-title{font-size:calc(26px * var(--fscale,1))}
   .sesion-jworg .libro-img{height:165px}
 }
+
+/* Libro: menú de capítulos y párrafos, tema jw.org/JW Library (v36) */
+.libro-menu{position:sticky;top:0;z-index:20;background:#fff;border:1px solid var(--jw-line,#d9d9d9);border-radius:8px;padding:8px 10px;margin:0 0 8px;font-family:"Noto Sans",Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.libro-menu-par{top:52px}
+.libro-menu-label{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#595959;margin-bottom:6px}
+.libro-menu-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.libro-menu-row::-webkit-scrollbar{display:none}
+.libro-chip{flex:0 0 auto;border:1px solid #b8c7dd;background:#eef3fa;color:#1a5fb4;border-radius:999px;padding:7px 12px;font:600 14px "Noto Sans",Arial,sans-serif;cursor:pointer}
+.libro-chip.active{background:#1a5fb4;color:#fff;border-color:#1a5fb4}
+.libro-index{display:flex;flex-direction:column}
+.libro-index-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--jw-line,#d9d9d9);padding:14px 2px;font:600 17px "Noto Sans",Arial,sans-serif;color:#1a5fb4;cursor:pointer}
+.libro-par{scroll-margin-top:150px}
+.libro-par-num{display:inline-block;min-width:1.4em;color:#1a5fb4;font-weight:700}
+html[data-mode="oscuro"] .libro-menu{background:#242424;border-color:#444}
+html[data-mode="oscuro"] .libro-menu-label{color:#bbb}
+html[data-mode="oscuro"] .libro-chip{background:#2b3a4d;color:#9ec5fe;border-color:#3d5875}
+html[data-mode="oscuro"] .libro-chip.active{background:#1a5fb4;color:#fff}
