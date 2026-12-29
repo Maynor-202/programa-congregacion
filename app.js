@@ -609,8 +609,13 @@ function taskNameHTML(t) {
   return pub ? pubNameHTML(pub) : esc(taskName(t));
 }
 function catChip(pub) {
+  /* Una sola categoría visible (2026-12-29): si es Pre. Reg./Pre. Aux./Ms./
+     Pre. Especial se ve solo esa; la anterior (Publicadora, Anciano…) se
+     quita de la vista. Por dentro se guarda para las asignaciones. */
+  const serv = precursorChip(pub);
+  if (serv) return serv.trim();
   const t = catTag(pub);
-  return '<span class="cat-chip ' + t.cls + '">' + esc(t.label) + (needsVerify(pub) && t.cls !== 'cat-verify' ? ' · ⚠ Verificar' : '') + '</span>' + precursorChip(pub);
+  return '<span class="cat-chip ' + t.cls + '">' + esc(t.label) + (needsVerify(pub) && t.cls !== 'cat-verify' ? ' · ⚠ Verificar' : '') + '</span>';
 }
 /* Repeticiones en la semana y en el mes (2026-12-28): si el mismo
    hermano se repite, avisa con letra roja «Se repite». La oración y la
@@ -1545,7 +1550,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v42';
+const VERSION = 'v43';
 let uiGroup = -1;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1787,10 +1792,11 @@ function publisherRowHTML(p) {
     (dbEditId === p.id
       ? '<div class="db-editor"><strong>' + pubNameHTML(p) + '</strong>' +
         '<label class="field"><span>Nombre</span><input type="text" data-db-name="' + p.id + '" value="' + esc(p.name) + '"></label>' +
-        '<label class="field"><span>Categoría</span><select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
-          '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
-        '<div class="field"><span>Categoría de servicio</span><div class="cat-float">' +
-        SERVICIOS.map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
+        '<div class="field"><span>Categoría (una sola)</span><div class="cat-float">' +
+        DEFAULT_CATEGORIES.map((c) => '<button type="button" class="cat-float-opt' + (!servicioDe(p) && p.category === c ? ' active' : '') +
+          '" data-db-catbtn="' + p.id + ':' + esc(c) + '">' + esc(c) +
+          (!servicioDe(p) && p.category === c ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
+        SERVICIOS.filter((sv) => sv.id).map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
           '" data-db-servicio="' + p.id + ':' + sv.id + '">' + esc(sv.label) +
           (servicioDe(p) === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
         '</div></div>' +
@@ -2604,6 +2610,13 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-libro-index]')) { uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
   const parBtn = e.target.closest('[data-libro-par]');
   if (parBtn) { document.querySelectorAll('[data-libro-par]').forEach(b=>b.classList.toggle('active',b===parBtn)); parBtn.scrollIntoView({inline:'center',block:'nearest'}); const t = document.getElementById('libro-p-' + parBtn.dataset.libroPar); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('libro-par-flash'); setTimeout(()=>t.classList.remove('libro-par-flash'),1600);} return; }
+  const catBtn = e.target.closest('[data-db-catbtn]');
+  if (catBtn) {
+    const i = catBtn.dataset.dbCatbtn.indexOf(':'); const pid = catBtn.dataset.dbCatbtn.slice(0,i); const c = catBtn.dataset.dbCatbtn.slice(i+1);
+    const pub = state.publishers.find((x) => x.id === pid);
+    if (pub) { pub.category = c; pub.servicio = ''; pub.precursorRegular = false; pub.marked = false; if (c === 'Publicadoras') pub.sex = 'mujer'; else pub.sex = 'hombre'; pub.verified = true; save(); renderAll(); }
+    return;
+  }
   const servBtn = e.target.closest('[data-db-servicio]');
   if (servBtn) {
     const [pid, sid] = servBtn.dataset.dbServicio.split(':');
