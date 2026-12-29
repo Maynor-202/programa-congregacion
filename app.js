@@ -1548,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v40';
+const VERSION = 'v41';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1558,7 +1558,8 @@ function startTime() { return (state.viewOpts && state.viewOpts.start) || '19:30
 function setGuideStatus(message, kind) {
   const el = document.getElementById('guideStatus');
   if (!el) return;
-  el.hidden = !message;
+  /* En el libro de cada sesión no va el cuadro del mes/guía. */
+  el.hidden = !message || document.body.classList.contains('en-libro');
   el.className = 'guide-status no-print ' + (kind || '');
   el.textContent = message || '';
 }
@@ -2094,6 +2095,31 @@ function playBibleAudio(audio, btn) {
   };
   playPart();
 }
+/* Ventana flotante movible a cualquier lado de la página (v41):
+   se arrastra por la cinta gris, queda dentro de la pantalla. */
+function floatClamp(box){
+  const w=box.offsetWidth,h=box.offsetHeight;
+  box.style.left=Math.max(4,Math.min(window.innerWidth-w-4,box.offsetLeft))+'px';
+  box.style.top=Math.max(4,Math.min(window.innerHeight-Math.min(h,window.innerHeight-8)-4,box.offsetTop))+'px';
+}
+function floatPlace(box,anchor){
+  const r=anchor.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+  box.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left))+'px';
+  let top=r.bottom+8;
+  if(top+h>window.innerHeight-8)top=Math.max(8,r.top-h-8);
+  box.style.top=top+'px';floatClamp(box);
+}
+function makeFloatDraggable(box){
+  const head=box.querySelector('.bible-float-head');if(!head)return;
+  head.addEventListener('pointerdown',(e)=>{
+    if(e.target.closest('.bible-float-x'))return;
+    e.preventDefault();
+    const dx=e.clientX-box.offsetLeft,dy=e.clientY-box.offsetTop;
+    const move=(ev)=>{box.style.left=(ev.clientX-dx)+'px';box.style.top=(ev.clientY-dy)+'px';floatClamp(box);};
+    const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);};
+    document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+  });
+}
 async function openBibleFloat(ref, anchor) {
   closeBibleFloat();
   const box = document.createElement('div');
@@ -2107,21 +2133,10 @@ async function openBibleFloat(ref, anchor) {
     '<button type="button" class="bible-float-play" aria-label="Escuchar audio original" hidden>▶</button></div>' +
     '<div class="bible-float-body"><p class="bible-float-loading">Cargando texto…</p></div>';
   document.body.appendChild(box);
-  const r = anchor.getBoundingClientRect();
-  const w = box.offsetWidth;
-  box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
-  box.style.top = Math.max(8, Math.min(window.innerHeight - 180, r.bottom + 8)) + 'px';
+  floatPlace(box, anchor);
   box.querySelector('.bible-float-x').addEventListener('click', closeBibleFloat);
   setTimeout(() => document.addEventListener('pointerdown', bibleOutside, true), 0);
-  /* Arrastrar por la cinta gris, como en JW Notes. */
-  const head = box.querySelector('.bible-float-head');
-  head.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.bible-float-x')) return;
-    const dx = e.clientX - box.offsetLeft, dy = e.clientY - box.offsetTop;
-    const move = (ev) => { box.style.left = (ev.clientX - dx) + 'px'; box.style.top = (ev.clientY - dy) + 'px'; };
-    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
-  });
+  makeFloatDraggable(box);
   try {
     const res = await fetch('api/texto?q=' + encodeURIComponent(ref));
     if (!res.ok) throw new Error('texto');
@@ -2130,6 +2145,7 @@ async function openBibleFloat(ref, anchor) {
     body.innerHTML = (data.verses && data.verses.length)
       ? data.verses.map((v) => '<p><strong class="bible-vnum">' + esc(v.n || '') + '</strong> ' + esc(v.text) + '</p>').join('')
       : '<p>' + esc(data.text || '') + '</p>';
+    floatClamp(box);
     if (data.url) box.querySelector('.bible-float-title').href = data.url;
     if (data.audio && data.audio.url) {
       const play = box.querySelector('.bible-float-play');
@@ -2177,9 +2193,8 @@ function openPubFloat(ref,anchor){
  '<div class="bible-float-strip"><img src="img/vymc-instrucciones.jpg" alt=""><div class="bible-float-titles"><a class="bible-float-title" target="_blank" rel="noopener" href="'+info.url+'">'+esc(info.titulo)+' ›</a><span class="bible-float-pub">'+esc(info.pub)+'</span></div></div>'+
  '<div class="bible-float-body">'+(info.parrafos||[]).map(p=>'<p>'+esc(p)+'</p>').join('')+(info.ir?'<button type="button" class="btn libro-ir-par" data-ir-par="'+info.ir+'">Ir al párrafo '+info.ir+' ›</button>':'')+'</div>';
  document.body.appendChild(box);
- const r=anchor.getBoundingClientRect(),w=box.offsetWidth;
- box.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left))+'px';
- box.style.top=Math.max(8,Math.min(window.innerHeight-180,r.bottom+8))+'px';
+ floatPlace(box,anchor);
+ makeFloatDraggable(box);
  box.querySelector('.bible-float-x').addEventListener('click',closeBibleFloat);
  setTimeout(()=>document.addEventListener('pointerdown',bibleOutside,true),0);
 }
@@ -2299,6 +2314,9 @@ function renderAll() {
   const el = document.getElementById('view');
   if (!el) return;
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
+  document.body.classList.toggle('en-libro', !!uiLibro);
+  const gs = document.getElementById('guideStatus');
+  if (gs) gs.hidden = !!uiLibro || !gs.textContent;
   const gear = document.getElementById('btnGear');
   if (gear) gear.style.display = (!uiLibro && uiTab === 'inicio') ? '' : 'none';
   restoreLibroMarks(el); linkifyBibleRefs(el); linkifyPubRefs(el);

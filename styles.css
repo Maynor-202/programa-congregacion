@@ -554,16 +554,16 @@ html[data-mode="oscuro"] .sesion-body h3{color:var(--ink)}
 /* v33 ventana flotante wol/JW Notes para textos bíblicos */
 .bible-ref{background:none;border:0;padding:0;margin:0;font:inherit;color:#1a5fb4;font-weight:600;cursor:pointer;text-decoration:none}
 .bible-ref:active{text-decoration:underline}
-.bible-float{position:fixed;z-index:90;width:min(78vw,350px);max-height:64vh;display:flex;flex-direction:column;background:#fff;color:#222;border-radius:8px;overflow:hidden;box-shadow:0 10px 34px rgba(0,0,0,.34);font-family:system-ui,sans-serif}
-.bible-float-head{display:flex;justify-content:space-between;align-items:center;background:#5a5a5a;color:#fff;padding:8px 12px;font-size:14px;font-weight:600;cursor:move;touch-action:none}
+.bible-float{position:fixed;z-index:90;width:min(88vw,380px);max-height:72vh;display:flex;flex-direction:column;background:#fff;color:#222;border-radius:8px;overflow:hidden;box-shadow:0 10px 34px rgba(0,0,0,.34);font-family:system-ui,sans-serif}
+.bible-float-head{display:flex;justify-content:space-between;align-items:center;background:#5a5a5a;color:#fff;padding:10px 12px;font-size:14px;font-weight:600;cursor:move;touch-action:none;flex:0 0 auto;user-select:none;-webkit-user-select:none}
 .bible-float-x{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
-.bible-float-strip{display:flex;align-items:center;gap:10px;background:#e8e8e8;padding:0 10px 0 0;min-height:56px}
+.bible-float-strip{display:flex;align-items:center;gap:10px;background:#e8e8e8;padding:0 10px 0 0;min-height:56px;flex:0 0 auto}
 .bible-float-strip img{width:56px;height:56px;object-fit:cover;flex:0 0 56px}
 .bible-float-titles{flex:1;min-width:0;display:flex;flex-direction:column}
-.bible-float-title{color:#1a5fb4;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bible-float-pub{color:#1a5fb4;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bible-float-title{color:#1a5fb4;font-weight:700;font-size:15px;text-decoration:none;white-space:normal;overflow-wrap:break-word;line-height:1.3;padding:6px 0 2px}
+.bible-float-pub{color:#1a5fb4;font-size:12.5px;white-space:normal;overflow-wrap:break-word;line-height:1.35;padding-bottom:6px}
 .bible-float-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:#1a5fb4;color:#fff;font-size:15px;cursor:pointer}
-.bible-float-body{overflow-y:auto;padding:12px 14px;font-size:16px;line-height:1.55}
+.bible-float-body{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto;padding:12px 14px;font-size:16px;line-height:1.55;overflow-wrap:break-word}
 .bible-float-body p{margin:0 0 8px}
 .bible-vnum{color:#1a5fb4}
 .bible-float-loading{color:#666}
@@ -691,3 +691,6 @@ mark.mark-amarillo{background:#fff3a3}mark.mark-verde{background:#c8f0c0}mark.ma
 .bible-float-body{scroll-behavior:smooth}
 
 .libro-mark-quitar{min-height:34px;padding:0 6px}
+
+/* v41: en el libro no va el cuadro del mes; ventana sin texto cortado */
+body.en-libro #guideStatus{display:none!important}
