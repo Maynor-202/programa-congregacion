@@ -579,13 +579,30 @@ function catTag(pub) {
   if (pub.category === 'Publicadores' && pub.sex === 'hombre') return { label: 'Publicador · H.', cls: 'cat-h' };
   return { label: '⚠ Verificar', cls: 'cat-verify' };
 }
+const SERVICIOS = [
+  { id: '', label: 'Sin servicio especial' },
+  { id: 'pre-reg', label: 'Pre. Reg.' },
+  { id: 'pre-aux', label: 'Pre. Aux.' },
+  { id: 'ms', label: 'Ms.' },
+  { id: 'pre-esp', label: 'Pre. Especial' }
+];
+function servicioDe(pub) {
+  if (!pub) return '';
+  if (pub.servicio) return pub.servicio;
+  return pub.precursorRegular ? 'pre-reg' : '';
+}
+function servicioLabel(pub) {
+  const f = SERVICIOS.find((x) => x.id === servicioDe(pub));
+  return f && f.id ? f.label : '';
+}
 function precursorChip(pub) {
-  if (!pub || !pub.precursorRegular) return '';
-  return ' <span class="cat-chip cat-precursor">Pre. Reg.</span>';
+  const label = servicioLabel(pub);
+  if (!label) return '';
+  return ' <span class="cat-chip cat-precursor">' + esc(label) + '</span>';
 }
 function pubNameHTML(pub) {
   const name = esc(pub ? pub.name : '');
-  return pub && pub.precursorRegular ? '<span class="pub-name-precursor">' + name + '</span>' : name;
+  return pub && servicioDe(pub) === 'pre-reg' ? '<span class="pub-name-precursor">' + name + '</span>' : name;
 }
 function taskNameHTML(t) {
   const pub = t && t.personId ? state.publishers.find((x) => x.id === t.personId) : null;
@@ -1531,7 +1548,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v31';
+const VERSION = 'v32';
 let uiGroup = 0;
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
@@ -1799,9 +1816,11 @@ function publishersDBHTML() {
         ? '<div class="db-editor"><strong>' + pubNameHTML(p) + '</strong>' +
           '<label class="field"><span>Categoría</span><select data-db-cat="' + p.id + '">' + DEFAULT_CATEGORIES.map((c) =>
             '<option' + (p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
-          '<label class="field"><span>Pre. Reg.</span><select data-db-precursor="' + p.id + '">' +
-            '<option value="si"' + (p.precursorRegular ? ' selected' : '') + '>Sí</option>' +
-            '<option value="no"' + (!p.precursorRegular ? ' selected' : '') + '>No</option></select></label>' +
+          '<div class="field"><span>Categoría de servicio</span><div class="cat-float">' +
+          SERVICIOS.map((sv) => '<button type="button" class="cat-float-opt' + (servicioDe(p) === sv.id ? ' active' : '') +
+            '" data-db-servicio="' + p.id + ':' + sv.id + '">' + esc(sv.label) +
+            (servicioDe(p) === sv.id ? ' <span class="cat-float-check">✓</span>' : '') + '</button>').join('') +
+          '</div></div>' +
           '<label class="field"><span>Grupo</span><select data-db-group="' + p.id + '"><option value="">—</option>' + [1,2,3,4,5,6,7].map((g) =>
             '<option value="' + g + '"' + (String(p.group) === String(g) ? ' selected' : '') + '>Grupo ' + g + '</option>').join('') + '</select></label>' +
           ((p.category === 'Ancianos' || p.category === 'Siervos ministeriales')
@@ -1815,43 +1834,75 @@ function verifyHTML() {
   return (verify.length ? '<div class="card warn"><h3>⚠ Por verificar</h3><p class="hint">Estas personas no entran en partes restringidas hasta que confirmes quiénes son:</p><p>' +
       verify.map((x) => esc(x.pub.name)).join(', ') + '</p></div>' : '');
 }
+
+const SESIONES = [
+  { id:'secretario', nombre:'Secretario', img:'img/sesion-secretario.jpg', dentro:'img/sesion-secretario-dentro.jpg',
+    recordatorio:'Organizado y sin posponer: informes, cuentas y asuntos legales a tiempo.',
+    info:'<p>El cuerpo de ancianos elige al secretario, y puede designar a otro anciano para que lo ayude. El secretario debe ser organizado y no posponer las cosas (Rom. 12:11). Debe ser capaz de escribir de forma clara y que se entienda.</p><p>El secretario supervisa el trabajo del siervo de cuentas y lo relacionado con la asamblea regional. Se asegura de que se atiendan a tiempo las responsabilidades legales y financieras de la congregación. Si es necesario, el cuerpo de ancianos puede designar a un siervo ministerial capacitado para que lo ayude con tareas como preparar y enviar a la sucursal el informe de la actividad de la congregación en la predicación.</p>' },
+  { id:'coordinador', nombre:'Coordinador', img:'img/sesion-coordinador.jpg', dentro:'img/sesion-coordinador-dentro.jpg',
+    recordatorio:'Buen organizador, con modestia: anuncios, presidentes, lectores y tareas.',
+    info:'<p>El superintendente de circuito nombra al coordinador del cuerpo de ancianos. El cuerpo de ancianos puede designar a uno o dos ancianos para que lo ayuden. El coordinador debe tener menos de 80 años, ser buen organizador y atender con diligencia sus responsabilidades (Rom. 12:8). No es el coordinador de la congregación. Debe ver siempre con modestia su asignación, valorar con humildad a sus compañeros ancianos y agradecer sus consejos (Prov. 15:22; Mat. 23:8).</p><p>Supervisa el trabajo de los acomodadores, del coordinador de discursos públicos y del coordinador de apoyo a audio y video, así como el programa de los presidentes del discurso público y de los lectores del Estudio de La Atalaya. Revisa y aprueba todos los anuncios que se hacen a la congregación. Organiza las auditorías de la contabilidad. Se encarga de que dos hermanos se reúnan con quienes desean ser publicadores no bautizados y asigna ancianos para analizar las preguntas con los candidatos al bautismo.</p>' },
+  { id:'sp', nombre:'SP · Superintendente de servicio', img:'img/sesion-sp.jpg', dentro:'img/sesion-sp-dentro.jpg',
+    recordatorio:'Entusiasmo en el ministerio: capacitar, visitar los grupos y motivar a todos.',
+    info:'<p>El cuerpo de ancianos elige al superintendente de servicio, y puede designar a otro anciano para que lo ayude. Se interesa mucho por la participación y eficacia de los publicadores en el ministerio. Debe mostrar entusiasmo y motivar a otros a participar al máximo en el ministerio (Rom. 12:11). Es hábil en las diferentes facetas del ministerio y está atento a quién necesita capacitación y puede dársela.</p><p>Supervisa el trabajo de los siervos de publicaciones y de territorios. Se asegura de que las personas sordas, ciegas o con baja visión puedan solicitar publicaciones en el formato que prefieran. Organiza la predicación en días festivos y durante las campañas especiales.</p><p>Visita todos los grupos para el servicio del campo por lo menos una vez al año. En esas visitas, dirige la reunión para el servicio del campo y predica con el grupo. Analiza con el superintendente de grupo y el auxiliar la actividad en el ministerio de cada publicador y si los planes del grupo para predicar son adecuados.</p>' },
+  { id:'vymc', nombre:'VYMC · Vida y Ministerio Cristiano', img:'img/sesion-vymc.jpg', dentro:'img/sesion-vymc-dentro.jpg',
+    recordatorio:'Preparar la reunión de entre semana: Tesoros, Maestros, Vida cristiana y Estudio.',
+    info:'<p>Aquí se prepara el programa de la reunión de entre semana con la Guía de actividades: Tesoros de la Biblia, Seamos mejores maestros, Nuestra vida cristiana y el Estudio bíblico de la congregación.</p><p>Elige el mes, toca un nombre para asignar o cambiarlo —solo salen los que pueden hacer esa parte— o asigna el mes en automático. Descarga el programa en PDF o PNG solo de Vida y Ministerio, sin mezclar las tareas del Coordinador.</p>' }
+];
+let uiSesionAbierta = '';
+function sesionCardHTML(ses) {
+  const abierta = uiSesionAbierta === ses.id;
+  return '<article class="sesion-card"><img class="sesion-img" src="' + ses.img + '" alt="">' +
+    '<div class="sesion-body"><h3>' + esc(ses.nombre) + '</h3>' +
+    '<p class="sesion-rec"><strong>Recordatorio:</strong> ' + esc(ses.recordatorio) + '</p>' +
+    '<button type="button" class="btn btn-primary" data-sesion-open="' + ses.id + '">' + (abierta ? 'Cerrar' : 'Abrir') + '</button>' +
+    (abierta ? '<div class="sesion-info"><img class="sesion-img-dentro" src="' + ses.dentro + '" alt="">' + ses.info + '</div>' : '') +
+    '</div></article>';
+}
+function sesionHeadHTML(id) {
+  const ses = SESIONES.find((x) => x.id === id);
+  if (!ses) return '';
+  return '<article class="sesion-card sesion-head"><img class="sesion-img" src="' + ses.img + '" alt="">' +
+    '<div class="sesion-body"><h3>' + esc(ses.nombre) + '</h3>' +
+    '<p class="sesion-rec"><strong>Recordatorio:</strong> ' + esc(ses.recordatorio) + '</p>' +
+    '<img class="sesion-img-dentro" src="' + ses.dentro + '" alt="">' +
+    '<div class="sesion-info">' + ses.info + '</div></div></article>';
+}
+function monthPickerHTML(info) {
+  return '<div class="month-picker no-print"><button type="button" class="month-current" data-act="month-window">' +
+    '<span>📅 ' + esc(info.label) + '</span><span class="month-caret">▾</span></button>' +
+    '<div class="month-window" id="monthWindow" hidden>' +
+    monthList().map((m) => '<button type="button" class="month-opt' + (m.key === info.key ? ' active' : '') +
+      '" data-month="' + m.key + '">' + esc(m.label) + (savedMonthFor(m) ? ' <small>guardado</small>' : '') +
+      (m.key === info.key ? ' ✓' : '') + '</button>').join('') + '</div></div>';
+}
 function viewInicio() {
   const info = currentMonthInfo();
   const status = monthStatus(info);
-  return '<h2 class="view-title">Programa</h2><p class="hint">Elige el mes para trabajar. La guía se carga sola con todos los temas.</p>' +
-    '<div class="month-list">' + monthList().map((m) =>
-      '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
-      '<span class="dot">●</span> ' + esc(monthLabelShort(m)) +
-      (savedMonthFor(m) ? '<small>guardado</small>' : '') + '</button>').join('') + '</div>' +
-    '<div class="month-head"><h3>' + esc(info.label) + '</h3><span class="hint">' + info.weeks.length + ' semanas · asignadas ' +
-    status.filled + ' de ' + status.total + '</span></div>' +
-    '<div class="actions no-print">' +
-    '<button type="button" class="btn btn-primary" data-act="auto-month" data-scope="inicio">Asignar el mes en automático</button>' +
-    '<button type="button" class="btn" data-act="print-month" data-scope="inicio">PDF · ambas reuniones</button>' +
-    '<button type="button" class="btn" data-act="png-month" data-scope="inicio">PNG · ambas reuniones</button></div>' +
-    '<div id="monthSheets">' + monthSheetsHTML(info) + '</div>';
+  return '<h2 class="view-title">Inicio</h2>' +
+    '<p class="hint">Recordatorios para cada sesión. Toca Abrir y la información se abre dentro de su página. El trabajo de cada sesión está abajo: Secretario, Coordinador, SP y VYMC.</p>' +
+    monthPickerHTML(info) +
+    '<p class="hint">' + esc(info.label) + ': ' + info.weeks.length + ' semanas · asignadas ' + status.filled + ' de ' + status.total + '.</p>' +
+    SESIONES.map(sesionCardHTML).join('');
 }
 function viewSecretario() {
   if (uiGroup) return groupPageHTML(uiGroup);
   const info = currentMonthInfo();
   const byCat = {};
   state.publishers.forEach((p) => { byCat[p.category] = (byCat[p.category] || 0) + 1; });
-  return '<h2 class="view-title">Secretario</h2><p class="hint">Base de datos de publicadores, los 7 grupos y tus tareas de secretario. La reunión pública y la limpieza las hace el Coordinador; la hoja de entre semana va en VYMC.</p>' +
+  return '<h2 class="view-title">Secretario</h2>' + sesionHeadHTML('secretario') + monthPickerHTML(info) +
     groupsHTML() +
     '<div class="card"><h3>Publicadores</h3><p>' + state.publishers.length + ' en la base de datos: ' +
     ['Anciano','Siervo ms','Publicador · H.','Publicadora · M.','⚠ Verificar'].map((l) =>
       l + ' ' + state.publishers.filter((p) => catTag(p).label === l).length).join(' · ') + '.</p>' +
     '<p class="hint"><span class="cat-chip cat-precursor">Pre. Reg.</span> ' +
-    state.publishers.filter((p) => p.precursorRegular).length + '</p>' +
+    state.publishers.filter((p) => servicioDe(p) === 'pre-reg').length + '</p>' +
     '<button type="button" class="btn" data-act="backup">Copia de seguridad</button></div>' +
     verifyHTML() + publishersDBHTML() + roleTasksHTML('secretario');
 }
 function viewCoordinador() {
   const info = currentMonthInfo();
-  return '<h2 class="view-title">Coordinador</h2><p class="hint">Aquí haces el programa de la reunión pública de ' + esc(info.label) + ' y las tareas y limpieza. La hoja de entre semana va en VYMC.</p>' +
-    '<div class="month-list no-print">' + monthList().map((m) =>
-      '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
-      '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
+  return '<h2 class="view-title">Coordinador</h2>' + sesionHeadHTML('coordinador') + monthPickerHTML(info) +
     '<div class="actions no-print"><button type="button" class="btn" data-act="print-month" data-scope="coordinador">PDF · fin de semana</button>' +
     '<button type="button" class="btn" data-act="png-month" data-scope="coordinador">PNG · fin de semana</button></div>' +
     '<h3 class="section-h">Reunión pública · ' + esc(info.label) + '</h3>' +
@@ -1860,8 +1911,7 @@ function viewCoordinador() {
     roleTasksHTML('coordinador');
 }
 function viewSP() {
-  return '<h2 class="view-title">SP · Superintendente de servicio</h2>' +
-    '<p class="hint">Aquí se preparan y asignan las asignaciones de servicio: toca un nombre para asignar, o asigna las tareas en automático.</p>' +
+  return '<h2 class="view-title">SP · Superintendente de servicio</h2>' + sesionHeadHTML('sp') + monthPickerHTML(currentMonthInfo()) +
     '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-sp">Asignar tareas de servicio en automático</button></div>' +
     roleTasksHTML('servicio');
 }
@@ -1882,10 +1932,7 @@ function autoAssignSP() {
 function viewVYMC() {
   const info = currentMonthInfo();
   const sheets = monthSheetsHTML(info, 'vymc');
-  return '<h2 class="view-title">VYMC · Vida y Ministerio Cristiano</h2><p class="hint">Solo la reunión de entre semana: aquí se preparan y asignan las asignaciones de ' + esc(info.label) + '. Elige el mes, toca un nombre para asignar o cambiarlo; solo salen los que pueden hacer esa parte.</p>' +
-    '<div class="month-list no-print">' + monthList().map((m) =>
-      '<button type="button" class="month-chip' + (m.key === info.key ? ' active' : '') + '" data-month="' + m.key + '">' +
-      '<span class="dot">●</span> ' + esc(monthLabelShort(m)) + '</button>').join('') + '</div>' +
+  return '<h2 class="view-title">VYMC · Vida y Ministerio Cristiano</h2>' + sesionHeadHTML('vymc') + monthPickerHTML(info) +
     '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-month" data-scope="vymc">Asignar el mes en automático</button>' +
     '<button type="button" class="btn" data-act="print-month" data-scope="vymc">PDF · Vida y Ministerio</button>' +
     '<button type="button" class="btn" data-act="png-month" data-scope="vymc">PNG · Vida y Ministerio</button></div>' +
@@ -2226,6 +2273,18 @@ document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
   if (nav) { uiTab = nav.dataset.tab; if (uiTab !== 'secretario') uiGroup = 0; renderAll(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; renderAll(); window.scrollTo(0, 0); return; }
+  const sesOpen = e.target.closest('[data-sesion-open]');
+  if (sesOpen) { uiSesionAbierta = uiSesionAbierta === sesOpen.dataset.sesionOpen ? '' : sesOpen.dataset.sesionOpen; renderAll(); return; }
+  const servBtn = e.target.closest('[data-db-servicio]');
+  if (servBtn) {
+    const [pid, sid] = servBtn.dataset.dbServicio.split(':');
+    const pub = state.publishers.find((x) => x.id === pid);
+    if (pub) { pub.servicio = sid; pub.precursorRegular = sid === 'pre-reg'; pub.marked = pub.precursorRegular; save(); renderAll(); }
+    return;
+  }
+  if (e.target.closest('[data-act="month-window"]')) {
+    const w = document.getElementById('monthWindow'); if (w) w.hidden = !w.hidden; return;
+  }
   const monthBtn = e.target.closest('[data-month]');
   if (monthBtn) { openMonth(monthBtn.dataset.month); return; }
   const cons = e.target.closest('[data-consejero]');
