@@ -657,6 +657,7 @@ function ensureState(st) {
     if (pr.guideLoadedFor === undefined) pr.guideLoadedFor = '';
     (pr.parts || []).forEach((x) => { if (x.auxPersonId === undefined) x.auxPersonId = ''; if (x.auxAssistantId === undefined) x.auxAssistantId = ''; if (x.note === undefined) x.note = ''; if (!x.freeNames) x.freeNames = {}; });
   });
+  ensureSPData(st);
   cleanOldViolations(st);
   return st;
 }
@@ -1678,7 +1679,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v92';
+const VERSION = 'v93';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -1697,12 +1698,12 @@ let dbQuery = '';
    gesto sale, como en cualquier app. */
 function navSnapshot() {
   return { pcNav: 1, tab: uiTab, group: uiGroup, informes: uiInformes, historial: uiHistorial,
-    informeGrupo: uiInformeGrupo, informeMes: uiInformeMes, libro: uiLibro, libroCap: uiLibroCap };
+    informeGrupo: uiInformeGrupo, informeMes: uiInformeMes, libro: uiLibro, libroCap: uiLibroCap, spSemana: spSemanaKey, spVista: spVista };
 }
 function navSame(a, b) {
   return a && b && a.tab === b.tab && a.group === b.group && a.informes === b.informes &&
     a.historial === b.historial && a.informeGrupo === b.informeGrupo && a.informeMes === b.informeMes &&
-    a.libro === b.libro && a.libroCap === b.libroCap;
+    a.libro === b.libro && a.libroCap === b.libroCap && a.spSemana === b.spSemana && a.spVista === b.spVista;
 }
 function navPush() {
   try {
@@ -1729,7 +1730,7 @@ function navInit() {
       if (!st || !st.pcNav) return;
       uiTab = st.tab; uiGroup = st.group; uiInformes = st.informes; uiHistorial = st.historial;
       uiInformeGrupo = st.informeGrupo; uiInformeMes = st.informeMes;
-      uiLibro = st.libro; uiLibroCap = st.libroCap;
+      uiLibro = st.libro; uiLibroCap = st.libroCap; spSemanaKey = st.spSemana || ''; spVista = st.spVista || ''; spPick = null;
       dbEditId = ''; dbEditPos = null; dbAddOpen = false; dbAddPos = null; puntosAbierto = false;
       renderAll(); window.scrollTo(0, 0);
     });
@@ -2537,11 +2538,7 @@ function viewCoordinador() {
     mechanicalHTML() + weekTasksHTML(info) +
     roleTasksHTML('coordinador');
 }
-function viewSP() {
-  return '<h2 class="view-title">SP · Superintendente de servicio</h2>' + sesionHeadHTML('sp') + monthPickerHTML(currentMonthInfo()) +
-    '<div class="actions no-print"><button type="button" class="btn btn-primary" data-act="auto-sp">Asignar tareas de servicio en automático</button></div>' +
-    roleTasksHTML('servicio');
-}
+function viewSP() { return spViewHTML(); }
 function autoAssignSP() {
   const tasks = state.responsibilities.servicio || [];
   const used = new Set(tasks.map((t) => t.personId).filter(Boolean));
@@ -2946,7 +2943,7 @@ function placeDbAdd(){
 
 /* Menú de 3 puntos (⋮) arriba a la derecha en todas las secciones de
    programación, para ir añadiendo funciones por sección. */
-const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }, { id: 'historial', label: 'Historial de informes' }], coordinador: [], sp: [], vymc: [] };
+const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }, { id: 'historial', label: 'Historial de informes' }], coordinador: [], sp: [{ id: 'sp-editar', label: 'Editar programa' }, { id: 'sp-auto', label: 'Asignar en automático' }, { id: 'sp-db', label: 'Base de datos' }, { id: 'sp-historial', label: 'Historial de semanas' }, { id: 'sp-temas', label: 'Tema visual del programa' }, { id: 'sp-pdf', label: 'Descargar PDF' }, { id: 'sp-png', label: 'Descargar PNG' }, { id: 'sp-compartir', label: 'Compartir programa' }], vymc: [] };
 const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC' };
 let puntosAbierto = false;
 function ensureDots() {
@@ -2983,7 +2980,7 @@ function renderDots() {
           { id: 'historial', label: 'Historial' }
         ] : [])
       : (FUNCIONES_PUNTOS[uiTab] || []);
-    menu.innerHTML = (enGrupo ? '' : '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>') +
+    menu.innerHTML = (enGrupo || uiTab === 'sp' ? '' : '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>') +
       (items.length ? items.map((f) => '<button type="button" class="dots-item" data-puntos-fn="' + esc(f.id) + '">' + esc(f.label) + '</button>').join('')
         : '<div class="dots-empty">Próximamente</div>');
     menu.hidden = !puntosAbierto;
@@ -3293,7 +3290,8 @@ document.addEventListener('click', (e) => {
       uiInformes = puntosFn.dataset.puntosFn === 'informes';
       uiHistorial = puntosFn.dataset.puntosFn === 'historial';
       renderAll(); window.scrollTo(0, 0); navPush();
-    } else renderDots();
+    } else if (puntosFn.dataset.puntosFn.indexOf('sp-') === 0 && uiTab === 'sp') { renderDots(); spMenuFn(puntosFn.dataset.puntosFn); }
+    else renderDots();
     return;
   }
   const histBtn = e.target.closest('[data-hist]');
@@ -3306,7 +3304,7 @@ document.addEventListener('click', (e) => {
   if (infGrupo) { uiInformeGrupo = Number(infGrupo.dataset.infGrupo); renderAll(); return; }
   if (puntosAbierto && !e.target.closest('#dotsMenu')) { puntosAbierto = false; renderDots(); }
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; spVista = ''; spPick = null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
@@ -3509,6 +3507,720 @@ function repairCleanedSlots() {
   if (changed) save();
   return changed;
 }
+
+/* ===== v93 SP: programa de predicación (2026-12-29) =====
+   Solo SP. Secretario/Coordinador/VYMC/Inicio libros intactos.
+   Datos nuevos en state.spPredicacion, sin borrar nada anterior;
+   la copia de seguridad exporta todo state, así que incluye esto. */
+let spSemanaKey = '';      /* '' = semana actual automática */
+let spVista = '';          /* '' programa | editar | db | historial | temas */
+let spPick = null;         /* {sec, idx, field} selector abierto */
+const SP_ESTILOS = [
+  { id: 'excel', nombre: '1 · Cartel Excel' },
+  { id: 'tarjetas', nombre: '2 · Tarjetas por día' },
+  { id: 'lista', nombre: '3 · Lista limpia' },
+  { id: 'cuaderno', nombre: '4 · Cuaderno' },
+  { id: 'tiempo', nombre: '5 · Línea de tiempo' },
+  { id: 'bloques', nombre: '6 · Bloques con foto' }
+];
+function spSeedDb() {
+  const capitan = ['Israel López','Hilario Miranda','Leví González','Ricardo Martínez','David Zárate','Raúl Morales','Mario Alarcón','Maynor Calero','Rodolfo Rosales','José Ramírez','Jadhiel López','Omar Munguía','Samuel Vega','Salvador Morales'];
+  return {
+    capitan,
+    auxiliar: capitan.slice(0, 13),
+    territorios: ['#1','#2','#3','#4','#5','#6','#7','#8','#9','#8 y 9','Predicación Informal','x'],
+    salidas: ['Elvia Flores','Martínez Fuente','López Esquivel','Salón del Reino','Mario Alarcón','Omar Munguía','Calero Martínez','Ana García','Patricia García'],
+    grupos: ['1 y 2','3 y 4','5 y 6','1 y 6','2 y 5','4 y 3','6 y 2','5 y 4','3 y 1','2 y 4','3 y 5'],
+    dias: ['Martes','Miércoles','Jueves','Sábado','Domingo'],
+    horas: ['9:00 A.M.','5:00 P.M.','11:00 A.M.']
+  };
+}
+function spRow(dia, grupos, hora, territorio, salida, capitan, auxiliar) {
+  return { id: uid(), dia, grupos: grupos || '', hora, territorio, salida, capitan, auxiliar };
+}
+function spSeedSemana() {
+  return {
+    entre: [
+      spRow('Martes', '', '9:00 A.M.', '#3', 'Elvia Flores', 'Maynor Calero', 'X'),
+      spRow('Miércoles', '', '9:00 A.M.', '#4', 'Elvia Flores', 'Ricardo Martínez', 'X'),
+      spRow('Miércoles', '', '5:00 P.M.', 'Predicación Informal', 'Martínez Fuente', 'Ricardo Martínez', 'X'),
+      spRow('Jueves', '', '9:00 A.M.', '#5', 'Elvia Flores', 'Leví González', 'X'),
+      spRow('Jueves', '', '5:00 P.M.', 'Predicación Informal', 'Salón del Reino', 'Samuel Vega', 'X')
+    ],
+    finde: [
+      spRow('Sábado', '1 y 6', '9:00 A.M.', '#9', 'Mario Alarcón', 'Mario Alarcón', 'X'),
+      spRow('Sábado', '2 y 4', '9:00 A.M.', '#1', 'Salón del Reino', 'David Zárate', 'X'),
+      spRow('Sábado', '3 y 5', '9:00 A.M.', '#5', 'Ana García', 'Isaías Vázquez', 'X'),
+      spRow('Domingo', '', '11:00 A.M.', 'x', 'Salón del Reino', 'Omar Munguía', 'X')
+    ]
+  };
+}
+function ensureSPData(st) {
+  if (!st.spPredicacion || typeof st.spPredicacion !== 'object') st.spPredicacion = {};
+  const sp = st.spPredicacion;
+  const seed = spSeedDb();
+  if (!sp.db || typeof sp.db !== 'object') sp.db = seed;
+  Object.keys(seed).forEach((k) => { if (!Array.isArray(sp.db[k])) sp.db[k] = seed[k]; });
+  if (!sp.semanas || typeof sp.semanas !== 'object' || Array.isArray(sp.semanas)) sp.semanas = {};
+  if (!sp.semanas['2026-12-28']) sp.semanas['2026-12-28'] = spSeedSemana();
+  Object.keys(sp.semanas).forEach((k) => {
+    const w = sp.semanas[k];
+    if (!w || typeof w !== 'object') { delete sp.semanas[k]; return; }
+    if (!Array.isArray(w.entre)) w.entre = [];
+    if (!Array.isArray(w.finde)) w.finde = [];
+  });
+  if (!['excel','tarjetas','lista','cuaderno','tiempo','bloques'].includes(sp.estilo)) sp.estilo = 'excel';
+  return sp;
+}
+function spData() { return ensureSPData(state); }
+function spMondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+  const dow = (x.getDay() + 6) % 7; /* lunes = 0 */
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+function spCurrentKey() { return fmtDate(spMondayOf(new Date())); }
+function spKey() { return spSemanaKey || spCurrentKey(); }
+const SP_MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+function spSemanaLabel(key) {
+  const mon = parseDate(key); if (!mon) return '';
+  const sun = addDays(mon, 6);
+  if (mon.getMonth() === sun.getMonth() && mon.getFullYear() === sun.getFullYear())
+    return 'SEMANA DEL ' + mon.getDate() + ' AL ' + sun.getDate() + ' DE ' + SP_MESES[sun.getMonth()] + ' ' + sun.getFullYear();
+  if (mon.getFullYear() === sun.getFullYear())
+    return 'SEMANA DEL ' + mon.getDate() + ' DE ' + SP_MESES[mon.getMonth()] + ' - ' + sun.getDate() + ' DE ' + SP_MESES[sun.getMonth()] + ' ' + sun.getFullYear();
+  return 'SEMANA DEL ' + mon.getDate() + ' DE ' + SP_MESES[mon.getMonth()] + ' - ' + sun.getDate() + ' DE ' + SP_MESES[sun.getMonth()] + ' ' + sun.getFullYear();
+}
+function spCloneWeek(w, sinNombres) {
+  const cp = (rows) => (rows || []).map((r) => Object.assign({}, r, {
+    id: uid(),
+    capitan: sinNombres ? 'X' : r.capitan,
+    auxiliar: sinNombres ? 'X' : r.auxiliar
+  }));
+  return { entre: cp(w.entre), finde: cp(w.finde) };
+}
+/* Semana a mostrar: la guardada, o estructura copiada de la última
+   guardada anterior (o la semilla) con capitán/auxiliar en X.
+   No se guarda hasta editar, asignar o copiar. */
+function spWeek(key) {
+  const sp = spData();
+  if (sp.semanas[key]) return sp.semanas[key];
+  const keys = Object.keys(sp.semanas).sort();
+  const prev = keys.filter((k) => k < key).pop() || keys[0];
+  return spCloneWeek(sp.semanas[prev], true);
+}
+function spWeekSaved(key) {
+  const sp = spData();
+  if (!sp.semanas[key]) sp.semanas[key] = spWeek(key);
+  return sp.semanas[key];
+}
+function spRepetidos(w) {
+  const c = {};
+  w.entre.concat(w.finde).forEach((r) => { if (r.capitan && r.capitan !== 'X') c[r.capitan] = (c[r.capitan] || 0) + 1; });
+  return c;
+}
+function spCapHTML(w, r, sec, idx) {
+  const rep = spRepetidos(w)[r.capitan] > 1;
+  return '<button type="button" class="sp-name' + (rep ? ' sp-rep' : '') + '" data-sp-name="' + sec + ':' + idx + ':capitan">' +
+    esc(r.capitan || 'X') + (rep ? ' <span class="sp-rep-tag">Se repite</span>' : '') + '</button>';
+}
+function spAuxHTML(r, sec, idx) {
+  return '<button type="button" class="sp-name" data-sp-name="' + sec + ':' + idx + ':auxiliar">' + esc(r.auxiliar || 'X') + '</button>';
+}
+function spDiaLabel(sec, r) {
+  if (sec === 'finde') return r.grupos ? r.dia + ' · ' + r.grupos : r.dia;
+  return r.dia;
+}
+function spHeadHTML(key) {
+  return '<div class="sp-head"><h2 class="sp-cong">CONGREGACIÓN PUEBLO NUEVO AUTOPAN</h2>' +
+    '<p class="sp-lugar">LUGAR DE ENCUENTRO PARA EL SERVICIO DEL CAMPO.</p>' +
+    '<div class="sp-semana"><button type="button" class="sp-arrow" data-sp-week="-1" aria-label="Semana anterior">‹</button>' +
+    '<strong>' + esc(spSemanaLabel(key)) + '</strong>' +
+    '<button type="button" class="sp-arrow" data-sp-week="1" aria-label="Semana siguiente">›</button></div></div>';
+}
+/* --- Estilo 1: Cartel Excel --- */
+function spExcelHTML(w) {
+  const tabla = (titulo, sec, rows, finde) => {
+    let h = '<div class="sp-x-band">' + titulo + '</div><div class="sp-x-scroll"><table class="sp-x">';
+    h += '<thead><tr><th>' + (finde ? 'GRUPOS' : 'DÍA') + '</th><th>HORA</th><th>TERRITORIO</th><th>SALIDA</th><th>CAPITÁN</th><th>AUXILIAR</th></tr></thead><tbody>';
+    let diaAnt = '';
+    rows.forEach((r, i) => {
+      const tarde = /5:00\s*P/i.test(r.hora);
+      const diaTxt = finde ? (r.grupos || r.dia) : r.dia;
+      const diaShow = (!finde && diaTxt === diaAnt) ? '' : diaTxt;
+      diaAnt = diaTxt;
+      h += '<tr><td class="sp-x-dia">' + esc(diaShow) + '</td>' +
+        '<td class="' + (tarde ? 'sp-x-tarde' : '') + '">' + esc(r.hora) + '</td>' +
+        '<td class="sp-x-terr">' + esc(r.territorio) + '</td>' +
+        '<td class="' + (tarde ? 'sp-x-tarde' : '') + '">' + esc(r.salida) + '</td>' +
+        '<td class="sp-x-cap">' + spCapHTML(w, r, sec, i) + '</td>' +
+        '<td>' + spAuxHTML(r, sec, i) + '</td></tr>';
+    });
+    return h + '</tbody></table></div>';
+  };
+  /* Fin de semana: banda por día como el Excel (SÁBADO / DOMINGO). */
+  let finde = '<div class="sp-x-band">PREDICACIÓN PARA EL FIN DE SEMANA</div>';
+  ['Sábado', 'Domingo'].forEach((dia) => {
+    const rows = w.finde.map((r, i) => ({ r, i })).filter((x) => x.r.dia === dia);
+    if (!rows.length) return;
+    finde += '<div class="sp-x-scroll"><table class="sp-x"><thead><tr><th class="sp-x-diahead">' + dia.toUpperCase() + (dia === 'Sábado' ? '<br>GRUPOS' : '') + '</th><th>HORA</th><th>TERRITORIO</th><th>SALIDA</th><th>CAPITÁN</th><th>AUXILIAR</th></tr></thead><tbody>' +
+      rows.map(({ r, i }) => '<tr><td class="sp-x-dia">' + esc(r.grupos || '') + '</td><td>' + esc(r.hora) + '</td><td class="sp-x-terr">' + esc(r.territorio) + '</td><td>' + esc(r.salida) + '</td><td class="sp-x-cap">' + spCapHTML(w, r, 'finde', i) + '</td><td>' + spAuxHTML(r, 'finde', i) + '</td></tr>').join('') +
+      '</tbody></table></div>';
+  });
+  const otros = w.finde.map((r, i) => ({ r, i })).filter((x) => x.r.dia !== 'Sábado' && x.r.dia !== 'Domingo');
+  if (otros.length) finde += tabla('', 'finde', otros.map((x) => x.r), true).replace('<div class="sp-x-band"></div>', '');
+  return tabla('PREDICACIÓN ENTRE SEMANA', 'entre', w.entre, false) + finde;
+}
+/* --- Estilos 2,3,5,6: filas comunes con distinta forma --- */
+const SP_COLORES = ['#0e7c86', '#2563eb', '#d97706', '#15803d', '#9333ea', '#be185d', '#0f766e', '#b45309', '#1d4ed8'];
+function spFilas(w) {
+  return w.entre.map((r, i) => ({ r, sec: 'entre', i, grupo: 'Predicación entre semana' }))
+    .concat(w.finde.map((r, i) => ({ r, sec: 'finde', i, grupo: 'Predicación fin de semana' })));
+}
+function spTarjetasHTML(w) {
+  let h = '', grupo = '';
+  spFilas(w).forEach((x, n) => {
+    if (x.grupo !== grupo) { grupo = x.grupo; h += '<h3 class="sp-sec-h">' + grupo + '</h3>'; }
+    const c = SP_COLORES[n % SP_COLORES.length];
+    h += '<article class="sp-card" style="border-left-color:' + c + '">' +
+      '<div class="sp-card-top"><span class="sp-card-dia" style="color:' + c + '">' + esc(spDiaLabel(x.sec, x.r).toUpperCase()) + '</span>' +
+      '<span class="sp-chip" style="background:' + c + '">' + esc(x.r.territorio) + '</span></div>' +
+      '<div class="sp-card-row"><strong class="sp-hora-grande">' + esc(x.r.hora) + '</strong>' +
+      '<span>Salida: ' + esc(x.r.salida) + '<br>Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + ' · Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</span></div></article>';
+  });
+  return h;
+}
+function spListaHTML(w) {
+  let h = '', grupo = '';
+  spFilas(w).forEach((x, n) => {
+    if (x.grupo !== grupo) { grupo = x.grupo; h += '<h3 class="sp-sec-h sp-lista-h">' + grupo + '</h3>'; }
+    const c = SP_COLORES[n % SP_COLORES.length];
+    h += '<div class="sp-lista-row" style="border-left-color:' + c + '">' +
+      '<div class="sp-lista-top"><strong>' + esc(spDiaLabel(x.sec, x.r)) + '</strong><span class="sp-lista-hora">' + esc(x.r.hora) + '</span></div>' +
+      '<div class="sp-lista-sub">' + esc(x.r.territorio) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
+      '<div class="sp-lista-sub">Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + '&nbsp;&nbsp;Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div>';
+  });
+  return h;
+}
+function spCuadernoHTML(w) {
+  let h = '<div class="sp-cuaderno"><div class="sp-anillos" aria-hidden="true">' + '<span></span>'.repeat(14) + '</div><div class="sp-cuaderno-body">';
+  let grupo = '';
+  spFilas(w).forEach((x) => {
+    if (x.grupo !== grupo) { grupo = x.grupo; h += '<h3 class="sp-cuad-sec">' + grupo + '</h3>'; }
+    h += '<div class="sp-cuad-row"><div class="sp-cuad-dia">' + esc(spDiaLabel(x.sec, x.r)) + (x.sec === 'entre' && /5:00\s*P/i.test(x.r.hora) ? ' · tarde' : '') + '</div>' +
+      '<div><strong>' + esc(x.r.hora) + '</strong>&nbsp;&nbsp;&nbsp;' + (x.r.territorio.indexOf('#') === 0 ? 'Territorio ' : '') + esc(x.r.territorio) + '</div>' +
+      '<div class="sp-cuad-sub">Salida: ' + esc(x.r.salida) + '</div>' +
+      '<div>Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + '<span class="sp-cuad-aux">Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</span></div></div>';
+  });
+  return h + '</div></div>';
+}
+function spTiempoHTML(w) {
+  let h = '', grupo = '';
+  spFilas(w).forEach((x, n) => {
+    if (x.grupo !== grupo) { grupo = x.grupo; h += '<h3 class="sp-sec-h">' + grupo + '</h3>'; }
+    const c = SP_COLORES[n % SP_COLORES.length];
+    const hora = x.r.hora.replace(/\s*(A\.M\.|P\.M\.)/i, '');
+    const ampm = (/P\.M\./i.test(x.r.hora) ? 'P.M.' : 'A.M.');
+    h += '<div class="sp-tiempo-row"><div class="sp-tiempo-circulo" style="background:' + c + '"><strong>' + esc(hora) + '</strong><small>' + ampm + '</small></div>' +
+      '<div class="sp-tiempo-body"><strong>' + esc(spDiaLabel(x.sec, x.r)) + '</strong>' +
+      '<div class="sp-lista-sub">' + esc(x.r.territorio) + ' · ' + esc(x.r.salida) + '</div>' +
+      '<div class="sp-lista-sub">Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + ' · Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div></div>';
+  });
+  return h;
+}
+function spBloquesHTML(w) {
+  const fondos = ['#dff2e4', '#dbeafe', '#fdeeda', '#fde2ec', '#e6e2fb', '#d9f2ef'];
+  let h = '<div class="sp-bloques-foto"><img src="img/informes-predican.jpg" alt=""></div>';
+  let grupo = '';
+  spFilas(w).forEach((x, n) => {
+    if (x.grupo !== grupo) { grupo = x.grupo; h += '<h3 class="sp-sec-h">' + grupo + '</h3>'; }
+    h += '<div class="sp-bloque" style="background:' + fondos[n % fondos.length] + '">' +
+      '<div class="sp-lista-top"><strong>' + esc(spDiaLabel(x.sec, x.r)) + '</strong><span>' + esc(x.r.hora) + '</span></div>' +
+      '<div class="sp-lista-sub">' + esc(x.r.territorio) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
+      '<div class="sp-lista-sub">Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + ' · Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div>';
+  });
+  return h;
+}
+function spProgramaHTML(key, w) {
+  const estilo = spData().estilo;
+  const body = estilo === 'tarjetas' ? spTarjetasHTML(w)
+    : estilo === 'lista' ? spListaHTML(w)
+    : estilo === 'cuaderno' ? spCuadernoHTML(w)
+    : estilo === 'tiempo' ? spTiempoHTML(w)
+    : estilo === 'bloques' ? spBloquesHTML(w)
+    : spExcelHTML(w);
+  return '<div class="sp-programa sp-estilo-' + estilo + '">' + spHeadHTML(key) + body + '</div>';
+}
+/* --- Editar programa --- */
+const SP_CAMPOS = [
+  ['dia', 'Día', 'dias'], ['grupos', 'Grupos', 'grupos'], ['hora', 'Hora', 'horas'],
+  ['territorio', 'Territorio', 'territorios'], ['salida', 'Salida', 'salidas'],
+  ['capitan', 'Capitán', 'capitan'], ['auxiliar', 'Auxiliar', 'auxiliar']
+];
+function spEditarHTML(key, w) {
+  const secHTML = (titulo, sec, rows) => '<h3 class="sp-sec-h">' + titulo + '</h3>' +
+    rows.map((r, i) => '<div class="sp-edit-row">' +
+      SP_CAMPOS.filter((c) => sec === 'finde' || c[0] !== 'grupos').map((c) =>
+        '<button type="button" class="sp-edit-field" data-sp-pick="' + sec + ':' + i + ':' + c[0] + '"><small>' + c[1] + '</small>' + esc(r[c[0]] || 'X') + '</button>').join('') +
+      '<button type="button" class="sp-edit-del" data-sp-del-row="' + sec + ':' + i + '" aria-label="Borrar fila">×</button></div>').join('') +
+    '<button type="button" class="btn btn-small" data-sp-add-row="' + sec + '">+ Agregar fila</button>';
+  return '<div class="sp-sub"><div class="sp-sub-top"><button type="button" class="grupo-back" data-sp-back>‹ Programa</button><h3>Editar programa</h3></div>' +
+    '<p class="sp-sub-semana">' + esc(spSemanaLabel(key)) + '</p>' +
+    secHTML('Predicación entre semana', 'entre', w.entre) +
+    secHTML('Predicación fin de semana', 'finde', w.finde) + '</div>';
+}
+function spPickerHTML() {
+  if (!spPick) return '';
+  const campo = SP_CAMPOS.find((c) => c[0] === spPick.field);
+  if (!campo) return '';
+  const db = spData().db;
+  let opciones = db[campo[2]].slice();
+  if (spPick.field === 'capitan' || spPick.field === 'auxiliar' || spPick.field === 'grupos') opciones = ['X'].concat(opciones);
+  const w = spWeek(spKey());
+  const actual = w[spPick.sec][spPick.idx] ? w[spPick.sec][spPick.idx][spPick.field] : '';
+  return '<div class="sp-picker-overlay" data-sp-pick-close><div class="sp-picker" role="dialog" aria-label="' + campo[1] + '">' +
+    '<div class="sp-picker-head"><strong>' + campo[1] + '</strong><button type="button" class="sp-picker-x" data-sp-pick-close-btn aria-label="Cerrar">×</button></div>' +
+    '<div class="sp-picker-list">' + opciones.map((o) =>
+      '<button type="button" class="sp-picker-opt' + (o === actual ? ' active' : '') + '" data-sp-pick-val="' + esc(o) + '">' + esc(o) + (o === actual ? ' ✓' : '') + '</button>').join('') +
+    '</div></div></div>';
+}
+/* --- Base de datos --- */
+const SP_DB_SECCIONES = [
+  ['capitan', 'Capitán'], ['auxiliar', 'Auxiliar'], ['territorios', 'Territorios'],
+  ['salidas', 'Salidas'], ['grupos', 'Combinaciones de grupos'], ['dias', 'Días'], ['horas', 'Horas']
+];
+function spDbHTML() {
+  const db = spData().db;
+  return '<div class="sp-sub"><div class="sp-sub-top"><button type="button" class="grupo-back" data-sp-back>‹ Programa</button><h3>Base de datos</h3></div>' +
+    SP_DB_SECCIONES.map(([k, titulo]) =>
+      '<div class="card sp-db-card"><h3>' + titulo + ' <small>(' + db[k].length + ')</small></h3>' +
+      '<div class="sp-db-list">' + db[k].map((v, i) =>
+        '<span class="sp-db-item">' + esc(v) + '<button type="button" class="sp-db-del" data-sp-db-del="' + k + ':' + i + '" aria-label="Borrar ' + esc(v) + '">×</button></span>').join('') + '</div>' +
+      '<div class="sp-db-add"><input type="text" id="spDbNew-' + k + '" placeholder="Agregar" autocomplete="off">' +
+      '<button type="button" class="btn btn-small" data-sp-db-add="' + k + '">Agregar</button></div></div>').join('') + '</div>';
+}
+/* --- Historial --- */
+function spHistorialHTML(key) {
+  const sp = spData();
+  const keys = Object.keys(sp.semanas).sort().reverse();
+  return '<div class="sp-sub"><div class="sp-sub-top"><button type="button" class="grupo-back" data-sp-back>‹ Programa</button><h3>Historial de semanas</h3></div>' +
+    keys.map((k) => {
+      const w = sp.semanas[k];
+      const caps = w.entre.concat(w.finde).map((r) => r.capitan).filter((c) => c && c !== 'X');
+      return '<div class="card sp-hist-card"><button type="button" class="sp-hist-open" data-sp-hist-open="' + k + '">' +
+        '<strong>' + esc(spSemanaLabel(k)) + '</strong>' +
+        (k === key ? ' <span class="sp-hist-actual">Esta semana</span>' : '') +
+        '<small>' + (caps.length ? esc(caps.join(' · ')) : 'Sin capitanes asignados') + '</small></button>' +
+        (k !== key ? '<button type="button" class="btn btn-small" data-sp-hist-copy="' + k + '">Copiar a esta semana</button>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+}
+/* --- Temas visuales --- */
+function spTemasHTML() {
+  const actual = spData().estilo;
+  return '<div class="sp-sub"><div class="sp-sub-top"><button type="button" class="grupo-back" data-sp-back>‹ Programa</button><h3>Tema visual del programa</h3></div>' +
+    '<div class="sp-temas">' + SP_ESTILOS.map((e) =>
+      '<button type="button" class="sp-tema sp-tema-' + e.id + (e.id === actual ? ' active' : '') + '" data-sp-tema="' + e.id + '">' +
+      '<span class="sp-tema-mini" aria-hidden="true"><i></i><i></i><i></i></span>' + esc(e.nombre) + (e.id === actual ? ' ✓' : '') + '</button>').join('') +
+    '</div></div>';
+}
+function spViewHTML() {
+  const key = spKey();
+  const w = spWeek(key);
+  let h;
+  if (spVista === 'editar') h = spEditarHTML(key, w);
+  else if (spVista === 'db') h = spDbHTML();
+  else if (spVista === 'historial') h = spHistorialHTML(key);
+  else if (spVista === 'temas') h = spTemasHTML();
+  else h = spProgramaHTML(key, w);
+  return h + spPickerHTML();
+}
+/* --- Asignar en automático --- */
+function spAutoAsignar() {
+  const key = spKey();
+  const sp = spData();
+  const w = spWeekSaved(key);
+  const filas = w.entre.concat(w.finde);
+  const pool = sp.db.capitan.slice();
+  if (!pool.length) { alert('La base de datos de capitanes está vacía.'); return; }
+  /* Capitanes de la semana anterior guardada: evitarlos si se puede. */
+  const prevKey = Object.keys(sp.semanas).filter((k) => k < key).sort().pop();
+  const prevCaps = new Set(prevKey ? sp.semanas[prevKey].entre.concat(sp.semanas[prevKey].finde).map((r) => r.capitan) : []);
+  /* Rotación: el orden empieza en un punto distinto cada semana. */
+  const mon = parseDate(key);
+  const semanaNum = Math.floor(mon.getTime() / (7 * 24 * 3600 * 1000));
+  const offset = ((semanaNum % pool.length) + pool.length) % pool.length;
+  const orden = pool.slice(offset).concat(pool.slice(0, offset));
+  const usados = new Set();
+  filas.forEach((r) => {
+    let cand = orden.find((c) => !usados.has(c) && !prevCaps.has(c))
+      || orden.find((c) => !usados.has(c))
+      || orden[usados.size % orden.length];
+    r.capitan = cand; usados.add(cand);
+  });
+  /* Auxiliar: X se respeta; si ya tenía nombre, rota sin repetir
+     al capitán de su fila ni a otro auxiliar de la semana. */
+  const auxPool = sp.db.auxiliar.slice();
+  const auxUsados = new Set();
+  filas.forEach((r) => {
+    if (!r.auxiliar || r.auxiliar === 'X') { r.auxiliar = 'X'; return; }
+    const cand = auxPool.find((c) => c !== r.capitan && !auxUsados.has(c))
+      || auxPool.find((c) => c !== r.capitan) || 'X';
+    r.auxiliar = cand; if (cand !== 'X') auxUsados.add(cand);
+  });
+  save(); renderAll();
+  alert('Listo: capitanes asignados en automático para ' + spSemanaLabel(key).toLowerCase() + '.');
+}
+/* --- Canvas PDF/PNG/compartir --- */
+function spTextoPrograma(key, w) {
+  const lineas = ['CONGREGACIÓN PUEBLO NUEVO AUTOPAN', 'LUGAR DE ENCUENTRO PARA EL SERVICIO DEL CAMPO.', spSemanaLabel(key), ''];
+  const sec = (titulo, rows, s) => {
+    lineas.push(titulo.toUpperCase());
+    rows.forEach((r) => lineas.push(spDiaLabel(s, r) + ' · ' + r.hora + ' · ' + r.territorio + ' · Salida: ' + r.salida + ' · Capitán: ' + r.capitan + ' · Auxiliar: ' + r.auxiliar));
+    lineas.push('');
+  };
+  sec('Predicación entre semana', w.entre, 'entre');
+  sec('Predicación fin de semana', w.finde, 'finde');
+  return lineas.join('\n').trim();
+}
+async function spCanvas() {
+  const key = spKey(); const w = spWeek(key); const estilo = spData().estilo;
+  const W = 1240, M = 48, inner = W - M * 2;
+  const filas = spFilas(w);
+  const canvas = document.createElement('canvas'); canvas.width = W;
+  const ctx = canvas.getContext('2d');
+  const wrap = (txt, maxW, font) => {
+    ctx.font = font; const words = String(txt || '').split(' '); const lines = []; let cur = '';
+    words.forEach((word) => { const t = cur ? cur + ' ' + word : word;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = word; } else cur = t; });
+    if (cur) lines.push(cur); return lines.length ? lines : [''];
+  };
+  const rr = (x, y, ww, hh, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + ww, y, x + ww, y + hh, r); ctx.arcTo(x + ww, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + ww, y, r); ctx.closePath(); };
+  const center = (txt, y, font, color) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(txt, W / 2, y); ctx.textAlign = 'left'; };
+  const rep = spRepetidos(w);
+  const capTxt = (r) => r.capitan + (rep[r.capitan] > 1 ? ' (Se repite)' : '');
+
+  if (estilo === 'excel') {
+    const cols = [150, 130, 230, 240, 240, 154];
+    const rowH = (r) => Math.max(64, 34 * Math.max(
+      wrap(r.territorio, cols[2] - 16, 'bold 27px sans-serif').length,
+      wrap(r.salida, cols[3] - 16, '27px sans-serif').length,
+      wrap(capTxt(r), cols[4] - 16, '27px sans-serif').length,
+      wrap(r.auxiliar, cols[5] - 16, '27px sans-serif').length) + 22);
+    const secciones = [['PREDICACIÓN ENTRE SEMANA', w.entre, 'entre'], ['PREDICACIÓN PARA EL FIN DE SEMANA', w.finde, 'finde']];
+    let H = 210;
+    secciones.forEach(([t, rows]) => { H += 58 + 52 + rows.reduce((a, r) => a + rowH(r), 0) + 26; });
+    canvas.height = H;
+    ctx.fillStyle = '#fdfaf2'; ctx.fillRect(0, 0, W, H);
+    center('CONGREGACIÓN PUEBLO NUEVO AUTOPAN', 74, 'bold 42px sans-serif', '#173a6b');
+    ctx.fillStyle = '#173a6b'; ctx.fillRect(M, 92, inner, 4);
+    center('LUGAR DE ENCUENTRO PARA EL SERVICIO DEL CAMPO.', 134, 'bold 26px sans-serif', '#222');
+    center(spSemanaLabel(key), 176, 'bold 30px sans-serif', '#173a6b');
+    let y = 210;
+    secciones.forEach(([titulo, rows, sec]) => {
+      ctx.fillStyle = '#111'; ctx.fillRect(M, y, inner, 58);
+      center(titulo, y + 40, 'bold 30px sans-serif', '#fff'); y += 58;
+      const heads = [sec === 'finde' ? 'GRUPOS' : 'DÍA', 'HORA', 'TERRITORIO', 'SALIDA', 'CAPITÁN', 'AUXILIAR'];
+      let x = M;
+      heads.forEach((hd, ci) => {
+        ctx.fillStyle = sec === 'finde' && ci === 0 ? '#173a6b' : '#f0b294';
+        ctx.fillRect(x, y, cols[ci], 52);
+        ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = sec === 'finde' && ci === 0 ? '#fff' : '#222';
+        ctx.textAlign = 'center'; ctx.fillText(hd, x + cols[ci] / 2, y + 35); ctx.textAlign = 'left';
+        x += cols[ci];
+      });
+      y += 52;
+      let diaAnt = '';
+      rows.forEach((r) => {
+        const hh = rowH(r); const tarde = /5:00\s*P/i.test(r.hora);
+        const diaTxt = sec === 'finde' ? (r.grupos || r.dia) : r.dia;
+        const vals = [diaTxt === diaAnt && sec === 'entre' ? '' : diaTxt, r.hora, r.territorio, r.salida, capTxt(r), r.auxiliar];
+        diaAnt = diaTxt;
+        let cx = M;
+        vals.forEach((v, ci) => {
+          ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#f07d00' : ci === 4 ? '#fbe3d3' : '#fff';
+          ctx.fillRect(cx, y, cols[ci], hh);
+          ctx.strokeStyle = '#cbb9a6'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, y, cols[ci], hh);
+          const font = (ci === 0 || ci === 2 ? 'bold ' : '') + '27px sans-serif';
+          ctx.font = font;
+          ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#fff' : rep[r.capitan] > 1 && ci === 4 ? '#c0392b' : ci === 2 ? '#4b2ea6' : '#222';
+          const lines = wrap(v, cols[ci] - 16, font);
+          lines.forEach((ln, li) => { ctx.textAlign = 'center'; ctx.fillText(ln, cx + cols[ci] / 2, y + hh / 2 + 10 + (li - (lines.length - 1) / 2) * 34); ctx.textAlign = 'left'; });
+          cx += cols[ci];
+        });
+        y += hh;
+      });
+      y += 26;
+    });
+    return canvas;
+  }
+
+  /* Demás estilos: una fila por salida, forma según estilo. */
+  const filaH = estilo === 'tarjetas' ? 150 : estilo === 'tiempo' ? 132 : estilo === 'bloques' ? 138 : estilo === 'cuaderno' ? 168 : 128;
+  const gruposN = 2;
+  let H = 230 + gruposN * 64 + filas.length * (filaH + 14) + 60 + (estilo === 'bloques' ? 240 : 0);
+  canvas.height = H;
+  const fondos = { tarjetas: '#eef3f8', lista: '#ffffff', cuaderno: '#fbf4df', tiempo: '#f4f6fb', bloques: '#fdfaf2' };
+  ctx.fillStyle = fondos[estilo] || '#fff'; ctx.fillRect(0, 0, W, H);
+  let y = 84;
+  if (estilo === 'bloques') {
+    try {
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = 'img/informes-predican.jpg'; setTimeout(rej, 2500); });
+      ctx.save(); rr(M, 36, inner, 230, 24); ctx.clip();
+      const s = Math.max(inner / img.width, 230 / img.height);
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(img, M + (inner - img.width * s) / 2, 36 + (230 - img.height * s) / 2, img.width * s, img.height * s);
+      ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(M, 36, inner, 230); ctx.restore();
+    } catch (e) { /* sin foto, sigue igual */ }
+    y = 330;
+  }
+  if (estilo === 'cuaderno') {
+    ctx.strokeStyle = 'rgba(160,130,70,.35)'; ctx.lineWidth = 1.5;
+    for (let ly = 120; ly < H - 30; ly += 46) { ctx.beginPath(); ctx.moveTo(110, ly); ctx.lineTo(W - M, ly); ctx.stroke(); }
+    ctx.strokeStyle = '#a5823f'; ctx.lineWidth = 4;
+    for (let ry = 110; ry < H - 60; ry += 150) { ctx.beginPath(); ctx.arc(56, ry, 24, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(80, ry); ctx.lineTo(112, ry); ctx.stroke(); }
+  }
+  const x0 = estilo === 'cuaderno' ? 140 : M;
+  const wIn = W - x0 - M;
+  const serif = estilo === 'cuaderno';
+  center('CONGREGACIÓN PUEBLO NUEVO AUTOPAN', y, 'bold 40px ' + (serif ? 'Georgia, serif' : 'sans-serif'), estilo === 'cuaderno' ? '#33404f' : '#173a6b');
+  center('LUGAR DE ENCUENTRO PARA EL SERVICIO DEL CAMPO.', y + 44, 'bold 24px sans-serif', '#333');
+  center(spSemanaLabel(key), y + 88, 'bold 29px sans-serif', estilo === 'cuaderno' ? '#33404f' : '#173a6b');
+  y += 130;
+  let grupo = '';
+  const pastel = ['#dff2e4', '#dbeafe', '#fdeeda', '#fde2ec', '#e6e2fb', '#d9f2ef'];
+  filas.forEach((x, n) => {
+    if (x.grupo !== grupo) {
+      grupo = x.grupo; y += 14;
+      if (estilo === 'cuaderno') {
+        ctx.font = 'bold 36px Georgia, serif'; ctx.fillStyle = '#33404f';
+        ctx.fillText(grupo, x0, y + 36);
+        ctx.fillStyle = '#c9a227'; ctx.fillRect(x0, y + 48, 420, 3);
+      } else {
+        ctx.font = 'bold 32px sans-serif'; ctx.fillStyle = '#173a6b';
+        ctx.fillText(grupo, x0, y + 36);
+      }
+      y += 64;
+    }
+    const r = x.r; const c = SP_COLORES[n % SP_COLORES.length];
+    const titulo = spDiaLabel(x.sec, r);
+    const linea2 = r.territorio + ' · Salida: ' + r.salida;
+    const linea3 = 'Capitán: ' + capTxt(r) + ' · Auxiliar: ' + r.auxiliar;
+    if (estilo === 'tarjetas') {
+      ctx.fillStyle = '#fff'; rr(x0, y, wIn, filaH, 22); ctx.fill();
+      ctx.fillStyle = c; rr(x0, y, 16, filaH, 8); ctx.fill();
+      ctx.font = 'bold 27px sans-serif'; ctx.fillStyle = c; ctx.fillText(titulo.toUpperCase(), x0 + 40, y + 44);
+      ctx.font = 'bold 44px sans-serif'; ctx.fillStyle = '#1d2521'; ctx.fillText(r.hora, x0 + 40, y + 104);
+      ctx.font = '28px sans-serif'; ctx.fillStyle = '#333';
+      wrap(linea2, wIn - 430, '28px sans-serif').slice(0, 2).forEach((ln, li) => ctx.fillText(ln, x0 + 390, y + 62 + li * 36));
+      ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#1d2521';
+      wrap(linea3, wIn - 430, 'bold 28px sans-serif').slice(0, 2).forEach((ln, li) => ctx.fillText(ln, x0 + 390, y + 116 + li * 0));
+      /* chip territorio */
+      ctx.font = 'bold 25px sans-serif';
+      const tw = Math.min(360, ctx.measureText(r.territorio).width + 44);
+      ctx.fillStyle = c; rr(x0 + wIn - tw - 24, y + 20, tw, 46, 23); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.fillText(r.territorio.length > 18 ? r.territorio.slice(0, 17) + '…' : r.territorio, x0 + wIn - tw / 2 - 24, y + 52);
+      ctx.textAlign = 'left';
+    } else if (estilo === 'lista') {
+      ctx.fillStyle = c; ctx.fillRect(x0, y + 8, 8, filaH - 24);
+      ctx.font = 'bold 32px sans-serif'; ctx.fillStyle = '#1d2521'; ctx.fillText(titulo, x0 + 32, y + 42);
+      ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#1a5fb4'; ctx.textAlign = 'right';
+      ctx.fillText(r.hora, x0 + wIn, y + 42); ctx.textAlign = 'left';
+      ctx.font = '28px sans-serif'; ctx.fillStyle = '#444'; ctx.fillText(linea2, x0 + 32, y + 84);
+      ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#444'; ctx.fillText(linea3, x0 + 32, y + 120);
+      ctx.strokeStyle = '#e3e3e3'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x0 + 32, y + filaH - 2); ctx.lineTo(x0 + wIn, y + filaH - 2); ctx.stroke();
+    } else if (estilo === 'cuaderno') {
+      ctx.font = 'italic bold 36px Georgia, serif'; ctx.fillStyle = '#33404f';
+      ctx.fillText(titulo + (/5:00\s*P/i.test(r.hora) && x.sec === 'entre' ? ' · tarde' : ''), x0, y + 40);
+      ctx.fillStyle = '#c9a227'; ctx.fillRect(x0, y + 52, 260, 2.5);
+      ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#33404f';
+      ctx.fillText(r.hora + '    ' + (r.territorio.indexOf('#') === 0 ? 'Territorio ' : '') + r.territorio, x0, y + 96);
+      ctx.font = '28px sans-serif'; ctx.fillStyle = '#5a6a78'; ctx.fillText('Salida: ' + r.salida, x0, y + 134);
+      ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#33404f';
+      ctx.fillText('Capitán: ' + capTxt(r) + '        Auxiliar: ' + r.auxiliar, x0, y + 168);
+    } else if (estilo === 'tiempo') {
+      if (n < filas.length - 1) { ctx.strokeStyle = '#c9d4e4'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 62, y + 62); ctx.lineTo(x0 + 62, y + filaH + 14 + 62); ctx.stroke(); }
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x0 + 62, y + 62, 58, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.font = 'bold 34px sans-serif'; ctx.fillText(r.hora.replace(/\s*(A\.M\.|P\.M\.)/i, ''), x0 + 62, y + 62);
+      ctx.font = 'bold 22px sans-serif'; ctx.fillText(/P\.M\./i.test(r.hora) ? 'P.M.' : 'A.M.', x0 + 62, y + 92);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 34px sans-serif'; ctx.fillStyle = '#1d2521'; ctx.fillText(titulo, x0 + 160, y + 46);
+      ctx.font = '28px sans-serif'; ctx.fillStyle = '#444'; ctx.fillText(linea2, x0 + 160, y + 88);
+      ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#1d2521'; ctx.fillText(linea3, x0 + 160, y + 126);
+    } else { /* bloques */
+      ctx.fillStyle = pastel[n % pastel.length]; rr(x0, y, wIn, filaH, 22); ctx.fill();
+      ctx.font = 'bold 32px sans-serif'; ctx.fillStyle = '#1d3a2a'; ctx.fillText(titulo, x0 + 32, y + 46);
+      ctx.textAlign = 'right'; ctx.fillText(r.hora, x0 + wIn - 32, y + 46); ctx.textAlign = 'left';
+      ctx.font = '28px sans-serif'; ctx.fillStyle = '#3c4a42'; ctx.fillText(linea2, x0 + 32, y + 88);
+      ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#3c4a42'; ctx.fillText(linea3, x0 + 32, y + 126);
+    }
+    y += filaH + 14;
+  });
+  return canvas;
+}
+function spArchivo(ext) { return 'programa-predicacion-' + spKey() + '.' + ext; }
+async function spPNG() {
+  const a = document.createElement('a');
+  a.href = (await spCanvas()).toDataURL('image/png');
+  a.download = spArchivo('png');
+  a.click();
+}
+async function spPDF() {
+  const canvas = await spCanvas();
+  const data = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+  const bin = atob(data); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0; const offsets = [];
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(n + ' 0 obj\n'); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  const pw = 612, ph = Math.round(612 * canvas.height / canvas.width);
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+  const stream = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+  obj(4, '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+  obj(5, () => {
+    push('<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bytes.length + ' >>\nstream\n');
+    push(bytes); push('\nendstream');
+  });
+  const xrefAt = len;
+  push('xref\n0 6\n0000000000 65535 f \n');
+  for (let n = 1; n < 6; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(chunks, { type: 'application/pdf' }));
+  a.download = spArchivo('pdf');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function spCompartir() {
+  const key = spKey(); const w = spWeek(key);
+  const texto = spTextoPrograma(key, w);
+  try {
+    const canvas = await spCanvas();
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (blob && navigator.share && navigator.canShare) {
+      const file = new File([blob], spArchivo('png'), { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Programa de predicación', text: texto }); return; }
+    }
+    if (navigator.share) { await navigator.share({ title: 'Programa de predicación', text: texto }); return; }
+    throw new Error('sin compartir');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    spPNG();
+  }
+}
+/* --- Acciones del menú ⋮ de SP y clics propios --- */
+function spMenuFn(id) {
+  if (id === 'sp-editar') { spVista = 'editar'; renderAll(); window.scrollTo(0, 0); navPush(); }
+  else if (id === 'sp-auto') { spVista = ''; spAutoAsignar(); }
+  else if (id === 'sp-db') { spVista = 'db'; renderAll(); window.scrollTo(0, 0); navPush(); }
+  else if (id === 'sp-historial') { spVista = 'historial'; renderAll(); window.scrollTo(0, 0); navPush(); }
+  else if (id === 'sp-temas') { spVista = 'temas'; renderAll(); window.scrollTo(0, 0); navPush(); }
+  else if (id === 'sp-pdf') spPDF();
+  else if (id === 'sp-png') spPNG();
+  else if (id === 'sp-compartir') spCompartir();
+}
+document.addEventListener('click', (e) => {
+  if (uiTab !== 'sp' || uiLibro) return;
+  const wk = e.target.closest('[data-sp-week]');
+  if (wk) {
+    const mon = parseDate(spKey());
+    spSemanaKey = fmtDate(addDays(mon, 7 * Number(wk.dataset.spWeek)));
+    if (spSemanaKey === spCurrentKey()) spSemanaKey = '';
+    spPick = null; renderAll(); window.scrollTo(0, 0); navPush(); return;
+  }
+  if (e.target.closest('[data-sp-back]')) {
+    navBackOr(() => { spVista = ''; spPick = null; renderAll(); window.scrollTo(0, 0); });
+    return;
+  }
+  const nameBtn = e.target.closest('[data-sp-name]');
+  if (nameBtn) {
+    const [sec, idx, field] = nameBtn.dataset.spName.split(':');
+    spPick = { sec, idx: Number(idx), field }; renderAll(); return;
+  }
+  const pickBtn = e.target.closest('[data-sp-pick]');
+  if (pickBtn) {
+    const [sec, idx, field] = pickBtn.dataset.spPick.split(':');
+    spPick = { sec, idx: Number(idx), field }; renderAll(); return;
+  }
+  const pickVal = e.target.closest('[data-sp-pick-val]');
+  if (pickVal && spPick) {
+    const w = spWeekSaved(spKey());
+    if (w[spPick.sec][spPick.idx]) w[spPick.sec][spPick.idx][spPick.field] = pickVal.dataset.spPickVal;
+    spPick = null; save(); renderAll(); return;
+  }
+  if (e.target.closest('[data-sp-pick-close-btn]') || e.target.hasAttribute('data-sp-pick-close')) {
+    spPick = null; renderAll(); return;
+  }
+  const addRow = e.target.closest('[data-sp-add-row]');
+  if (addRow) {
+    const sec = addRow.dataset.spAddRow;
+    const w = spWeekSaved(spKey());
+    w[sec].push(sec === 'finde'
+      ? spRow('Sábado', '', '9:00 A.M.', '#1', 'Salón del Reino', 'X', 'X')
+      : spRow('Martes', '', '9:00 A.M.', '#1', 'Salón del Reino', 'X', 'X'));
+    save(); renderAll(); return;
+  }
+  const delRow = e.target.closest('[data-sp-del-row]');
+  if (delRow) {
+    const [sec, idx] = delRow.dataset.spDelRow.split(':');
+    if (confirm('¿Borrar esta fila del programa?')) {
+      const w = spWeekSaved(spKey());
+      w[sec].splice(Number(idx), 1); save(); renderAll();
+    }
+    return;
+  }
+  const dbAdd = e.target.closest('[data-sp-db-add]');
+  if (dbAdd) {
+    const k = dbAdd.dataset.spDbAdd;
+    const input = document.getElementById('spDbNew-' + k);
+    const v = input ? input.value.trim() : '';
+    if (!v) { alert('Escribe primero lo que vas a agregar.'); return; }
+    const db = spData().db;
+    if (!db[k].includes(v)) db[k].push(v);
+    save(); renderAll(); return;
+  }
+  const dbDel = e.target.closest('[data-sp-db-del]');
+  if (dbDel) {
+    const i = dbDel.dataset.spDbDel.indexOf(':');
+    const k = dbDel.dataset.spDbDel.slice(0, i);
+    const idx = Number(dbDel.dataset.spDbDel.slice(i + 1));
+    const db = spData().db;
+    if (db[k][idx] && confirm('¿Borrar «' + db[k][idx] + '» de la base de datos?')) {
+      db[k].splice(idx, 1); save(); renderAll();
+    }
+    return;
+  }
+  const histOpen = e.target.closest('[data-sp-hist-open]');
+  if (histOpen) {
+    spSemanaKey = histOpen.dataset.spHistOpen === spCurrentKey() ? '' : histOpen.dataset.spHistOpen;
+    spVista = ''; spPick = null; renderAll(); window.scrollTo(0, 0); navPush(); return;
+  }
+  const histCopy = e.target.closest('[data-sp-hist-copy]');
+  if (histCopy) {
+    const origen = histCopy.dataset.spHistCopy;
+    const destino = spKey();
+    const sp = spData();
+    const actual = sp.semanas[destino];
+    const tieneNombres = actual && actual.entre.concat(actual.finde).some((r) => r.capitan && r.capitan !== 'X');
+    if (tieneNombres && !confirm('Esta semana ya tiene capitanes. ¿Reemplazarla con la semana copiada?')) return;
+    sp.semanas[destino] = spCloneWeek(sp.semanas[origen], false);
+    spVista = ''; save(); renderAll(); window.scrollTo(0, 0); navPush(); return;
+  }
+  const tema = e.target.closest('[data-sp-tema]');
+  if (tema) {
+    spData().estilo = tema.dataset.spTema;
+    spVista = ''; save(); renderAll(); window.scrollTo(0, 0); navPush(); return;
+  }
+});
+
 if (typeof document !== 'undefined' && document.getElementById('view')) {
   repairCleanedSlots();
   applyTheme();
