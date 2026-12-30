@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v81';
+const VERSION = 'v82';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2923,15 +2923,17 @@ function renderDots() {
   const menu = document.getElementById('dotsMenu');
   if (menu) {
     /* Informes e Historial viven en cada grupo, independientemente:
-       fuera de un grupo no salen en el menú de Secretario. */
+       fuera de un grupo no salen en el menú de Secretario. Dentro del
+       grupo no se repite su número: ya se ve «Grupo N» en la tarjeta,
+       así que el menú solo dice «Informes» e «Historial», sin encabezado. */
     const enGrupo = uiTab === 'secretario' && uiGroup >= 0;
     const items = uiTab === 'secretario'
       ? (enGrupo ? [
-          { id: 'informes', label: uiGroup ? 'Informes del grupo ' + uiGroup : 'Informes · Sin grupo' },
-          { id: 'historial', label: uiGroup ? 'Historial del grupo ' + uiGroup : 'Historial · Sin grupo' }
+          { id: 'informes', label: 'Informes' },
+          { id: 'historial', label: 'Historial' }
         ] : [])
       : (FUNCIONES_PUNTOS[uiTab] || []);
-    menu.innerHTML = '<div class="dots-head">' + esc(enGrupo ? (uiGroup ? 'Grupo ' + uiGroup : 'Sin grupo') : (NOMBRES_SECCION[uiTab] || '')) + '</div>' +
+    menu.innerHTML = (enGrupo ? '' : '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>') +
       (items.length ? items.map((f) => '<button type="button" class="dots-item" data-puntos-fn="' + esc(f.id) + '">' + esc(f.label) + '</button>').join('')
         : '<div class="dots-empty">Próximamente</div>');
     menu.hidden = !puntosAbierto;
