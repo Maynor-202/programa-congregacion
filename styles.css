@@ -1300,3 +1300,34 @@ body.en-historial main{padding-top:10px}
 .hist-foto .dots-item:active{background:#eef3f8}
 html[data-mode="oscuro"] .hist-foto .dots-menu{background:#222926;color:#eef2ec}
 html[data-mode="oscuro"] .hist-foto .dots-item{background:#222926;color:#eef2ec}
+
+/* v91 (2026-12-29): revisión de errores contra su foto del Historial.
+   1) Los 3 puntos quedaban a la IZQUIERDA en la barra azul: la regla
+   .topbar .gear + .dots-wrap{margin-left:0} anulaba el margin-left:auto
+   aunque la tuerca estuviera oculta. Siempre a la derecha.
+   2) Historial como su foto: cabecera esmeralda de borde a borde, sin
+   barra superior, sin márgenes ni tarjeta redondeada; «Grupo N» en su
+   tamaño, cita azul clara legible (el botón .bible-ref la pintaba azul
+   oscuro sobre verde) e ilustración difuminada a todo el ancho. */
+.topbar .dots-wrap{margin-left:auto}
+body.en-historial{background:#eef3f0}
+body.en-historial main{padding:0 0 24px}
+.hist-foto{margin:0;border-radius:0;box-shadow:none;
+  background:linear-gradient(180deg,#063d2b 0,#07503a 30%,#7fae9c 52%,#eef3f0 78%)}
+.hist-texto{padding:16px 66px 2px 18px}
+.hist-linea{font-size:15.5px}
+.hist-grupo{font-size:34px;margin:1px 0 4px}
+.hist-verso{font-size:16.5px}
+.hist-verso .bible-ref{color:#7cc4ff}
+.hist-foto img{height:235px;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 86%,transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 86%,transparent 100%)}
+#historialDotsSlot{top:10px;right:10px}
+.hist-foto .dots-btn{background:none}
+.hist-foto .dots-btn:active{background:rgba(255,255,255,.18)}
+.hist-card{margin:12px 8px 0;border-radius:16px}
+body.en-historial .card{margin:12px 8px 0}
+@media (max-width:380px){
+  .hist-grupo{font-size:30px}
+  .hist-foto img{height:210px}
+}
