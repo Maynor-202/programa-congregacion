@@ -3624,15 +3624,11 @@ function spWeekSaved(key) {
   if (!sp.semanas[key]) sp.semanas[key] = spWeek(key);
   return sp.semanas[key];
 }
-function spRepetidos(w) {
-  const c = {};
-  w.entre.concat(w.finde).forEach((r) => { if (r.capitan && r.capitan !== 'X') c[r.capitan] = (c[r.capitan] || 0) + 1; });
-  return c;
-}
+/* En predicación un capitán puede salir mañana y tarde el mismo
+   día, como en el Excel. Sin marca roja ni aviso. */
 function spCapHTML(w, r, sec, idx) {
-  const rep = spRepetidos(w)[r.capitan] > 1;
-  return '<button type="button" class="sp-name' + (rep ? ' sp-rep' : '') + '" data-sp-name="' + sec + ':' + idx + ':capitan">' +
-    esc(r.capitan || 'X') + (rep ? ' <span class="sp-rep-tag">Se repite</span>' : '') + '</button>';
+  return '<button type="button" class="sp-name" data-sp-name="' + sec + ':' + idx + ':capitan">' +
+    esc(r.capitan || 'X') + '</button>';
 }
 function spAuxHTML(r, sec, idx) {
   return '<button type="button" class="sp-name" data-sp-name="' + sec + ':' + idx + ':auxiliar">' + esc(r.auxiliar || 'X') + '</button>';
@@ -3685,7 +3681,8 @@ function spExcelHTML(w) {
 const SP_COLORES = ['#0e7c86', '#2563eb', '#d97706', '#15803d', '#9333ea', '#be185d', '#0f766e', '#b45309', '#1d4ed8'];
 function spFilas(w) {
   return w.entre.map((r, i) => ({ r, sec: 'entre', i, grupo: 'Predicación entre semana' }))
-    .concat(w.finde.map((r, i) => ({ r, sec: 'finde', i, grupo: 'Predicación fin de semana' })));
+    .concat(w.finde.map((r, i) => ({ r, sec: 'finde', i,
+      grupo: 'Predicación fin de semana · ' + (r.dia || 'Fin de semana') })));
 }
 function spTarjetasHTML(w) {
   let h = '', grupo = '';
@@ -3862,7 +3859,18 @@ function spAutoAsignar() {
   const offset = ((semanaNum % pool.length) + pool.length) % pool.length;
   const orden = pool.slice(offset).concat(pool.slice(0, offset));
   const usados = new Set();
-  filas.forEach((r) => {
+  const capPorDia = {};
+  w.entre.forEach((r) => {
+    /* Mañana y tarde del mismo día: mismo capitán, como el Excel. */
+    if (!capPorDia[r.dia]) {
+      capPorDia[r.dia] = orden.find((c) => !usados.has(c) && !prevCaps.has(c))
+        || orden.find((c) => !usados.has(c))
+        || orden[usados.size % orden.length];
+      usados.add(capPorDia[r.dia]);
+    }
+    r.capitan = capPorDia[r.dia];
+  });
+  w.finde.forEach((r) => {
     let cand = orden.find((c) => !usados.has(c) && !prevCaps.has(c))
       || orden.find((c) => !usados.has(c))
       || orden[usados.size % orden.length];
@@ -3890,7 +3898,12 @@ function spTextoPrograma(key, w) {
     lineas.push('');
   };
   sec('Predicación entre semana', w.entre, 'entre');
-  sec('Predicación fin de semana', w.finde, 'finde');
+  ['Sábado', 'Domingo'].forEach((dia) => {
+    const rows = w.finde.filter((r) => r.dia === dia);
+    if (rows.length) sec('Predicación fin de semana · ' + dia, rows, 'finde');
+  });
+  const otrosFinde = w.finde.filter((r) => r.dia !== 'Sábado' && r.dia !== 'Domingo');
+  if (otrosFinde.length) sec('Predicación fin de semana', otrosFinde, 'finde');
   return lineas.join('\n').trim();
 }
 async function spCanvas() {
@@ -3907,19 +3920,34 @@ async function spCanvas() {
   };
   const rr = (x, y, ww, hh, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + ww, y, x + ww, y + hh, r); ctx.arcTo(x + ww, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + ww, y, r); ctx.closePath(); };
   const center = (txt, y, font, color) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(txt, W / 2, y); ctx.textAlign = 'left'; };
-  const rep = spRepetidos(w);
-  const capTxt = (r) => r.capitan + (rep[r.capitan] > 1 ? ' (Se repite)' : '');
+  const capTxt = (r) => r.capitan;
 
   if (estilo === 'excel') {
-    const cols = [150, 130, 230, 240, 240, 154];
+    /* Columnas con HORA ancha: «9:00 A.M.» en una sola línea. */
+    const cols = [150, 152, 218, 230, 240, 154];
     const rowH = (r) => Math.max(64, 34 * Math.max(
       wrap(r.territorio, cols[2] - 16, 'bold 27px sans-serif').length,
       wrap(r.salida, cols[3] - 16, '27px sans-serif').length,
       wrap(capTxt(r), cols[4] - 16, '27px sans-serif').length,
       wrap(r.auxiliar, cols[5] - 16, '27px sans-serif').length) + 22);
-    const secciones = [['PREDICACIÓN ENTRE SEMANA', w.entre, 'entre'], ['PREDICACIÓN PARA EL FIN DE SEMANA', w.finde, 'finde']];
+    /* Fin de semana separado como el Excel: tabla SÁBADO/GRUPOS y
+       tabla DOMINGO, cada una con su encabezado. */
+    const tablas = [{ band: 'PREDICACIÓN ENTRE SEMANA', head0: 'DÍA', sec: 'entre', rows: w.entre }];
+    let bandFinde = true;
+    ['Sábado', 'Domingo'].forEach((dia) => {
+      const rows = w.finde.filter((r) => r.dia === dia);
+      if (!rows.length) return;
+      tablas.push({ band: bandFinde ? 'PREDICACIÓN PARA EL FIN DE SEMANA' : '',
+        head0: dia.toUpperCase(), head0sub: dia === 'Sábado' ? 'GRUPOS' : '',
+        sec: 'finde', dia: dia, rows });
+      bandFinde = false;
+    });
+    const otros = w.finde.filter((r) => r.dia !== 'Sábado' && r.dia !== 'Domingo');
+    if (otros.length) tablas.push({ band: bandFinde ? 'PREDICACIÓN PARA EL FIN DE SEMANA' : '',
+      head0: 'GRUPOS', sec: 'finde', rows: otros });
     let H = 210;
-    secciones.forEach(([t, rows]) => { H += 58 + 52 + rows.reduce((a, r) => a + rowH(r), 0) + 26; });
+    tablas.forEach((t) => { H += (t.band ? 58 : 0) + 52 + t.rows.reduce((a, r) => a + rowH(r), 0); });
+    H += 26 + 10;
     canvas.height = H;
     ctx.fillStyle = '#fdfaf2'; ctx.fillRect(0, 0, W, H);
     center('CONGREGACIÓN PUEBLO NUEVO AUTOPAN', 74, 'bold 42px sans-serif', '#173a6b');
@@ -3927,47 +3955,67 @@ async function spCanvas() {
     center('LUGAR DE ENCUENTRO PARA EL SERVICIO DEL CAMPO.', 134, 'bold 26px sans-serif', '#222');
     center(spSemanaLabel(key), 176, 'bold 30px sans-serif', '#173a6b');
     let y = 210;
-    secciones.forEach(([titulo, rows, sec]) => {
-      ctx.fillStyle = '#111'; ctx.fillRect(M, y, inner, 58);
-      center(titulo, y + 40, 'bold 30px sans-serif', '#fff'); y += 58;
-      const heads = [sec === 'finde' ? 'GRUPOS' : 'DÍA', 'HORA', 'TERRITORIO', 'SALIDA', 'CAPITÁN', 'AUXILIAR'];
+    tablas.forEach((t) => {
+      if (t.band) {
+        if (t.sec === 'finde') y += 26;
+        ctx.fillStyle = '#111'; ctx.fillRect(M, y, inner, 58);
+        center(t.band, y + 40, 'bold 30px sans-serif', '#fff'); y += 58;
+      }
+      const heads = [t.head0, 'HORA', 'TERRITORIO', 'SALIDA', 'CAPITÁN', 'AUXILIAR'];
       let x = M;
       heads.forEach((hd, ci) => {
-        ctx.fillStyle = sec === 'finde' && ci === 0 ? '#173a6b' : '#f0b294';
+        const azul = t.sec === 'finde' && ci === 0;
+        ctx.fillStyle = azul ? '#173a6b' : '#f0b294';
         ctx.fillRect(x, y, cols[ci], 52);
-        ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = sec === 'finde' && ci === 0 ? '#fff' : '#222';
-        ctx.textAlign = 'center'; ctx.fillText(hd, x + cols[ci] / 2, y + 35); ctx.textAlign = 'left';
+        ctx.strokeStyle = '#cbb9a6'; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, cols[ci], 52);
+        ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = azul ? '#fff' : '#222';
+        ctx.textAlign = 'center';
+        if (ci === 0 && t.head0sub) {
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(hd, x + cols[ci] / 2, y + 23);
+          ctx.fillText(t.head0sub, x + cols[ci] / 2, y + 46);
+        } else ctx.fillText(hd, x + cols[ci] / 2, y + 35);
+        ctx.textAlign = 'left';
         x += cols[ci];
       });
       y += 52;
       let diaAnt = '';
-      rows.forEach((r) => {
+      t.rows.forEach((r) => {
         const hh = rowH(r); const tarde = /5:00\s*P/i.test(r.hora);
-        const diaTxt = sec === 'finde' ? (r.grupos || r.dia) : r.dia;
-        const vals = [diaTxt === diaAnt && sec === 'entre' ? '' : diaTxt, r.hora, r.territorio, r.salida, capTxt(r), r.auxiliar];
+        const diaTxt = t.sec === 'finde' ? (r.grupos || '') : r.dia;
+        const vals = [diaTxt === diaAnt && t.sec === 'entre' ? '' : diaTxt, r.hora, r.territorio, r.salida, capTxt(r), r.auxiliar];
         diaAnt = diaTxt;
         let cx = M;
         vals.forEach((v, ci) => {
           ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#f07d00' : ci === 4 ? '#fbe3d3' : '#fff';
           ctx.fillRect(cx, y, cols[ci], hh);
           ctx.strokeStyle = '#cbb9a6'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, y, cols[ci], hh);
-          const font = (ci === 0 || ci === 2 ? 'bold ' : '') + '27px sans-serif';
-          ctx.font = font;
-          ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#fff' : rep[r.capitan] > 1 && ci === 4 ? '#c0392b' : ci === 2 ? '#4b2ea6' : '#222';
-          const lines = wrap(v, cols[ci] - 16, font);
-          lines.forEach((ln, li) => { ctx.textAlign = 'center'; ctx.fillText(ln, cx + cols[ci] / 2, y + hh / 2 + 10 + (li - (lines.length - 1) / 2) * 34); ctx.textAlign = 'left'; });
+          ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#fff' : ci === 2 ? '#4b2ea6' : '#222';
+          ctx.textAlign = 'center';
+          if (ci === 1) {
+            /* Hora siempre en una línea, letra ajustada a la columna. */
+            let fs = 27;
+            ctx.font = fs + 'px sans-serif';
+            while (ctx.measureText(v).width > cols[ci] - 14 && fs > 18) { fs -= 1; ctx.font = fs + 'px sans-serif'; }
+            ctx.fillText(v, cx + cols[ci] / 2, y + hh / 2 + 10);
+          } else {
+            const font = (ci === 0 || ci === 2 ? 'bold ' : '') + '27px sans-serif';
+            ctx.font = font;
+            const lines = wrap(v, cols[ci] - 16, font);
+            lines.forEach((ln, li) => ctx.fillText(ln, cx + cols[ci] / 2, y + hh / 2 + 10 + (li - (lines.length - 1) / 2) * 34));
+          }
+          ctx.textAlign = 'left';
           cx += cols[ci];
         });
         y += hh;
       });
-      y += 26;
     });
     return canvas;
   }
 
   /* Demás estilos: una fila por salida, forma según estilo. */
   const filaH = estilo === 'tarjetas' ? 150 : estilo === 'tiempo' ? 132 : estilo === 'bloques' ? 138 : estilo === 'cuaderno' ? 168 : 128;
-  const gruposN = 2;
+  const gruposN = new Set(filas.map((x) => x.grupo)).size;
   let H = 230 + gruposN * 64 + filas.length * (filaH + 14) + 60 + (estilo === 'bloques' ? 240 : 0);
   canvas.height = H;
   const fondos = { tarjetas: '#eef3f8', lista: '#ffffff', cuaderno: '#fbf4df', tiempo: '#f4f6fb', bloques: '#fdfaf2' };
@@ -4023,7 +4071,7 @@ async function spCanvas() {
       ctx.font = 'bold 44px sans-serif'; ctx.fillStyle = '#1d2521'; ctx.fillText(r.hora, x0 + 40, y + 104);
       ctx.font = '28px sans-serif'; ctx.fillStyle = '#333';
       wrap(linea2, wIn - 430, '28px sans-serif').slice(0, 2).forEach((ln, li) => ctx.fillText(ln, x0 + 390, y + 62 + li * 36));
-      ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#1d2521';
+      ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = '#1d2521';
       wrap(linea3, wIn - 430, 'bold 28px sans-serif').slice(0, 2).forEach((ln, li) => ctx.fillText(ln, x0 + 390, y + 116 + li * 0));
       /* chip territorio */
       ctx.font = 'bold 25px sans-serif';
@@ -4038,7 +4086,7 @@ async function spCanvas() {
       ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#1a5fb4'; ctx.textAlign = 'right';
       ctx.fillText(r.hora, x0 + wIn, y + 42); ctx.textAlign = 'left';
       ctx.font = '28px sans-serif'; ctx.fillStyle = '#444'; ctx.fillText(linea2, x0 + 32, y + 84);
-      ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#444'; ctx.fillText(linea3, x0 + 32, y + 120);
+      ctx.fillStyle = '#444'; ctx.fillText(linea3, x0 + 32, y + 120);
       ctx.strokeStyle = '#e3e3e3'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x0 + 32, y + filaH - 2); ctx.lineTo(x0 + wIn, y + filaH - 2); ctx.stroke();
     } else if (estilo === 'cuaderno') {
@@ -4048,7 +4096,7 @@ async function spCanvas() {
       ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#33404f';
       ctx.fillText(r.hora + '    ' + (r.territorio.indexOf('#') === 0 ? 'Territorio ' : '') + r.territorio, x0, y + 96);
       ctx.font = '28px sans-serif'; ctx.fillStyle = '#5a6a78'; ctx.fillText('Salida: ' + r.salida, x0, y + 134);
-      ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#33404f';
+      ctx.fillStyle = '#33404f';
       ctx.fillText('Capitán: ' + capTxt(r) + '        Auxiliar: ' + r.auxiliar, x0, y + 168);
     } else if (estilo === 'tiempo') {
       if (n < filas.length - 1) { ctx.strokeStyle = '#c9d4e4'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0 + 62, y + 62); ctx.lineTo(x0 + 62, y + filaH + 14 + 62); ctx.stroke(); }
@@ -4059,13 +4107,13 @@ async function spCanvas() {
       ctx.textAlign = 'left';
       ctx.font = 'bold 34px sans-serif'; ctx.fillStyle = '#1d2521'; ctx.fillText(titulo, x0 + 160, y + 46);
       ctx.font = '28px sans-serif'; ctx.fillStyle = '#444'; ctx.fillText(linea2, x0 + 160, y + 88);
-      ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#1d2521'; ctx.fillText(linea3, x0 + 160, y + 126);
+      ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = '#1d2521'; ctx.fillText(linea3, x0 + 160, y + 126);
     } else { /* bloques */
       ctx.fillStyle = pastel[n % pastel.length]; rr(x0, y, wIn, filaH, 22); ctx.fill();
       ctx.font = 'bold 32px sans-serif'; ctx.fillStyle = '#1d3a2a'; ctx.fillText(titulo, x0 + 32, y + 46);
       ctx.textAlign = 'right'; ctx.fillText(r.hora, x0 + wIn - 32, y + 46); ctx.textAlign = 'left';
       ctx.font = '28px sans-serif'; ctx.fillStyle = '#3c4a42'; ctx.fillText(linea2, x0 + 32, y + 88);
-      ctx.fillStyle = rep[r.capitan] > 1 ? '#c0392b' : '#3c4a42'; ctx.fillText(linea3, x0 + 32, y + 126);
+      ctx.fillStyle = '#3c4a42'; ctx.fillText(linea3, x0 + 32, y + 126);
     }
     y += filaH + 14;
   });

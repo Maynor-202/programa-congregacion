@@ -1573,3 +1573,12 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
   .sp-x th{font-size:11.5px;padding:8px 6px}
   .sp-x td{padding:8px 6px}
 }
+
+/* v96 SP: sin marca de repetición; hora en una línea */
+.sp-rep{color:inherit;font-weight:inherit}
+.sp-rep-tag{display:none}
+.sp-x{min-width:612px}
+.sp-x th:nth-child(2),.sp-x td:nth-child(2){width:92px;white-space:nowrap}
+.sp-x th:nth-child(3),.sp-x td:nth-child(3){width:112px}
+.sp-x th:nth-child(4),.sp-x td:nth-child(4){width:112px}
+.sp-x th:nth-child(5),.sp-x td:nth-child(5){width:112px}
