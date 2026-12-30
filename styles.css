@@ -1610,3 +1610,48 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
 .sp-sub-fila{padding:6px 0 4px}
 .sp-sub-fila + .sp-sub-fila{border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:10px}
 .sp-cuaderno .sp-sub-fila + .sp-sub-fila{border-top-color:rgba(160,130,70,.35)}
+
+/* v101 S-21 Registro de publicadores en Secretario (no en cada grupo):
+   lista con buscador y hoja individual como el formato original,
+   blanca con líneas negras, campos celeste suave, tabla deslizable. */
+.s21-top{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+.s21-back{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--border,#ddd);background:var(--card,#fff);color:var(--ink,#1d2521);font-size:20px;line-height:1;cursor:pointer}
+.s21-title{margin:0;font-size:20px}
+.s21-anio{display:flex;align-items:center;gap:10px;margin-left:auto}
+.s21-resumen{margin-bottom:12px}
+#s21Search{width:100%;box-sizing:border-box;padding:12px 14px;margin-bottom:12px;border:1px solid var(--border,#ddd);border-radius:12px;background:var(--card,#fff);color:var(--ink,#1d2521);font-size:16px}
+.s21-list{padding:4px 0;overflow:hidden}
+.s21-row{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:12px 16px;border:0;border-bottom:1px solid rgba(0,0,0,.07);background:none;color:var(--ink,#1d2521);text-align:left;cursor:pointer;font-size:16px}
+.s21-row:last-child{border-bottom:0}
+.s21-row-name{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.s21-row-sub{flex:0 1 auto;color:var(--muted,#667);font-size:13px;text-align:right}
+.s21-row-chev{flex:0 0 auto;color:var(--muted,#667);font-size:20px}
+.s21-sheet{background:#fff;color:#111;border:1px solid #bbb;border-radius:6px;padding:18px 14px 12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.s21-sheet-title{text-align:center;font-size:19px;margin:2px 0 16px;letter-spacing:.01em;color:#111}
+.s21-head-grid{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+.s21-head-izq{flex:1 1 300px;min-width:260px}
+.s21-head-der{flex:0 1 auto;padding-top:34px}
+.s21-field{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:15px;color:#111}
+.s21-field strong{flex:0 0 auto}
+.s21-input{flex:1 1 auto;min-width:0;box-sizing:border-box;padding:7px 9px;border:1px solid #9db8d2;border-radius:4px;background:#eaf2fb;color:#111;font-size:15px}
+.s21-check-row{display:flex;gap:22px;margin-bottom:12px}
+.s21-check{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:700;color:#111;cursor:pointer}
+.s21-check input{width:20px;height:20px;margin:0;accent-color:#1f4e79;flex:0 0 auto}
+.s21-marcas{display:flex;flex-wrap:wrap;gap:10px 20px;margin:4px 0 14px}
+.s21-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.s21-scroll::-webkit-scrollbar{display:none}
+.s21-table{border-collapse:collapse;min-width:760px;width:100%;background:#fff;color:#111}
+.s21-table th,.s21-table td{border:1.5px solid #111;padding:7px 8px;font-size:15px;vertical-align:middle}
+.s21-table thead th{border-width:2.5px;text-align:center;font-size:15px;line-height:1.25}
+.s21-th-sub{font-weight:400;font-size:12.5px}
+.s21-table td.s21-mes{white-space:nowrap}
+.s21-table td.s21-c{text-align:center}
+.s21-table td.s21-c input{width:22px;height:22px;margin:0;accent-color:#1f4e79}
+.s21-num,.s21-nota{width:100%;box-sizing:border-box;padding:7px 6px;border:1px solid #c3d4e8;border-radius:4px;background:#eaf2fb;color:#111;font-size:15px;text-align:center}
+.s21-nota{text-align:left;min-width:150px}
+.s21-table tr.s21-mes-actual td{background:#fdf0c8}
+.s21-table tr.s21-mes-actual .s21-num,.s21-table tr.s21-mes-actual .s21-nota{background:#fdf6da}
+.s21-total-label{text-align:right;font-weight:700;border:0!important}
+.s21-total{text-align:center;font-weight:700;background:#e2f2e4}
+.s21-pie{margin:14px 0 2px;font-size:13px;color:#111}
+@media (max-width:480px){.s21-head-der{padding-top:0}.s21-sheet-title{font-size:16px}}

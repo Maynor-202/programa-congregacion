@@ -640,6 +640,7 @@ function ensureState(st) {
   if (!st.lastAutoSummary) st.lastAutoSummary = null;
   if (!st.informes || typeof st.informes !== 'object' || Array.isArray(st.informes)) st.informes = {};
   if (!st.informesEnviados || typeof st.informesEnviados !== 'object' || Array.isArray(st.informesEnviados)) st.informesEnviados = {};
+  if (!st.s21 || typeof st.s21 !== 'object' || Array.isArray(st.s21)) st.s21 = {};
   (st.publishers || []).forEach((pub) => { if (pub.ageGroup === undefined) pub.ageGroup = ''; });
   if (!st.homeWeekStart) st.homeWeekStart = '';
   if (!st.groupLeaders || typeof st.groupLeaders !== 'object') st.groupLeaders = {};
@@ -1685,6 +1686,9 @@ let uiInformes = false;
 let uiHistorial = false;
 let uiInformeGrupo = 1;
 let uiInformeMes = '';
+let uiS21 = '';
+let uiS21Anio = 0;
+let s21Query = '';
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
 let dbQuery = '';
@@ -1698,12 +1702,12 @@ let dbQuery = '';
    gesto sale, como en cualquier app. */
 function navSnapshot() {
   return { pcNav: 1, tab: uiTab, group: uiGroup, informes: uiInformes, historial: uiHistorial,
-    informeGrupo: uiInformeGrupo, informeMes: uiInformeMes, libro: uiLibro, libroCap: uiLibroCap, spSemana: spSemanaKey, spVista: spVista };
+    informeGrupo: uiInformeGrupo, informeMes: uiInformeMes, libro: uiLibro, libroCap: uiLibroCap, spSemana: spSemanaKey, spVista: spVista, s21: uiS21, s21Anio: uiS21Anio };
 }
 function navSame(a, b) {
   return a && b && a.tab === b.tab && a.group === b.group && a.informes === b.informes &&
     a.historial === b.historial && a.informeGrupo === b.informeGrupo && a.informeMes === b.informeMes &&
-    a.libro === b.libro && a.libroCap === b.libroCap && a.spSemana === b.spSemana && a.spVista === b.spVista;
+    a.libro === b.libro && a.libroCap === b.libroCap && a.spSemana === b.spSemana && a.spVista === b.spVista && a.s21 === b.s21 && a.s21Anio === b.s21Anio;
 }
 function navPush() {
   try {
@@ -1731,6 +1735,7 @@ function navInit() {
       uiTab = st.tab; uiGroup = st.group; uiInformes = st.informes; uiHistorial = st.historial;
       uiInformeGrupo = st.informeGrupo; uiInformeMes = st.informeMes;
       uiLibro = st.libro; uiLibroCap = st.libroCap; spSemanaKey = st.spSemana || ''; spVista = st.spVista || ''; spPick = null;
+      uiS21 = st.s21 || ''; uiS21Anio = st.s21Anio || 0;
       dbEditId = ''; dbEditPos = null; dbAddOpen = false; dbAddPos = null; puntosAbierto = false;
       renderAll(); window.scrollTo(0, 0);
     });
@@ -2096,8 +2101,8 @@ function informeDe(pubId, key) {
   const mes = (state.informes || {})[key || informeMesKey()] || {};
   return mes[pubId] || {};
 }
-function informeSet(pubId, campo, valor) {
-  const key = informeMesKey();
+function informeSet(pubId, campo, valor) { informeSetMes(pubId, informeMesKey(), campo, valor); }
+function informeSetMes(pubId, key, campo, valor) {
   if (!state.informes || typeof state.informes !== 'object') state.informes = {};
   if (!state.informes[key]) state.informes[key] = {};
   if (!state.informes[key][pubId]) state.informes[key][pubId] = {};
@@ -2242,6 +2247,298 @@ function informesHTML() {
     '<div class="actions no-print"><button type="button" class="btn" data-act="inf-pdf">PDF</button>' +
     '<button type="button" class="btn" data-act="inf-png">PNG</button></div>';
 }
+
+/* Registro de publicadores S-21 (2026-12-30): en Secretario, no dentro
+   de cada grupo. Lista de todos los publicadores; tocar un nombre abre
+   su S-21 individual como el formato original, interactivo. Los meses
+   salen de los informes ya registrados (state.informes) y editar en el
+   S-21 guarda de vuelta en esos informes. Datos propios del S-21
+   (fechas, ungido, marcas, precursor auxiliar por mes) en state.s21. */
+const S21_MESES = [[9,'Septiembre'],[10,'Octubre'],[11,'Noviembre'],[12,'Diciembre'],[1,'Enero'],[2,'Febrero'],[3,'Marzo'],[4,'Abril'],[5,'Mayo'],[6,'Junio'],[7,'Julio'],[8,'Agosto']];
+function s21AnioActual() { const d = new Date(); return d.getMonth() + 1 >= 9 ? d.getFullYear() : d.getFullYear() - 1; }
+function s21Anio() { if (!uiS21Anio) uiS21Anio = s21AnioActual(); return uiS21Anio; }
+function s21MesKey(anio, mes) { return (mes >= 9 ? anio : anio + 1) + '-' + String(mes).padStart(2, '0'); }
+function s21Datos(pubId) {
+  if (!state.s21 || typeof state.s21 !== 'object' || Array.isArray(state.s21)) state.s21 = {};
+  if (!state.s21[pubId] || typeof state.s21[pubId] !== 'object') state.s21[pubId] = {};
+  const d = state.s21[pubId];
+  if (!d.marcas || typeof d.marcas !== 'object') d.marcas = {};
+  if (!d.aux || typeof d.aux !== 'object') d.aux = {};
+  return d;
+}
+function s21Marca(pub, id) {
+  const d = s21Datos(pub.id);
+  if (d.marcas[id] !== undefined) return !!d.marcas[id];
+  if (id === 'anciano') return pub.category === 'Ancianos';
+  if (id === 'siervo') return pub.category === 'Siervos ministeriales';
+  if (id === 'pre-reg') return servicioDe(pub) === 'pre-reg';
+  if (id === 'pre-esp') return servicioDe(pub) === 'pre-esp';
+  if (id === 'ms') return servicioDe(pub) === 'ms';
+  return false;
+}
+function s21Aux(pub, key) {
+  const d = s21Datos(pub.id);
+  if (d.aux[key] !== undefined) return !!d.aux[key];
+  return servicioDe(pub) === 'pre-aux';
+}
+function s21Filas(pub, anio) {
+  return S21_MESES.map(([mes, nombre]) => {
+    const key = s21MesKey(anio, mes);
+    const inf = informeDe(pub.id, key);
+    return { mes, nombre, key, p: !!inf.p, e: inf.e === undefined ? '' : inf.e,
+      h: inf.h === undefined ? '' : inf.h, n: inf.n || '', aux: s21Aux(pub, key) };
+  });
+}
+function s21TotalHoras(pub, anio) {
+  return s21Filas(pub, anio).reduce((a, f) => a + (Number(f.h) || 0), 0);
+}
+function s21ResumenMes() {
+  const d = new Date();
+  const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  let participaron = 0, cursos = 0, horas = 0;
+  state.publishers.forEach((p) => {
+    const inf = informeDe(p.id, key);
+    if (inf.p) participaron++;
+    cursos += Number(inf.e) || 0;
+    horas += Number(inf.h) || 0;
+  });
+  return { key, label: informeMesLabel(key), participaron, cursos, horas };
+}
+function s21ListaHTML() {
+  const r = s21ResumenMes();
+  const q = normName(s21Query || '');
+  const lista = state.publishers.slice()
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+    .filter((p) => !q || normName(p.name).includes(q));
+  const filas = lista.map((p) => {
+    const cat = servicioLabel(p) || catTag(p).label;
+    const grupo = p.group ? 'Grupo ' + p.group : 'Sin grupo';
+    return '<button type="button" class="s21-row" data-s21-open="' + esc(p.id) + '">' +
+      '<span class="s21-row-name">' + pubNameHTML(p) + '</span>' +
+      '<span class="s21-row-sub">' + esc(cat) + ' · ' + esc(grupo) + '</span>' +
+      '<span class="s21-row-chev" aria-hidden="true">›</span></button>';
+  }).join('');
+  return '<div class="s21-top"><button type="button" class="s21-back" data-act="s21-back" aria-label="Volver">←</button>' +
+    '<h2 class="view-title s21-title">Registro de publicadores (S-21)</h2></div>' +
+    '<div class="resumen-grupo resumen-3 inf-resumen s21-resumen"><div class="resumen-head"><strong>Resumen del mes</strong><span>' + esc(r.label) + '</span></div>' +
+    '<div class="inf-res-row"><strong>Participaron</strong><span><b>' + r.participaron + '</b></span></div>' +
+    '<div class="inf-res-row"><strong>Cursos bíblicos</strong><span><b>' + r.cursos + '</b></span></div>' +
+    '<div class="inf-res-row"><strong>Horas</strong><span><b>' + r.horas + '</b></span></div></div>' +
+    '<input id="s21Search" type="search" placeholder="Buscar por nombre" value="' + esc(s21Query) + '" aria-label="Buscar por nombre">' +
+    '<div class="card s21-list">' + (filas || '<p class="empty">—</p>') + '</div>';
+}
+function s21Check(id, label, checked, attr) {
+  return '<label class="s21-check"><input type="checkbox" ' + attr + '="' + esc(id) + '"' +
+    (checked ? ' checked' : '') + '> ' + esc(label) + '</label>';
+}
+function s21HTML() {
+  if (uiS21 === 'lista') return s21ListaHTML();
+  const pub = state.publishers.find((p) => p.id === uiS21);
+  if (!pub) return s21ListaHTML();
+  const d = s21Datos(pub.id);
+  const anio = s21Anio();
+  const hoy = new Date();
+  const keyHoy = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
+  const filas = s21Filas(pub, anio).map((f) =>
+    '<tr' + (f.key === keyHoy ? ' class="s21-mes-actual"' : '') + '><td class="s21-mes">' + f.nombre + '</td>' +
+    '<td class="s21-c"><input type="checkbox" data-s21-inf="' + f.key + ':p"' + (f.p ? ' checked' : '') + ' aria-label="Participación en el ministerio"></td>' +
+    '<td><input type="number" inputmode="numeric" min="0" class="s21-num" data-s21-inf="' + f.key + ':e" value="' + esc(f.e) + '" aria-label="Cursos bíblicos"></td>' +
+    '<td class="s21-c"><input type="checkbox" data-s21-aux="' + f.key + '"' + (f.aux ? ' checked' : '') + ' aria-label="Precursor auxiliar"></td>' +
+    '<td><input type="number" inputmode="numeric" min="0" class="s21-num" data-s21-inf="' + f.key + ':h" value="' + esc(f.h) + '" aria-label="Horas"></td>' +
+    '<td><input type="text" class="s21-nota" data-s21-inf="' + f.key + ':n" value="' + esc(f.n) + '" aria-label="Notas"></td></tr>'
+  ).join('');
+  return '<div class="s21-top"><button type="button" class="s21-back" data-act="s21-back" aria-label="Volver">←</button>' +
+    '<div class="s21-anio"><button type="button" class="inf-mes-btn" data-act="s21-anio" data-dir="-1" aria-label="Año de servicio anterior">‹</button>' +
+    '<strong>Año de servicio ' + anio + '–' + (anio + 1) + '</strong>' +
+    '<button type="button" class="inf-mes-btn" data-act="s21-anio" data-dir="1" aria-label="Año de servicio siguiente">›</button></div></div>' +
+    '<div class="s21-sheet">' +
+    '<h2 class="s21-sheet-title">REGISTRO DE PUBLICADOR DE LA CONGREGACIÓN</h2>' +
+    '<div class="s21-head-grid"><div class="s21-head-izq">' +
+    '<label class="s21-field"><strong>Nombre:</strong><input type="text" class="s21-input" value="' + esc(pub.name) + '" readonly></label>' +
+    '<label class="s21-field"><strong>Fecha de nacimiento:</strong><input type="date" class="s21-input" data-s21-dato="nacimiento" value="' + esc(d.nacimiento || '') + '"></label>' +
+    '<label class="s21-field"><strong>Fecha de bautismo:</strong><input type="date" class="s21-input" data-s21-dato="bautismo" value="' + esc(d.bautismo || '') + '"></label>' +
+    '</div><div class="s21-head-der">' +
+    '<div class="s21-check-row">' + s21Check('hombre', 'Hombre', pub.sex === 'hombre', 'data-s21-sexo') + s21Check('mujer', 'Mujer', pub.sex === 'mujer', 'data-s21-sexo') + '</div>' +
+    '<div class="s21-check-row">' + s21Check('otras', 'Otras ovejas', !d.ungido, 'data-s21-ungido') + s21Check('ungido', 'Ungido', !!d.ungido, 'data-s21-ungido') + '</div>' +
+    '</div></div>' +
+    '<div class="s21-marcas">' +
+    s21Check('anciano', 'Anciano', s21Marca(pub, 'anciano'), 'data-s21-marca') +
+    s21Check('siervo', 'Siervo ministerial', s21Marca(pub, 'siervo'), 'data-s21-marca') +
+    s21Check('pre-reg', 'Precursor regular', s21Marca(pub, 'pre-reg'), 'data-s21-marca') +
+    s21Check('pre-esp', 'Precursor especial', s21Marca(pub, 'pre-esp'), 'data-s21-marca') +
+    s21Check('ms', 'Misionero que sirve en el campo', s21Marca(pub, 'ms'), 'data-s21-marca') +
+    '</div>' +
+    '<div class="s21-scroll"><table class="s21-table"><thead><tr>' +
+    '<th>Año de servicio</th><th>Participación en el ministerio</th><th>Cursos bíblicos</th>' +
+    '<th>Precursor auxiliar</th><th>Horas<br><span class="s21-th-sub">(Si es precursor o misionero que sirve en el campo)</span></th><th>Notas</th>' +
+    '</tr></thead><tbody>' + filas +
+    '<tr class="s21-total-row"><td colspan="4" class="s21-total-label">Total</td>' +
+    '<td class="s21-total" id="s21Total">' + s21TotalHoras(pub, anio) + '</td><td></td></tr>' +
+    '</tbody></table></div>' +
+    '<p class="s21-pie">S-21-S&nbsp;&nbsp;11/23</p></div>';
+}
+function s21FechaCanvas(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || '');
+}
+function s21Canvas() {
+  const pub = state.publishers.find((p) => p.id === uiS21);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1240; canvas.height = 1560;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000000'; ctx.strokeStyle = '#000000';
+  const font = (px, bold) => { ctx.font = (bold ? 'bold ' : '') + px + 'px Arial, sans-serif'; };
+  const check = (x, y, label, on, px) => {
+    ctx.lineWidth = 2; ctx.strokeRect(x, y - 22, 26, 26);
+    if (on) { font(26, true); ctx.textAlign = 'center'; ctx.fillText('✓', x + 13, y + 2); ctx.textAlign = 'left'; }
+    font(px || 30, true); ctx.fillText(label, x + 38, y);
+    return x + 38 + ctx.measureText(label).width;
+  };
+  if (!pub) return canvas;
+  const d = s21Datos(pub.id);
+  const anio = s21Anio();
+  ctx.textAlign = 'center'; font(42, true);
+  ctx.fillText('REGISTRO DE PUBLICADOR DE LA CONGREGACIÓN', 620, 84);
+  ctx.textAlign = 'left';
+  font(32, true); ctx.fillText('Nombre:', 50, 160);
+  font(32, false); ctx.fillText(pub.name, 210, 160);
+  font(32, true); ctx.fillText('Fecha de nacimiento:', 50, 218);
+  font(32, false); ctx.fillText(s21FechaCanvas(d.nacimiento), 430, 218);
+  font(32, true); ctx.fillText('Fecha de bautismo:', 50, 276);
+  font(32, false); ctx.fillText(s21FechaCanvas(d.bautismo), 400, 276);
+  check(800, 218, 'Hombre', pub.sex === 'hombre');
+  check(1030, 218, 'Mujer', pub.sex === 'mujer');
+  check(800, 276, 'Otras ovejas', !d.ungido);
+  check(1080, 276, 'Ungido', !!d.ungido);
+  let x = 50;
+  x = check(x, 340, 'Anciano', s21Marca(pub, 'anciano'), 26) + 22;
+  x = check(x, 340, 'Siervo ministerial', s21Marca(pub, 'siervo'), 26) + 22;
+  x = check(x, 340, 'Precursor regular', s21Marca(pub, 'pre-reg'), 26) + 22;
+  x = check(x, 340, 'Precursor especial', s21Marca(pub, 'pre-esp'), 26) + 22;
+  check(50, 392, 'Misionero que sirve en el campo', s21Marca(pub, 'ms'), 26);
+  const cols = [50, 245, 415, 550, 710, 900, 1190];
+  const heads = ['Año de servicio', 'Participación en el ministerio', 'Cursos bíblicos', 'Precursor auxiliar', 'Horas', 'Notas'];
+  const wrap = (txt, cx, y, maxW, px, bold, lh) => {
+    font(px, bold);
+    const words = String(txt).split(' '); const lines = []; let line = '';
+    words.forEach((w) => {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+    });
+    if (line) lines.push(line);
+    ctx.textAlign = 'center';
+    lines.forEach((l, i) => ctx.fillText(l, cx, y + i * lh));
+    ctx.textAlign = 'left';
+    return lines.length;
+  };
+  let y = 440;
+  ctx.lineWidth = 3; ctx.strokeRect(50, y, 1140, 142);
+  ctx.lineWidth = 1.5;
+  cols.slice(1, -1).forEach((cx) => { ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + 142); ctx.stroke(); });
+  heads.forEach((h, i) => {
+    const cx = (cols[i] + cols[i + 1]) / 2;
+    if (i === 4) {
+      font(30, true); ctx.textAlign = 'center'; ctx.fillText('Horas', cx, y + 38); ctx.textAlign = 'left';
+      wrap('(Si es precursor o misionero que sirve en el campo)', cx, y + 68, cols[i + 1] - cols[i] - 14, 21, false, 23);
+    } else if (i === 5) {
+      font(30, true); ctx.textAlign = 'center'; ctx.fillText(h, cx, y + 76); ctx.textAlign = 'left';
+    } else wrap(h, cx, y + 54, cols[i + 1] - cols[i] - 14, 23, true, 29);
+  });
+  y += 142;
+  const rowH = 62;
+  s21Filas(pub, anio).forEach((f) => {
+    ctx.lineWidth = 1.5; ctx.strokeRect(50, y, 1140, rowH);
+    cols.slice(1, -1).forEach((cx) => { ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + rowH); ctx.stroke(); });
+    font(30, false); ctx.fillText(f.nombre, 62, y + 42);
+    const casilla = (i, on) => {
+      const cx = (cols[i] + cols[i + 1]) / 2;
+      ctx.lineWidth = 2; ctx.strokeRect(cx - 15, y + 16, 30, 30);
+      if (on) { font(30, true); ctx.textAlign = 'center'; ctx.fillText('✓', cx, y + 42); ctx.textAlign = 'left'; }
+    };
+    casilla(1, f.p);
+    casilla(3, f.aux);
+    font(30, false); ctx.textAlign = 'center';
+    if (f.e !== '') ctx.fillText(String(f.e), (cols[2] + cols[3]) / 2, y + 42);
+    if (f.h !== '') ctx.fillText(String(f.h), (cols[4] + cols[5]) / 2, y + 42);
+    ctx.textAlign = 'left';
+    if (f.n) {
+      font(26, false);
+      let nota = f.n;
+      while (nota && ctx.measureText(nota).width > cols[6] - cols[5] - 20) nota = nota.slice(0, -1);
+      ctx.fillText(nota, cols[5] + 12, y + 42);
+    }
+    y += rowH;
+  });
+  font(32, true); ctx.textAlign = 'right'; ctx.fillText('Total', cols[4] - 16, y + 44); ctx.textAlign = 'left';
+  ctx.lineWidth = 2.5; ctx.strokeRect(cols[4], y, cols[6] - cols[4], rowH);
+  ctx.beginPath(); ctx.moveTo(cols[5], y); ctx.lineTo(cols[5], y + rowH); ctx.stroke();
+  font(32, true); ctx.textAlign = 'center';
+  ctx.fillText(String(s21TotalHoras(pub, anio)), (cols[4] + cols[5]) / 2, y + 44);
+  ctx.textAlign = 'left';
+  font(24, false); ctx.fillText('S-21-S  11/23', 50, canvas.height - 50);
+  return canvas;
+}
+function s21Archivo(ext) {
+  const pub = state.publishers.find((p) => p.id === uiS21);
+  const nombre = pub ? normName(pub.name).replace(/\s+/g, '-') : 'publicador';
+  return 's21-' + nombre + '-' + s21Anio() + '.' + ext;
+}
+function s21PNG() {
+  const a = document.createElement('a');
+  a.href = s21Canvas().toDataURL('image/png');
+  a.download = s21Archivo('png');
+  a.click();
+}
+function s21PDF() {
+  const canvas = s21Canvas();
+  const data = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+  const bin = atob(data); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const enc = new TextEncoder();
+  const chunks = []; let len = 0; const offsets = [];
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(n + ' 0 obj\n'); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  const pw = 612, ph = Math.round(612 * canvas.height / canvas.width);
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+  const stream = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+  obj(4, '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+  obj(5, () => {
+    push('<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bytes.length + ' >>\nstream\n');
+    push(bytes); push('\nendstream');
+  });
+  const xrefAt = len;
+  push('xref\n0 6\n0000000000 65535 f \n');
+  for (let n = 1; n < 6; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(chunks, { type: 'application/pdf' }));
+  a.download = s21Archivo('pdf');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function s21Compartir() {
+  const pub = state.publishers.find((p) => p.id === uiS21);
+  const titulo = 'Registro de publicador (S-21)' + (pub ? ' · ' + pub.name : '');
+  try {
+    const canvas = s21Canvas();
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (blob && navigator.share && navigator.canShare) {
+      const file = new File([blob], s21Archivo('png'), { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: titulo }); return; }
+    }
+    if (navigator.share) { await navigator.share({ title: titulo }); return; }
+    throw new Error('sin compartir');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    s21PNG();
+  }
+}
+
 async function informesCanvas() {
   const g = uiInformeGrupo;
   const members = groupMembers(g || '');
@@ -2512,6 +2809,7 @@ function viewInicio() {
     SESIONES.map(sesionCardHTML).join('');
 }
 function viewSecretario() {
+  if (uiS21) return s21HTML();
   if (uiInformes) return informesHTML();
   if (uiHistorial) return historialHTML();
   if (uiGroup >= 0) return groupPageHTML(uiGroup);
@@ -2982,14 +3280,20 @@ function renderDots() {
        fuera de un grupo no salen en el menú de Secretario. Dentro del
        grupo no se repite su número: ya se ve «Grupo N» en la tarjeta,
        así que el menú solo dice «Informes» e «Historial», sin encabezado. */
-    const enGrupo = uiTab === 'secretario' && uiGroup >= 0;
+    const enGrupo = uiTab === 'secretario' && uiGroup >= 0 && !uiS21;
     const items = uiTab === 'secretario'
-      ? (enGrupo ? [
+      ? (uiS21 && uiS21 !== 'lista' ? [
+          { id: 's21-pdf', label: 'Descargar PDF' },
+          { id: 's21-png', label: 'Descargar PNG' },
+          { id: 's21-compartir', label: 'Compartir' }
+        ] : enGrupo ? [
           { id: 'informes', label: 'Informes' },
           { id: 'historial', label: 'Historial' }
-        ] : [])
+        ] : uiS21 ? [] : [
+          { id: 's21', label: 'Registro de publicadores (S-21)' }
+        ])
       : (FUNCIONES_PUNTOS[uiTab] || []);
-    menu.innerHTML = (enGrupo || uiTab === 'sp' ? '' : '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>') +
+    menu.innerHTML = (enGrupo || uiTab === 'sp' || uiTab === 'secretario' ? '' : '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>') +
       (items.length ? items.map((f) => '<button type="button" class="dots-item" data-puntos-fn="' + esc(f.id) + '">' + esc(f.label) + '</button>').join('')
         : '<div class="dots-empty">Próximamente</div>');
     menu.hidden = !puntosAbierto;
@@ -3001,7 +3305,7 @@ function renderAll() {
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
   document.body.classList.toggle('en-libro', !!uiLibro);
   document.body.classList.toggle('en-inicio', !uiLibro && uiTab === 'inicio'); /* v94: solo en Inicio la tuerca visible acompaña a los ⋮ */
-  document.body.classList.toggle('en-grupo', !uiLibro && uiTab === 'secretario' && uiGroup >= 0 && !uiInformes && !uiHistorial);
+  document.body.classList.toggle('en-grupo', !uiLibro && uiTab === 'secretario' && uiGroup >= 0 && !uiInformes && !uiHistorial && !uiS21);
   document.body.classList.toggle('en-historial', !uiLibro && uiTab === 'secretario' && !!uiHistorial);
   const gs = document.getElementById('guideStatus');
   if (gs) { gs.hidden = true; gs.textContent = ''; }
@@ -3020,6 +3324,8 @@ function renderAll() {
   if (cfgFont) cfgFont.addEventListener('input', (e) => { state.uiFont = Number(e.target.value); save(); applyTheme(); });
   const backupFile = document.getElementById('backupFile');
   if (backupFile) backupFile.addEventListener('change', importBackup);
+  const s21Search = document.getElementById('s21Search');
+  if (s21Search) s21Search.addEventListener('input', (e) => { s21Query = e.target.value; const pos = e.target.selectionStart; renderAll(); const el2 = document.getElementById('s21Search'); if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (err) {} } });
 }
 function exportBackup() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -3300,10 +3606,18 @@ document.addEventListener('click', (e) => {
       uiInformes = puntosFn.dataset.puntosFn === 'informes';
       uiHistorial = puntosFn.dataset.puntosFn === 'historial';
       renderAll(); window.scrollTo(0, 0); navPush();
-    } else if (puntosFn.dataset.puntosFn.indexOf('sp-') === 0 && uiTab === 'sp') { renderDots(); spMenuFn(puntosFn.dataset.puntosFn); }
+    } else if (puntosFn.dataset.puntosFn === 's21' && uiTab === 'secretario') {
+      uiS21 = 'lista'; uiInformes = false; uiHistorial = false;
+      renderAll(); window.scrollTo(0, 0); navPush();
+    } else if (puntosFn.dataset.puntosFn === 's21-pdf') { renderDots(); s21PDF(); }
+    else if (puntosFn.dataset.puntosFn === 's21-png') { renderDots(); s21PNG(); }
+    else if (puntosFn.dataset.puntosFn === 's21-compartir') { renderDots(); s21Compartir(); }
+    else if (puntosFn.dataset.puntosFn.indexOf('sp-') === 0 && uiTab === 'sp') { renderDots(); spMenuFn(puntosFn.dataset.puntosFn); }
     else renderDots();
     return;
   }
+  const s21Open = e.target.closest('[data-s21-open]');
+  if (s21Open) { uiS21 = s21Open.dataset.s21Open; if (!uiS21Anio) uiS21Anio = s21AnioActual(); renderAll(); window.scrollTo(0, 0); navPush(); return; }
   const histBtn = e.target.closest('[data-hist]');
   if (histBtn) {
     const hp = histBtn.dataset.hist.split(':');
@@ -3314,7 +3628,7 @@ document.addEventListener('click', (e) => {
   if (infGrupo) { uiInformeGrupo = Number(infGrupo.dataset.infGrupo); renderAll(); return; }
   if (puntosAbierto && !e.target.closest('#dotsMenu')) { puntosAbierto = false; renderDots(); }
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; spVista = ''; spPick = null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; uiS21 = ''; spVista = ''; spPick = null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
@@ -3357,7 +3671,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   const groupOpen = e.target.closest('[data-group-open]');
-  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); uiInformes = false; uiHistorial = false; renderAll(); window.scrollTo(0,0); navPush(); return; }
+  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); uiInformes = false; uiHistorial = false; uiS21 = ''; renderAll(); window.scrollTo(0,0); navPush(); return; }
   const groupLeader = e.target.closest('[data-group-leader]');
   if (groupLeader) { const [g, which] = groupLeader.dataset.groupLeader.split(':'); const task = state.groupLeaders[g] && state.groupLeaders[g][which]; if (task) openPicker({ prog: program(), task, kind: 'tasks', field: 'personId' }); return; }
   const mechPick = e.target.closest('[data-mech-pick]');
@@ -3420,6 +3734,8 @@ document.addEventListener('click', (e) => {
     uiInformeMes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     renderAll();
   }
+  else if (a === 's21-back') { navBackOr(() => { uiS21 = uiS21 === 'lista' ? '' : 'lista'; renderAll(); window.scrollTo(0,0); }); }
+  else if (a === 's21-anio') { uiS21Anio = s21Anio() + Number(act.dataset.dir || 0); renderAll(); navPush(); }
   else if (a === 'inf-pdf') informesPDF();
   else if (a === 'inf-png') informesPNG();
   else if (a === 'group-back') { navBackOr(() => { uiGroup = -1; uiInformes = false; uiHistorial = false; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }); }
@@ -3440,6 +3756,19 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('input', (e) => {
+  const s21Inf = e.target.closest && e.target.closest('[data-s21-inf]');
+  if (s21Inf && s21Inf.type !== 'checkbox') {
+    const i = s21Inf.dataset.s21Inf.indexOf(':');
+    const campo = s21Inf.dataset.s21Inf.slice(i + 1);
+    const v = campo === 'n' ? s21Inf.value : (s21Inf.value === '' ? '' : Math.max(0, Math.floor(Number(s21Inf.value) || 0)));
+    informeSetMes(uiS21, s21Inf.dataset.s21Inf.slice(0, i), campo, v);
+    const tot = document.getElementById('s21Total');
+    const pub = state.publishers.find((x) => x.id === uiS21);
+    if (tot && pub) tot.textContent = s21TotalHoras(pub, s21Anio());
+    return;
+  }
+  const s21Dato = e.target.closest && e.target.closest('[data-s21-dato]');
+  if (s21Dato) { s21Datos(uiS21)[s21Dato.dataset.s21Dato] = s21Dato.value; save(); return; }
   const inf = e.target.closest && e.target.closest('[data-inf]');
   if (!inf || inf.type === 'checkbox') return;
   const i = inf.dataset.inf.indexOf(':');
@@ -3450,6 +3779,29 @@ document.addEventListener('input', (e) => {
   if (box) box.innerHTML = informesResumenHTML(groupMembers(uiInformeGrupo || ''));
 });
 document.addEventListener('change', (e) => {
+  const s21InfC = e.target.closest && e.target.closest('[data-s21-inf]');
+  if (s21InfC && s21InfC.type === 'checkbox') {
+    const i = s21InfC.dataset.s21Inf.indexOf(':');
+    informeSetMes(uiS21, s21InfC.dataset.s21Inf.slice(0, i), 'p', s21InfC.checked ? 1 : '');
+    return;
+  }
+  const s21Aux = e.target.closest && e.target.closest('[data-s21-aux]');
+  if (s21Aux) { s21Datos(uiS21).aux[s21Aux.dataset.s21Aux] = s21Aux.checked ? 1 : 0; save(); return; }
+  const s21MarcaEl = e.target.closest && e.target.closest('[data-s21-marca]');
+  if (s21MarcaEl) { s21Datos(uiS21).marcas[s21MarcaEl.dataset.s21Marca] = s21MarcaEl.checked; save(); return; }
+  const s21Ungido = e.target.closest && e.target.closest('[data-s21-ungido]');
+  if (s21Ungido) { s21Datos(uiS21).ungido = s21Ungido.dataset.s21Ungido === 'ungido' ? s21Ungido.checked : !s21Ungido.checked; save(); renderAll(); return; }
+  const s21Sexo = e.target.closest && e.target.closest('[data-s21-sexo]');
+  if (s21Sexo) {
+    const pub = state.publishers.find((x) => x.id === uiS21);
+    if (pub && s21Sexo.checked) {
+      pub.sex = s21Sexo.dataset.s21Sexo;
+      if (pub.category === 'Publicadoras' && pub.sex === 'hombre') pub.category = 'Publicadores';
+      if (pub.category === 'Publicadores' && pub.sex === 'mujer') pub.category = 'Publicadoras';
+      save();
+    }
+    renderAll(); return;
+  }
   const inf = e.target.closest && e.target.closest('[data-inf]');
   if (inf && inf.type === 'checkbox') {
     const i = inf.dataset.inf.indexOf(':');
