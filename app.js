@@ -2946,6 +2946,15 @@ function placeDbAdd(){
 const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }, { id: 'historial', label: 'Historial de informes' }], coordinador: [], sp: [{ id: 'sp-editar', label: 'Editar programa' }, { id: 'sp-auto', label: 'Asignar en automático' }, { id: 'sp-db', label: 'Base de datos' }, { id: 'sp-historial', label: 'Historial de semanas' }, { id: 'sp-temas', label: 'Tema visual del programa' }, { id: 'sp-pdf', label: 'Descargar PDF' }, { id: 'sp-png', label: 'Descargar PNG' }, { id: 'sp-compartir', label: 'Compartir programa' }], vymc: [] };
 const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC' };
 let puntosAbierto = false;
+/* v95: «Deja el programa deslizable» — las tablas del Cartel Excel
+   (entre semana y fin de semana) se deslizan juntas hacia los lados. */
+document.addEventListener('scroll', (e) => {
+  const t = e.target;
+  if (!t || !t.classList || !t.classList.contains('sp-x-scroll')) return;
+  document.querySelectorAll('.sp-x-scroll').forEach((s) => {
+    if (s !== t && Math.abs(s.scrollLeft - t.scrollLeft) > 1) s.scrollLeft = t.scrollLeft;
+  });
+}, true);
 function ensureDots() {
   const bar = document.querySelector('.topbar');
   if (!bar) return null;

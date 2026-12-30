@@ -1519,3 +1519,57 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0}
   .sp-tiempo-circulo{flex-basis:56px;width:56px;height:56px}
   .sp-tiempo-row::before{left:27px}
 }
+
+/* v95 (2026-12-30): foto del teléfono 00:12, v94 no corrigió en su
+   teléfono. Causa comprobada renderizando la app a 390px: el
+   margin-left calculado de .dots-wrap seguía siendo 0px, porque la
+   regla vieja .topbar .gear + .dots-wrap{margin-left:0} (3 clases)
+   gana a .topbar .dots-wrap{margin-left:auto} (2 clases); la regla
+   body.en-inicio de v94 no la anulaba fuera de Inicio. Con la marca
+   oculta y la tuerca oculta, los ⋮ eran el único elemento visible de
+   la barra y quedaban a la izquierda; su ventana (right:0 del botón)
+   abría en x=-224, cortada. Corrección raíz con !important solo
+   fuera de Inicio y ventana fija a la derecha bajo la barra. */
+.topbar{justify-content:flex-end}
+body:not(.en-inicio) .topbar .dots-wrap{margin-left:auto !important}
+body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
+.topbar .dots-menu{position:fixed;top:52px;right:10px;left:auto;
+  width:min(300px,calc(100vw - 20px));max-width:calc(100vw - 20px);
+  max-height:calc(100dvh - 64px);overflow-y:auto;z-index:200}
+/* v95: encabezado SP en una fila: flechas ‹ › a los lados de la fecha
+   (v94 puso flex-wrap:wrap y las flechas se apilaron al centro);
+   título, lugar y fecha centrados sin corte. */
+.sp-head{text-align:center;padding:0 2px}
+.sp-cong{font-size:18px;line-height:1.25;text-align:center;overflow-wrap:break-word}
+.sp-lugar{font-size:12px;line-height:1.35;text-align:center;overflow-wrap:break-word}
+.sp-semana{flex-wrap:nowrap;gap:6px;font-size:13.5px}
+.sp-semana strong{flex:1 1 auto;min-width:0;text-align:center;line-height:1.3;overflow-wrap:break-word}
+.sp-arrow{flex:0 0 auto}
+@media (max-width:380px){
+  .sp-cong{font-size:16.5px}
+  .sp-lugar{font-size:11.5px}
+  .sp-semana{font-size:12.5px;gap:4px}
+  .sp-arrow{width:32px;height:32px}
+}
+
+/* v95 ajuste del usuario (2026-12-30): «Deja el programa deslizable».
+   La tabla Cartel Excel se desliza hacia los lados con columnas
+   cómodas y legibles, no apretada para caber. El encabezado con
+   congregación, lugar, fecha y flechas queda fijo arriba, sin
+   deslizarse y sin corte (está fuera del contenedor deslizable). */
+.sp-x-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sp-x-scroll::-webkit-scrollbar{display:none}
+.sp-x{width:100%;min-width:600px;table-layout:auto;font-size:13.5px}
+.sp-x th{font-size:12px;letter-spacing:0;padding:8px 6px;white-space:nowrap}
+.sp-x td{padding:8px 6px}
+.sp-x th:nth-child(1),.sp-x td:nth-child(1){width:86px}
+.sp-x th:nth-child(2),.sp-x td:nth-child(2){width:76px}
+.sp-x th:nth-child(3),.sp-x td:nth-child(3){width:118px}
+.sp-x th:nth-child(4),.sp-x td:nth-child(4){width:118px}
+.sp-x th:nth-child(5),.sp-x td:nth-child(5){width:118px}
+.sp-x th:nth-child(6),.sp-x td:nth-child(6){width:76px}
+@media (max-width:380px){
+  .sp-x{font-size:13px}
+  .sp-x th{font-size:11.5px;padding:8px 6px}
+  .sp-x td{padding:8px 6px}
+}
