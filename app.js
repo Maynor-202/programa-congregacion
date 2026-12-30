@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v88';
+const VERSION = 'v89';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2184,10 +2184,10 @@ function historialHTML() {
       informesResumenHTML(members, key) + '</div>';
   });
   /* Estilo de su foto (2026-12-29): cabecera esmeralda oscura, línea
-     pequeña, «Grupo N» grande en blanco, verso blanco con cita azul,
+     pequeña «Historial de informes» sin repetir el grupo, «Grupo N» grande en blanco, verso blanco con cita azul,
      ilustración difuminada debajo y tarjeta marfil con borde dorado. */
   return '<div class="hist-foto"><div class="hist-texto">' +
-    '<p class="hist-linea">Historial de informes' + (g ? ' · Grupo ' + g : ' · Sin grupo') + '</p>' +
+    '<p class="hist-linea">Historial de informes</p>' +
     '<h2 class="hist-grupo">' + (g ? 'Grupo ' + g : 'Sin grupo') + '</h2>' +
     '<p class="hist-verso">«Porque Dios no es un Dios de desorden, sino de paz». <span>1 Corintios 14:33</span></p></div>' +
     '<img src="img/historial-jesus.jpg" alt="" aria-hidden="true"></div>' +
