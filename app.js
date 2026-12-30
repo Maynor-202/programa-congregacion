@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v85';
+const VERSION = 'v86';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -1953,6 +1953,13 @@ function publisherRowHTML(p, num) {
 '</div></div>'
       : '');
 }
+/* Estilos del grupo (2026-12-29, fotos que envió): 1 Verde marfil,
+   2 Crema azul, 3 Color vivo (el último, aplicado). Se eligen en la
+   tuerca, reemplazan los estilos anteriores del Resumen y solo aplican
+   a la página de cada grupo; el Resumen lleva el mismo estilo. */
+function grupoEstilo() {
+  return ['1', '2', '3'].indexOf(state.uiGrupoEstilo) >= 0 ? state.uiGrupoEstilo : '3';
+}
 function grupoBloquesHTML(members) {
   const bloques = [
     ['pub', 'Pub.', members.filter((p) => !servicioDe(p))],
@@ -1963,7 +1970,7 @@ function grupoBloquesHTML(members) {
   ];
   return bloques.filter((b, i) => i < 3 || b[2].length).map((b) =>
     '<div class="bloque-cinta bloque-' + b[0] + '"><strong>' + b[1] + '</strong></div>' +
-    '<div class="card bloque-card">' +
+    '<div class="card bloque-card bloque-card-' + b[0] + '">' +
     (b[2].length ? b[2].map((p, i) => publisherRowHTML(p, i + 1)).join('') : '<p class="empty bloque-empty">—</p>') +
     '</div>').join('');
 }
@@ -1975,23 +1982,10 @@ function resumenGrupoHTML(members, titulo) {
     ['Inactivo', members.filter((p) => p.estado === 'inactivo').length, '#64748b'],
     ['Irregular', members.filter((p) => p.estado === 'irregular').length, '#d97706']
   ];
-  const estilo = ['3', '4', '5'].indexOf(state.uiResumenGrupo) >= 0 ? state.uiResumenGrupo : '3';
   const head = '<div class="resumen-head"><strong>Resumen del grupo</strong><span>' + esc(titulo) + '</span></div>';
-  let body = '';
-  if (estilo === '4') {
-    body = '<div class="resumen-pastillas"><div class="resumen-pub"><strong>' + datos[0][1] + '</strong><small>Pub.</small></div>' +
-      '<div class="resumen-pills">' + datos.slice(1).map((d) =>
-        '<span class="resumen-pill"><i style="background:' + d[2] + '"></i>' + d[0] + '<b>' + d[1] + '</b></span>').join('') + '</div></div>';
-  } else if (estilo === '5') {
-    const max = Math.max(datos[0][1], 1);
-    body = datos.map((d, i) =>
-      '<div class="resumen-bar-row"><span>' + d[0] + '</span><span class="resumen-track"><i style="width:' +
-      Math.round(d[1] * 100 / max) + '%;background:' + (i === 0 ? '#2dd4bf' : d[2]) + '"></i></span><b>' + d[1] + '</b></div>').join('');
-  } else {
-    body = datos.map((d) =>
-      '<div class="resumen-row"><i style="background:' + d[2] + '"></i><span>' + d[0] + '</span><span class="resumen-dots"></span><b>' + d[1] + '</b></div>').join('');
-  }
-  return '<div class="resumen-grupo resumen-' + estilo + '">' + head + body + '</div>';
+  const body = datos.map((d) =>
+    '<div class="resumen-row"><i style="background:' + d[2] + '"></i><span>' + d[0] + '</span><span class="resumen-dots"></span><b>' + d[1] + '</b></div>').join('');
+  return '<div class="resumen-grupo resumen-3 grupo-resumen">' + head + body + '</div>';
 }
 function groupPageHTML(g) {
   const members = groupMembers(g || ''); const lead = state.groupLeaders[g] || {};
@@ -2000,7 +1994,7 @@ function groupPageHTML(g) {
   /* Tarjeta alargada (2026-12-29): sin cabecera Programa Congregación/
      Pueblo Nuevo ni botón Secretario; flecha ← y Grupo arriba, imagen de
      las manos abarcando de Grupo a Superintendente/Auxiliar. */
-  return '<div class="grupo-hero' + (g ? '' : ' grupo-hero-sin') + '"><img src="img/grupo-manos.jpg" alt="" aria-hidden="true">' +
+  return '<div class="grupo-estilo grupo-estilo-' + grupoEstilo() + '"><div class="grupo-hero' + (g ? '' : ' grupo-hero-sin') + '"><img src="img/grupo-manos.jpg" alt="" aria-hidden="true">' +
     '<div class="grupo-hero-top"><button type="button" class="grupo-flecha" data-act="group-back" aria-label="Volver">←</button>' +
     '<h2 class="grupo-title grupo-hero-title">' + titulo + '</h2><span id="grupoDotsSlot"></span></div>' +
     (g ? '<div class="grupo-leaders grupo-hero-leaders"><div class="grupo-leader leader-sup"><small>Superintendente</small>' + btn(lead.sup) + '</div>' +
@@ -2027,7 +2021,7 @@ function groupPageHTML(g) {
     '</div></div>' +
     '<div class="db-window-actions"><button type="button" class="db-add-cancel" data-act="db-add-close">Cancelar</button>' +
     '<button type="button" class="db-add-submit" data-act="db-add" data-group="' + (g || '') + '">Agregar</button></div></div></div>'
-      : '');
+      : '') + '</div>';
 }
 
 /* Hoja de informes del grupo (2026-12-29): Pub./Pre. Aux./Pre. Reg. arriba de su cinta pastel, sin cinta blanca; Nombre, Participó, Estudios (y Horas en Aux./Reg.) dentro de la cinta. Solo desde los 3 puntos de cada grupo:
@@ -2556,10 +2550,10 @@ function viewConfig() {
     '<div class="cfg-row"><span class="cfg-sub cfg-sub-inline">Modo</span>' +
     '<button type="button" class="btn btn-small' + ((state.uiMode || 'claro') === 'claro' ? ' btn-primary' : '') + '" data-mode-pick="claro">Claro</button>' +
     '<button type="button" class="btn btn-small' + (state.uiMode === 'oscuro' ? ' btn-primary' : '') + '" data-mode-pick="oscuro">Oscuro</button></div>' +
-    '<div class="cfg-sub">Resumen del grupo</div>' +
-    '<div class="theme-list cfg-grid cfg-grid-3">' + [['3', '3 · Lista fina'], ['4', '4 · Pastillas'], ['5', '5 · Barras']].map((o) =>
-      '<button type="button" class="theme-chip resumen-chip-' + o[0] + (((state.uiResumenGrupo || '3')) === o[0] ? ' active' : '') +
-      '" data-resumen-pick="' + o[0] + '"><span class="theme-swatch"></span>' + o[1] + '</button>').join('') + '</div>' +
+    '<div class="cfg-sub">Estilo del grupo</div>' +
+    '<div class="theme-list cfg-grid cfg-grid-3">' + [['1', '1 · Verde marfil'], ['2', '2 · Crema azul'], ['3', '3 · Color vivo']].map((o) =>
+      '<button type="button" class="theme-chip grupo-estilo-chip-' + o[0] + (grupoEstilo() === o[0] ? ' active' : '') +
+      '" data-grupo-estilo-pick="' + o[0] + '"><span class="theme-swatch"></span>' + o[1] + '</button>').join('') + '</div>' +
     '<div class="cfg-row cfg-font"><span class="cfg-sub cfg-sub-inline">Letra</span>' +
     '<div class="font-slider"><span class="font-a-small">A</span><input id="cfgFont" type="range" min="12" max="24" step="1" value="' + fontNum() + '" aria-label="Tamaño de la letra"><span class="font-a-large">A</span></div></div></div>' +
     '<div class="card"><h3>Copia de seguridad</h3>' +
@@ -3343,8 +3337,8 @@ document.addEventListener('click', (e) => {
   if (themePick) { state.uiTheme = themePick.dataset.themePick; save(); applyTheme(); renderAll(); return; }
   const modePick = e.target.closest('[data-mode-pick]');
   if (modePick) { state.uiMode = modePick.dataset.modePick; save(); applyTheme(); renderAll(); return; }
-  const resumenPick = e.target.closest('[data-resumen-pick]');
-  if (resumenPick) { state.uiResumenGrupo = resumenPick.dataset.resumenPick; save(); renderAll(); return; }
+  const grupoEstiloPick = e.target.closest('[data-grupo-estilo-pick]');
+  if (grupoEstiloPick) { state.uiGrupoEstilo = grupoEstiloPick.dataset.grupoEstiloPick; save(); renderAll(); return; }
   const act = e.target.closest('[data-act]');
   if (!act) return;
   const a = act.dataset.act;
