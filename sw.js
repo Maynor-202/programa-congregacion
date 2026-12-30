@@ -1,4 +1,4 @@
-const CACHE = 'programa-congregacion-v101-s21-secretario';
+const CACHE = 'programa-congregacion-v102-s21-todos';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'img/sesion-secretario.jpg', 'img/sesion-secretario-dentro.jpg', 'img/sesion-coordinador.jpg', 'img/sesion-coordinador-dentro.jpg', 'img/sesion-sp.jpg', 'img/sesion-sp-dentro.jpg', 'img/sesion-vymc.jpg', 'img/sesion-vymc-dentro.jpg', 'img/historial-jesus.jpg', 'img/informes-predican.jpg', 'img/grupo-manos.jpg'];
 
 self.addEventListener('install', (e) => {

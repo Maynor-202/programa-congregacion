@@ -2324,6 +2324,10 @@ function s21ListaHTML() {
     '<div class="inf-res-row"><strong>Participaron</strong><span><b>' + r.participaron + '</b></span></div>' +
     '<div class="inf-res-row"><strong>Cursos bíblicos</strong><span><b>' + r.cursos + '</b></span></div>' +
     '<div class="inf-res-row"><strong>Horas</strong><span><b>' + r.horas + '</b></span></div></div>' +
+    '<div class="s21-todos"><div class="s21-anio s21-anio-lista"><button type="button" class="inf-mes-btn" data-act="s21-anio" data-dir="-1" aria-label="Año de servicio anterior">‹</button>' +
+    '<strong>Año de servicio ' + s21Anio() + '–' + (s21Anio() + 1) + '</strong>' +
+    '<button type="button" class="inf-mes-btn" data-act="s21-anio" data-dir="1" aria-label="Año de servicio siguiente">›</button></div>' +
+    '<button type="button" class="btn btn-primary s21-todos-btn" id="s21TodosBtn" data-act="s21-todos-pdf">Descargar todos los S-21 (PDF)</button></div>' +
     '<input id="s21Search" type="search" placeholder="Buscar por nombre" value="' + esc(s21Query) + '" aria-label="Buscar por nombre">' +
     '<div class="card s21-list">' + (filas || '<p class="empty">—</p>') + '</div>';
 }
@@ -2381,42 +2385,51 @@ function s21FechaCanvas(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
   return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || '');
 }
-function s21Canvas() {
-  const pub = state.publishers.find((p) => p.id === uiS21);
-  const canvas = document.createElement('canvas');
-  canvas.width = 1240; canvas.height = 1560;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+function s21Draw(ctx, pub, anio, oy, compact) {
+  /* Dibuja un S-21 como el original en (0, oy). compact=true es la
+     mitad de hoja del S-21_s-Mlt oficial (dos por hoja); si no, la
+     hoja completa de un solo S-21. */
+  const M = compact
+    ? { title: 34, titleY: 44, field: 25, nombreY: 88, nacY: 126, bauY: 164, nombreX: 178, nacX: 368, bauX: 348,
+        check1: 790, check2: 1010, check3: 790, check4: 1052, box: 20, marca: 21, marcasY: 202, msY: 234,
+        tableY: 256, headH: 86, rowH: 36, head: 19, headY: 32, headLH: 20, horasY: 28, sub: 16, subY: 46, subLH: 16,
+        notasY: 50, mes: 23, mesY: 25, casilla: 22, num: 23, nota: 20, total: 25, pie: 848 }
+    : { title: 42, titleY: 84, field: 32, nombreY: 160, nacY: 218, bauY: 276, nombreX: 210, nacX: 430, bauX: 400,
+        check1: 800, check2: 1030, check3: 800, check4: 1080, box: 26, marca: 26, marcasY: 340, msY: 392,
+        tableY: 440, headH: 142, rowH: 62, head: 23, headY: 54, headLH: 29, horasY: 38, sub: 21, subY: 68, subLH: 23,
+        notasY: 76, mes: 30, mesY: 42, casilla: 30, num: 30, nota: 26, total: 32, pie: 1510 };
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, oy, 1240, compact ? 877 : 1560);
   ctx.fillStyle = '#000000'; ctx.strokeStyle = '#000000';
   const font = (px, bold) => { ctx.font = (bold ? 'bold ' : '') + px + 'px Arial, sans-serif'; };
   const check = (x, y, label, on, px) => {
-    ctx.lineWidth = 2; ctx.strokeRect(x, y - 22, 26, 26);
-    if (on) { font(26, true); ctx.textAlign = 'center'; ctx.fillText('✓', x + 13, y + 2); ctx.textAlign = 'left'; }
-    font(px || 30, true); ctx.fillText(label, x + 38, y);
-    return x + 38 + ctx.measureText(label).width;
+    ctx.lineWidth = 2; ctx.strokeRect(x, oy + y - M.box + 4, M.box, M.box);
+    if (on) { font(M.box, true); ctx.textAlign = 'center'; ctx.fillText('✓', x + M.box / 2, oy + y + 2); ctx.textAlign = 'left'; }
+    font(px || M.field - 2, true); ctx.fillText(label, x + M.box + 12, oy + y);
+    return x + M.box + 12 + ctx.measureText(label).width;
   };
-  if (!pub) return canvas;
+  if (!pub) return;
   const d = s21Datos(pub.id);
-  const anio = s21Anio();
-  ctx.textAlign = 'center'; font(42, true);
-  ctx.fillText('REGISTRO DE PUBLICADOR DE LA CONGREGACIÓN', 620, 84);
+  ctx.textAlign = 'center'; font(M.title, true);
+  ctx.fillText('REGISTRO DE PUBLICADOR DE LA CONGREGACIÓN', 620, oy + M.titleY);
   ctx.textAlign = 'left';
-  font(32, true); ctx.fillText('Nombre:', 50, 160);
-  font(32, false); ctx.fillText(pub.name, 210, 160);
-  font(32, true); ctx.fillText('Fecha de nacimiento:', 50, 218);
-  font(32, false); ctx.fillText(s21FechaCanvas(d.nacimiento), 430, 218);
-  font(32, true); ctx.fillText('Fecha de bautismo:', 50, 276);
-  font(32, false); ctx.fillText(s21FechaCanvas(d.bautismo), 400, 276);
-  check(800, 218, 'Hombre', pub.sex === 'hombre');
-  check(1030, 218, 'Mujer', pub.sex === 'mujer');
-  check(800, 276, 'Otras ovejas', !d.ungido);
-  check(1080, 276, 'Ungido', !!d.ungido);
+  font(M.field, true); ctx.fillText('Nombre:', 50, oy + M.nombreY);
+  let nombrePx = M.field; font(nombrePx, false);
+  while (nombrePx > 16 && ctx.measureText(pub.name).width > 770 - M.nombreX) { nombrePx -= 2; font(nombrePx, false); }
+  ctx.fillText(pub.name, M.nombreX, oy + M.nombreY);
+  font(M.field, true); ctx.fillText('Fecha de nacimiento:', 50, oy + M.nacY);
+  font(M.field, false); ctx.fillText(s21FechaCanvas(d.nacimiento), M.nacX, oy + M.nacY);
+  font(M.field, true); ctx.fillText('Fecha de bautismo:', 50, oy + M.bauY);
+  font(M.field, false); ctx.fillText(s21FechaCanvas(d.bautismo), M.bauX, oy + M.bauY);
+  check(M.check1, M.nacY, 'Hombre', pub.sex === 'hombre');
+  check(M.check2, M.nacY, 'Mujer', pub.sex === 'mujer');
+  check(M.check3, M.bauY, 'Otras ovejas', !d.ungido);
+  check(M.check4, M.bauY, 'Ungido', !!d.ungido);
   let x = 50;
-  x = check(x, 340, 'Anciano', s21Marca(pub, 'anciano'), 26) + 22;
-  x = check(x, 340, 'Siervo ministerial', s21Marca(pub, 'siervo'), 26) + 22;
-  x = check(x, 340, 'Precursor regular', s21Marca(pub, 'pre-reg'), 26) + 22;
-  x = check(x, 340, 'Precursor especial', s21Marca(pub, 'pre-esp'), 26) + 22;
-  check(50, 392, 'Misionero que sirve en el campo', s21Marca(pub, 'ms'), 26);
+  x = check(x, M.marcasY, 'Anciano', s21Marca(pub, 'anciano'), M.marca) + 22;
+  x = check(x, M.marcasY, 'Siervo ministerial', s21Marca(pub, 'siervo'), M.marca) + 22;
+  x = check(x, M.marcasY, 'Precursor regular', s21Marca(pub, 'pre-reg'), M.marca) + 22;
+  x = check(x, M.marcasY, 'Precursor especial', s21Marca(pub, 'pre-esp'), M.marca) + 22;
+  check(50, M.msY, 'Misionero que sirve en el campo', s21Marca(pub, 'ms'), M.marca);
   const cols = [50, 245, 415, 550, 710, 900, 1190];
   const heads = ['Año de servicio', 'Participación en el ministerio', 'Cursos bíblicos', 'Precursor auxiliar', 'Horas', 'Notas'];
   const wrap = (txt, cx, y, maxW, px, bold, lh) => {
@@ -2428,56 +2441,127 @@ function s21Canvas() {
     });
     if (line) lines.push(line);
     ctx.textAlign = 'center';
-    lines.forEach((l, i) => ctx.fillText(l, cx, y + i * lh));
+    lines.forEach((l, i) => ctx.fillText(l, cx, oy + y + i * lh));
     ctx.textAlign = 'left';
     return lines.length;
   };
-  let y = 440;
-  ctx.lineWidth = 3; ctx.strokeRect(50, y, 1140, 142);
+  let y = M.tableY;
+  ctx.lineWidth = 3; ctx.strokeRect(50, oy + y, 1140, M.headH);
   ctx.lineWidth = 1.5;
-  cols.slice(1, -1).forEach((cx) => { ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + 142); ctx.stroke(); });
+  cols.slice(1, -1).forEach((cx) => { ctx.beginPath(); ctx.moveTo(cx, oy + y); ctx.lineTo(cx, oy + y + M.headH); ctx.stroke(); });
   heads.forEach((h, i) => {
     const cx = (cols[i] + cols[i + 1]) / 2;
     if (i === 4) {
-      font(30, true); ctx.textAlign = 'center'; ctx.fillText('Horas', cx, y + 38); ctx.textAlign = 'left';
-      wrap('(Si es precursor o misionero que sirve en el campo)', cx, y + 68, cols[i + 1] - cols[i] - 14, 21, false, 23);
+      font(M.head + 7, true); ctx.textAlign = 'center'; ctx.fillText('Horas', cx, oy + y + M.horasY); ctx.textAlign = 'left';
+      wrap('(Si es precursor o misionero que sirve en el campo)', cx, y + M.subY, cols[i + 1] - cols[i] - 14, M.sub, false, M.subLH);
     } else if (i === 5) {
-      font(30, true); ctx.textAlign = 'center'; ctx.fillText(h, cx, y + 76); ctx.textAlign = 'left';
-    } else wrap(h, cx, y + 54, cols[i + 1] - cols[i] - 14, 23, true, 29);
+      font(M.head + 7, true); ctx.textAlign = 'center'; ctx.fillText(h, cx, oy + y + M.notasY); ctx.textAlign = 'left';
+    } else wrap(h, cx, y + M.headY, cols[i + 1] - cols[i] - 14, M.head, true, M.headLH);
   });
-  y += 142;
-  const rowH = 62;
+  y += M.headH;
   s21Filas(pub, anio).forEach((f) => {
-    ctx.lineWidth = 1.5; ctx.strokeRect(50, y, 1140, rowH);
-    cols.slice(1, -1).forEach((cx) => { ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, y + rowH); ctx.stroke(); });
-    font(30, false); ctx.fillText(f.nombre, 62, y + 42);
+    ctx.lineWidth = 1.5; ctx.strokeRect(50, oy + y, 1140, M.rowH);
+    cols.slice(1, -1).forEach((cx) => { ctx.beginPath(); ctx.moveTo(cx, oy + y); ctx.lineTo(cx, oy + y + M.rowH); ctx.stroke(); });
+    font(M.mes, false); ctx.fillText(f.nombre, 62, oy + y + M.mesY);
     const casilla = (i, on) => {
       const cx = (cols[i] + cols[i + 1]) / 2;
-      ctx.lineWidth = 2; ctx.strokeRect(cx - 15, y + 16, 30, 30);
-      if (on) { font(30, true); ctx.textAlign = 'center'; ctx.fillText('✓', cx, y + 42); ctx.textAlign = 'left'; }
+      ctx.lineWidth = 2; ctx.strokeRect(cx - M.casilla / 2, oy + y + (M.rowH - M.casilla) / 2, M.casilla, M.casilla);
+      if (on) { font(M.casilla, true); ctx.textAlign = 'center'; ctx.fillText('✓', cx, oy + y + M.mesY); ctx.textAlign = 'left'; }
     };
     casilla(1, f.p);
     casilla(3, f.aux);
-    font(30, false); ctx.textAlign = 'center';
-    if (f.e !== '') ctx.fillText(String(f.e), (cols[2] + cols[3]) / 2, y + 42);
-    if (f.h !== '') ctx.fillText(String(f.h), (cols[4] + cols[5]) / 2, y + 42);
+    font(M.num, false); ctx.textAlign = 'center';
+    if (f.e !== '') ctx.fillText(String(f.e), (cols[2] + cols[3]) / 2, oy + y + M.mesY);
+    if (f.h !== '') ctx.fillText(String(f.h), (cols[4] + cols[5]) / 2, oy + y + M.mesY);
     ctx.textAlign = 'left';
     if (f.n) {
-      font(26, false);
+      font(M.nota, false);
       let nota = f.n;
       while (nota && ctx.measureText(nota).width > cols[6] - cols[5] - 20) nota = nota.slice(0, -1);
-      ctx.fillText(nota, cols[5] + 12, y + 42);
+      ctx.fillText(nota, cols[5] + 12, oy + y + M.mesY);
     }
-    y += rowH;
+    y += M.rowH;
   });
-  font(32, true); ctx.textAlign = 'right'; ctx.fillText('Total', cols[4] - 16, y + 44); ctx.textAlign = 'left';
-  ctx.lineWidth = 2.5; ctx.strokeRect(cols[4], y, cols[6] - cols[4], rowH);
-  ctx.beginPath(); ctx.moveTo(cols[5], y); ctx.lineTo(cols[5], y + rowH); ctx.stroke();
-  font(32, true); ctx.textAlign = 'center';
-  ctx.fillText(String(s21TotalHoras(pub, anio)), (cols[4] + cols[5]) / 2, y + 44);
+  font(M.total, true); ctx.textAlign = 'right'; ctx.fillText('Total', cols[4] - 16, oy + y + M.mesY + 2); ctx.textAlign = 'left';
+  ctx.lineWidth = 2.5; ctx.strokeRect(cols[4], oy + y, cols[6] - cols[4], M.rowH);
+  ctx.beginPath(); ctx.moveTo(cols[5], oy + y); ctx.lineTo(cols[5], oy + y + M.rowH); ctx.stroke();
+  font(M.total, true); ctx.textAlign = 'center';
+  ctx.fillText(String(s21TotalHoras(pub, anio)), (cols[4] + cols[5]) / 2, oy + y + M.mesY + 2);
   ctx.textAlign = 'left';
-  font(24, false); ctx.fillText('S-21-S  11/23', 50, canvas.height - 50);
+  font(compact ? 20 : 24, false); ctx.fillText('S-21-S  11/23', 50, oy + M.pie);
+}
+function s21Canvas() {
+  const pub = state.publishers.find((p) => p.id === uiS21);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1240; canvas.height = 1560;
+  s21Draw(canvas.getContext('2d'), pub, s21Anio(), 0, false);
   return canvas;
+}
+let s21Generando = false;
+async function s21TodosPDF() {
+  /* Todos los S-21 en un solo PDF, dos por hoja como el S-21_s-Mlt
+     oficial, descarga directa. Un solo canvas reutilizado por página
+     y una pausa entre páginas para no trabar el teléfono. */
+  if (s21Generando) return;
+  const lista = state.publishers.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  if (!lista.length) return;
+  s21Generando = true;
+  const btn = document.getElementById('s21TodosBtn');
+  const btnTxt = btn ? btn.textContent : '';
+  const anio = s21Anio();
+  const paginas = Math.ceil(lista.length / 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1240; canvas.height = 1754; /* A4 */
+  const ctx = canvas.getContext('2d');
+  const imagenes = [];
+  try {
+    for (let pg = 0; pg < paginas; pg++) {
+      if (btn) { btn.disabled = true; btn.textContent = 'Generando… ' + (pg + 1) + ' de ' + paginas; }
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      s21Draw(ctx, lista[pg * 2], anio, 0, true);
+      if (lista[pg * 2 + 1]) s21Draw(ctx, lista[pg * 2 + 1], anio, 877, true);
+      /* Línea de recorte a la mitad, como el S-21_s-Mlt oficial. */
+      ctx.strokeStyle = '#888888'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(24, 877); ctx.lineTo(1216, 877); ctx.stroke();
+      ctx.setLineDash([]);
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.88));
+      imagenes.push(new Uint8Array(await blob.arrayBuffer()));
+      await new Promise((res) => setTimeout(res, 0));
+    }
+    const enc = new TextEncoder();
+    const chunks = []; let len = 0; const offsets = [];
+    const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+    const obj = (n, body) => { offsets[n] = len; push(n + ' 0 obj\n'); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
+    const kids = imagenes.map((_, i) => (3 + i * 3) + ' 0 R').join(' ');
+    push('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [' + kids + '] /Count ' + paginas + ' >>');
+    imagenes.forEach((bytes, i) => {
+      const pageN = 3 + i * 3, contN = pageN + 1, imgN = pageN + 2;
+      obj(pageN, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ' + imgN + ' 0 R >> >> /Contents ' + contN + ' 0 R >>');
+      const stream = 'q 595 0 0 842 0 0 cm /Im0 Do Q';
+      obj(contN, '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+      obj(imgN, () => {
+        push('<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height +
+          ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bytes.length + ' >>\nstream\n');
+        push(bytes); push('\nendstream');
+      });
+    });
+    const total = 2 + paginas * 3;
+    const xrefAt = len;
+    push('xref\n0 ' + (total + 1) + '\n0000000000 65535 f \n');
+    for (let n = 1; n <= total; n++) push(String(offsets[n]).padStart(10, '0') + ' 00000 n \n');
+    push('trailer\n<< /Size ' + (total + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type: 'application/pdf' }));
+    a.download = 's21-todos-' + anio + '.pdf';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } finally {
+    s21Generando = false;
+    if (btn) { btn.disabled = false; btn.textContent = btnTxt; }
+  }
 }
 function s21Archivo(ext) {
   const pub = state.publishers.find((p) => p.id === uiS21);
@@ -3289,7 +3373,9 @@ function renderDots() {
         ] : enGrupo ? [
           { id: 'informes', label: 'Informes' },
           { id: 'historial', label: 'Historial' }
-        ] : uiS21 ? [] : [
+        ] : uiS21 ? [
+          { id: 's21-todos-pdf', label: 'Descargar todos los S-21 (PDF)' }
+        ] : [
           { id: 's21', label: 'Registro de publicadores (S-21)' }
         ])
       : (FUNCIONES_PUNTOS[uiTab] || []);
@@ -3612,6 +3698,7 @@ document.addEventListener('click', (e) => {
     } else if (puntosFn.dataset.puntosFn === 's21-pdf') { renderDots(); s21PDF(); }
     else if (puntosFn.dataset.puntosFn === 's21-png') { renderDots(); s21PNG(); }
     else if (puntosFn.dataset.puntosFn === 's21-compartir') { renderDots(); s21Compartir(); }
+    else if (puntosFn.dataset.puntosFn === 's21-todos-pdf') { renderDots(); s21TodosPDF(); }
     else if (puntosFn.dataset.puntosFn.indexOf('sp-') === 0 && uiTab === 'sp') { renderDots(); spMenuFn(puntosFn.dataset.puntosFn); }
     else renderDots();
     return;
@@ -3736,6 +3823,7 @@ document.addEventListener('click', (e) => {
   }
   else if (a === 's21-back') { navBackOr(() => { uiS21 = uiS21 === 'lista' ? '' : 'lista'; renderAll(); window.scrollTo(0,0); }); }
   else if (a === 's21-anio') { uiS21Anio = s21Anio() + Number(act.dataset.dir || 0); renderAll(); navPush(); }
+  else if (a === 's21-todos-pdf') { s21TodosPDF(); }
   else if (a === 'inf-pdf') informesPDF();
   else if (a === 'inf-png') informesPNG();
   else if (a === 'group-back') { navBackOr(() => { uiGroup = -1; uiInformes = false; uiHistorial = false; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }); }
