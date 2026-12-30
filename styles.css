@@ -1600,3 +1600,13 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
    SÁBADO/GRUPOS y DOMINGO: azul oscuro; entre semana salmón. */
 .sp-x-finde th{background:#cfe3f5;border-color:#a9c6e2}
 .sp-x-finde th.sp-x-diahead{background:#1f4e79;color:#fff}
+
+/* v99 SP agrupado por día */
+.sp-card-sub{padding:8px 0 4px}
+.sp-card-sub + .sp-card-sub{border-top:1px solid #e3e8ef;margin-top:6px;padding-top:12px}
+.sp-card-grupos{font-weight:700;color:#444;margin-right:auto}
+.sp-card-datos{margin-top:6px;font-size:14px;line-height:1.5;overflow-wrap:break-word}
+.sp-card .sp-chip{flex:0 0 auto;white-space:nowrap}
+.sp-sub-fila{padding:6px 0 4px}
+.sp-sub-fila + .sp-sub-fila{border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:10px}
+.sp-cuaderno .sp-sub-fila + .sp-sub-fila{border-top-color:rgba(160,130,70,.35)}
