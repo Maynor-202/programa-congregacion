@@ -10,7 +10,7 @@ html[data-mode="oscuro"][data-theme="crema"]{--bg:#15211e;--card:#1e2c28;--line:
 html[data-mode="oscuro"][data-theme="blanco"]{--bg:#141a21;--card:#1e2630;--line:#33404e}
 html[data-mode="oscuro"][data-theme="noche"]{--bg:#14172a;--card:#1f2340;--line:#353b63}
 *{box-sizing:border-box}
-html,body{overflow-x:hidden}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:86px}
+html,body{overflow-x:hidden;overscroll-behavior-x:none} /* v87: deslizar de lado no arrastra la página; el regreso lo maneja el historial */body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:86px}
 .topbar{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;
   background:var(--header);color:var(--header-ink);padding:10px 14px;border-bottom:3px solid var(--accent2)}
 .brand{display:flex;gap:10px;align-items:center}.brand img{border-radius:9px}

@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v86';
+const VERSION = 'v87';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -1687,6 +1687,54 @@ let uiInformeMes = '';
 let uiTab = 'inicio';
 let uiMonthKey = state.uiMonth || '';
 let dbQuery = '';
+
+/* v87 deslizar para volver (2026-12-29): la app no registraba historial,
+   así que el gesto de deslizar desde el borde (atrás del teléfono) salía
+   de la aplicación en vez de regresar a Secretario. Cada pantalla interna
+   (pestaña, grupo, informes, historial, libro, capítulo, configuración)
+   guarda su estado en el historial; deslizar o el botón atrás regresa a
+   la pantalla anterior dentro de la app, y solo al llegar a Inicio el
+   gesto sale, como en cualquier app. */
+function navSnapshot() {
+  return { pcNav: 1, tab: uiTab, group: uiGroup, informes: uiInformes, historial: uiHistorial,
+    informeGrupo: uiInformeGrupo, informeMes: uiInformeMes, libro: uiLibro, libroCap: uiLibroCap };
+}
+function navSame(a, b) {
+  return a && b && a.tab === b.tab && a.group === b.group && a.informes === b.informes &&
+    a.historial === b.historial && a.informeGrupo === b.informeGrupo && a.informeMes === b.informeMes &&
+    a.libro === b.libro && a.libroCap === b.libroCap;
+}
+function navPush() {
+  try {
+    const snap = navSnapshot();
+    const cur = history.state;
+    if (cur && cur.pcNav && navSame(cur, snap)) return;
+    snap.depth = (cur && cur.pcNav ? (cur.depth || 0) : 0) + 1;
+    history.pushState(snap, '');
+  } catch (err) { /* sin historial, la app sigue igual */ }
+}
+function navBackOr(fallback) {
+  try {
+    const cur = history.state;
+    if (cur && cur.pcNav && (cur.depth || 0) > 0) { history.back(); return; }
+  } catch (err) { /* sigue con el regreso directo */ }
+  fallback();
+}
+function navInit() {
+  try {
+    const snap = navSnapshot(); snap.depth = 0;
+    history.replaceState(snap, '');
+    window.addEventListener('popstate', (e) => {
+      const st = e.state;
+      if (!st || !st.pcNav) return;
+      uiTab = st.tab; uiGroup = st.group; uiInformes = st.informes; uiHistorial = st.historial;
+      uiInformeGrupo = st.informeGrupo; uiInformeMes = st.informeMes;
+      uiLibro = st.libro; uiLibroCap = st.libroCap;
+      dbEditId = ''; dbEditPos = null; dbAddOpen = false; dbAddPos = null; puntosAbierto = false;
+      renderAll(); window.scrollTo(0, 0);
+    });
+  } catch (err) { /* sin historial, la app sigue igual */ }
+}
 function congName() { return state.congregation || (program() && program().congregation) || 'Pueblo Nuevo'; }
 function startTime() { return (state.viewOpts && state.viewOpts.start) || '19:30'; }
 function setGuideStatus(message, kind) {
@@ -3235,7 +3283,7 @@ document.addEventListener('click', (e) => {
       uiInformeGrupo = uiGroup;
       uiInformes = puntosFn.dataset.puntosFn === 'informes';
       uiHistorial = puntosFn.dataset.puntosFn === 'historial';
-      renderAll(); window.scrollTo(0, 0);
+      renderAll(); window.scrollTo(0, 0); navPush();
     } else renderDots();
     return;
   }
@@ -3243,20 +3291,20 @@ document.addEventListener('click', (e) => {
   if (histBtn) {
     const hp = histBtn.dataset.hist.split(':');
     uiInformeMes = hp[0]; uiInformes = true; /* uiInformeGrupo queda: es el grupo abierto */
-    renderAll(); window.scrollTo(0, 0); return;
+    renderAll(); window.scrollTo(0, 0); navPush(); return;
   }
   const infGrupo = e.target.closest('[data-inf-grupo]');
   if (infGrupo) { uiInformeGrupo = Number(infGrupo.dataset.infGrupo); renderAll(); return; }
   if (puntosAbierto && !e.target.closest('#dotsMenu')) { puntosAbierto = false; renderDots(); }
   const nav = e.target.closest('.bottom-nav button[data-tab]');
-  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
+  if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
-  if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('[data-libro-back]')) { uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
+  if (e.target.closest('[data-libro-back]')) { navBackOr(() => { uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); }); return; }
   const capBtn = e.target.closest('[data-libro-cap]');
-  if (capBtn) { uiLibroCap = Number(capBtn.dataset.libroCap); closeBibleFloat(); renderAll(); window.scrollTo({top:0,behavior:'smooth'}); const ac=document.querySelector('.libro-chip.active'); if(ac)ac.scrollIntoView({inline:'center',block:'nearest'}); return; }
-  if (e.target.closest('[data-libro-index]')) { uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); return; }
+  if (capBtn) { uiLibroCap = Number(capBtn.dataset.libroCap); closeBibleFloat(); renderAll(); navPush(); window.scrollTo({top:0,behavior:'smooth'}); const ac=document.querySelector('.libro-chip.active'); if(ac)ac.scrollIntoView({inline:'center',block:'nearest'}); return; }
+  if (e.target.closest('[data-libro-index]')) { uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   const parBtn = e.target.closest('[data-libro-par]');
   if (parBtn) { document.querySelectorAll('[data-libro-par]').forEach(b=>b.classList.toggle('active',b===parBtn)); parBtn.scrollIntoView({inline:'center',block:'nearest'}); const t = document.getElementById('libro-p-' + parBtn.dataset.libroPar); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('libro-par-flash'); setTimeout(()=>t.classList.remove('libro-par-flash'),1600);} return; }
   const catBtn = e.target.closest('[data-db-catbtn]');
@@ -3292,7 +3340,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   const groupOpen = e.target.closest('[data-group-open]');
-  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); uiInformes = false; uiHistorial = false; renderAll(); window.scrollTo(0,0); return; }
+  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); uiInformes = false; uiHistorial = false; renderAll(); window.scrollTo(0,0); navPush(); return; }
   const groupLeader = e.target.closest('[data-group-leader]');
   if (groupLeader) { const [g, which] = groupLeader.dataset.groupLeader.split(':'); const task = state.groupLeaders[g] && state.groupLeaders[g][which]; if (task) openPicker({ prog: program(), task, kind: 'tasks', field: 'personId' }); return; }
   const mechPick = e.target.closest('[data-mech-pick]');
@@ -3345,10 +3393,10 @@ document.addEventListener('click', (e) => {
   if (a === 'auto-month') autoAssignGuideMonths([currentMonthInfo()], currentMonthInfo().label, act.dataset.scope).then(renderAll);
   else if (a === 'print-month') pdfMonth(act.dataset.scope);
   else if (a === 'png-month') pngMonth(act.dataset.scope);
-  else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); }
+  else if (a === 'open-db') { uiTab = 'secretario'; renderAll(); window.scrollTo(0, 0); navPush(); }
   else if (a === 'auto-sp') autoAssignSP();
-  else if (a === 'informes-back') { uiInformes = false; renderAll(); window.scrollTo(0,0); }
-  else if (a === 'historial-back') { uiHistorial = false; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'informes-back') { navBackOr(() => { uiInformes = false; renderAll(); window.scrollTo(0,0); }); }
+  else if (a === 'historial-back') { navBackOr(() => { uiHistorial = false; renderAll(); window.scrollTo(0,0); }); }
   else if (a === 'inf-mes') {
     const m = /^(\d{4})-(\d{2})$/.exec(informeMesKey());
     const d = new Date(+m[1], +m[2] - 1 + Number(act.dataset.dir || 0), 15, 12);
@@ -3357,7 +3405,7 @@ document.addEventListener('click', (e) => {
   }
   else if (a === 'inf-pdf') informesPDF();
   else if (a === 'inf-png') informesPNG();
-  else if (a === 'group-back') { uiGroup = -1; uiInformes = false; uiHistorial = false; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'group-back') { navBackOr(() => { uiGroup = -1; uiInformes = false; uiHistorial = false; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }); }
   else if (a === 'db-add-open') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = true; dbAddPos = null; dbEditId=''; dbEditPos=null; renderAll(); }
   else if (a === 'db-add-close') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = false; dbAddPos = null; renderAll(); }
   else if (a === 'backup') exportBackup();
@@ -3455,6 +3503,7 @@ function repairCleanedSlots() {
 if (typeof document !== 'undefined' && document.getElementById('view')) {
   repairCleanedSlots();
   applyTheme();
+  navInit();
   renderAll();
   openMonth(uiMonthKey || guideMonthKey(new Date()));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
