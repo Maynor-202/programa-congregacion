@@ -958,10 +958,10 @@ html[data-mode="oscuro"] .grupo-title{color:var(--ink)}
 .grupo-leader{min-width:0}
 .grupo-leader small{display:block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
 .grupo-leader .name-btn{text-align:left;font-size:15.5px;padding:1px 0}
-/* Superintendente/Auxiliar de color (2026-12-29): esmeralda y azul, grupo e informes */
-.grupo-leader.leader-sup small{color:#147a5c}
+/* Superintendente/Auxiliar de color (2026-12-29): ambos azul, grupo e informes */
+.grupo-leader.leader-sup small{color:#3565a8}
 .grupo-leader.leader-aux small{color:#3565a8}
-html[data-mode="oscuro"] .grupo-leader.leader-sup small{color:#4cc38a}
+html[data-mode="oscuro"] .grupo-leader.leader-sup small{color:#7aa7e0}
 html[data-mode="oscuro"] .grupo-leader.leader-aux small{color:#7aa7e0}
 .card.grupo-pubs{padding:12px 14px;margin:0}
 .card.grupo-pubs h3{margin:0 0 4px;font-size:16.5px}

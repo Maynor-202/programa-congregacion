@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v83';
+const VERSION = 'v84';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2238,7 +2238,7 @@ async function informesCanvas() {
   ctx.fillText(informeMesLabel(), W - M, 66); ctx.textAlign = 'left';
   ctx.fillStyle = '#5a665e'; ctx.font = 'bold 28px sans-serif';
   ctx.fillText(congName(), M, 112);
-  ctx.font = 'bold 25px sans-serif'; ctx.fillStyle = '#147a5c';
+  ctx.font = 'bold 25px sans-serif'; ctx.fillStyle = '#3565a8';
   ctx.fillText('Superintendente: ', M, 158);
   const supW = ctx.measureText('Superintendente: ').width;
   ctx.font = '25px sans-serif'; ctx.fillStyle = '#24302a';
