@@ -3648,19 +3648,24 @@ function spHeadHTML(key) {
 function spExcelHTML(w) {
   const tabla = (titulo, sec, rows, finde) => {
     let h = '<div class="sp-x-band">' + titulo + '</div><div class="sp-x-scroll"><table class="sp-x">';
-    h += '<thead><tr><th>' + (finde ? 'GRUPOS' : 'DÍA') + '</th><th>HORA</th><th>TERRITORIO</th><th>SALIDA</th><th>CAPITÁN</th><th>AUXILIAR</th></tr></thead><tbody>';
-    let diaAnt = '';
+    h += '<thead><tr><th class="sp-c1">' + (finde ? 'GRUPOS' : 'DÍA') + '</th><th class="sp-c2">HORA</th><th class="sp-c3">TERRITORIO</th><th class="sp-c4">SALIDA</th><th class="sp-c5">CAPITÁN</th><th class="sp-c6">AUXILIAR</th></tr></thead><tbody>';
+    /* Celda del día UNIDA como el Excel: Miércoles/Jueves abarcan
+       sus filas de mañana y tarde con rowspan, texto centrado. */
     rows.forEach((r, i) => {
       const tarde = /5:00\s*P/i.test(r.hora);
       const diaTxt = finde ? (r.grupos || r.dia) : r.dia;
-      const diaShow = (!finde && diaTxt === diaAnt) ? '' : diaTxt;
-      diaAnt = diaTxt;
-      h += '<tr><td class="sp-x-dia">' + esc(diaShow) + '</td>' +
-        '<td class="' + (tarde ? 'sp-x-tarde' : '') + '">' + esc(r.hora) + '</td>' +
-        '<td class="sp-x-terr">' + esc(r.territorio) + '</td>' +
-        '<td class="' + (tarde ? 'sp-x-tarde' : '') + '">' + esc(r.salida) + '</td>' +
-        '<td class="sp-x-cap">' + spCapHTML(w, r, sec, i) + '</td>' +
-        '<td>' + spAuxHTML(r, sec, i) + '</td></tr>';
+      let diaCell = '';
+      if (finde || i === 0 || rows[i - 1].dia !== r.dia) {
+        let span = 1;
+        if (!finde) while (i + span < rows.length && rows[i + span].dia === r.dia) span++;
+        diaCell = '<td class="sp-x-dia sp-c1"' + (span > 1 ? ' rowspan="' + span + '"' : '') + '>' + esc(diaTxt) + '</td>';
+      }
+      h += '<tr>' + diaCell +
+        '<td class="sp-c2' + (tarde ? ' sp-x-tarde' : '') + '">' + esc(r.hora) + '</td>' +
+        '<td class="sp-x-terr sp-c3">' + esc(r.territorio) + '</td>' +
+        '<td class="sp-c4' + (tarde ? ' sp-x-tarde' : '') + '">' + esc(r.salida) + '</td>' +
+        '<td class="sp-x-cap sp-c5">' + spCapHTML(w, r, sec, i) + '</td>' +
+        '<td class="sp-c6">' + spAuxHTML(r, sec, i) + '</td></tr>';
     });
     return h + '</tbody></table></div>';
   };
@@ -3669,8 +3674,8 @@ function spExcelHTML(w) {
   ['Sábado', 'Domingo'].forEach((dia) => {
     const rows = w.finde.map((r, i) => ({ r, i })).filter((x) => x.r.dia === dia);
     if (!rows.length) return;
-    finde += '<div class="sp-x-scroll"><table class="sp-x"><thead><tr><th class="sp-x-diahead">' + dia.toUpperCase() + (dia === 'Sábado' ? '<br>GRUPOS' : '') + '</th><th>HORA</th><th>TERRITORIO</th><th>SALIDA</th><th>CAPITÁN</th><th>AUXILIAR</th></tr></thead><tbody>' +
-      rows.map(({ r, i }) => '<tr><td class="sp-x-dia">' + esc(r.grupos || '') + '</td><td>' + esc(r.hora) + '</td><td class="sp-x-terr">' + esc(r.territorio) + '</td><td>' + esc(r.salida) + '</td><td class="sp-x-cap">' + spCapHTML(w, r, 'finde', i) + '</td><td>' + spAuxHTML(r, 'finde', i) + '</td></tr>').join('') +
+    finde += '<div class="sp-x-scroll"><table class="sp-x"><thead><tr><th class="sp-x-diahead sp-c1">' + dia.toUpperCase() + (dia === 'Sábado' ? '<br>GRUPOS' : '') + '</th><th class="sp-c2">HORA</th><th class="sp-c3">TERRITORIO</th><th class="sp-c4">SALIDA</th><th class="sp-c5">CAPITÁN</th><th class="sp-c6">AUXILIAR</th></tr></thead><tbody>' +
+      rows.map(({ r, i }) => '<tr><td class="sp-x-dia sp-c1">' + esc(r.grupos || '') + '</td><td class="sp-c2">' + esc(r.hora) + '</td><td class="sp-x-terr sp-c3">' + esc(r.territorio) + '</td><td class="sp-c4">' + esc(r.salida) + '</td><td class="sp-x-cap sp-c5">' + spCapHTML(w, r, 'finde', i) + '</td><td class="sp-c6">' + spAuxHTML(r, 'finde', i) + '</td></tr>').join('') +
       '</tbody></table></div>';
   });
   const otros = w.finde.map((r, i) => ({ r, i })).filter((x) => x.r.dia !== 'Sábado' && x.r.dia !== 'Domingo');
@@ -3979,17 +3984,29 @@ async function spCanvas() {
         x += cols[ci];
       });
       y += 52;
-      let diaAnt = '';
-      t.rows.forEach((r) => {
-        const hh = rowH(r); const tarde = /5:00\s*P/i.test(r.hora);
+      /* Celda del día UNIDA como el Excel (Miércoles/Jueves mañana
+         y tarde): se dibuja una sola vez abarcando sus filas, sin
+         línea horizontal intermedia en la columna DÍA. */
+      const alturas = t.rows.map((r) => rowH(r));
+      const diaSpan = {};
+      if (t.sec === 'entre') t.rows.forEach((r, i) => {
+        if (i > 0 && t.rows[i - 1].dia === r.dia) return;
+        let n = 1, total = alturas[i];
+        while (i + n < t.rows.length && t.rows[i + n].dia === r.dia) { total += alturas[i + n]; n++; }
+        if (n > 1) diaSpan[i] = total;
+      });
+      t.rows.forEach((r, ri) => {
+        const hh = alturas[ri]; const tarde = /5:00\s*P/i.test(r.hora);
         const diaTxt = t.sec === 'finde' ? (r.grupos || '') : r.dia;
-        const vals = [diaTxt === diaAnt && t.sec === 'entre' ? '' : diaTxt, r.hora, r.territorio, r.salida, capTxt(r), r.auxiliar];
-        diaAnt = diaTxt;
+        const vals = [diaTxt, r.hora, r.territorio, r.salida, capTxt(r), r.auxiliar];
         let cx = M;
         vals.forEach((v, ci) => {
+          const unida = ci === 0 && t.sec === 'entre' && ri > 0 && t.rows[ri - 1].dia === r.dia;
+          if (unida) { cx += cols[ci]; return; }
+          const alto = ci === 0 && diaSpan[ri] ? diaSpan[ri] : hh;
           ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#f07d00' : ci === 4 ? '#fbe3d3' : '#fff';
-          ctx.fillRect(cx, y, cols[ci], hh);
-          ctx.strokeStyle = '#cbb9a6'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, y, cols[ci], hh);
+          ctx.fillRect(cx, y, cols[ci], alto);
+          ctx.strokeStyle = '#cbb9a6'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, y, cols[ci], alto);
           ctx.fillStyle = tarde && (ci === 1 || ci === 3) ? '#fff' : ci === 2 ? '#4b2ea6' : '#222';
           ctx.textAlign = 'center';
           if (ci === 1) {
@@ -3998,11 +4015,18 @@ async function spCanvas() {
             ctx.font = fs + 'px sans-serif';
             while (ctx.measureText(v).width > cols[ci] - 14 && fs > 18) { fs -= 1; ctx.font = fs + 'px sans-serif'; }
             ctx.fillText(v, cx + cols[ci] / 2, y + hh / 2 + 10);
+          } else if (ci === 0) {
+            /* Día en una línea centrado: «Miércoles» cabe completo
+               en su celda unida, letra ajustada a la columna. */
+            let fs = 24;
+            ctx.font = 'bold ' + fs + 'px sans-serif';
+            while (ctx.measureText(v).width > cols[ci] - 20 && fs > 18) { fs -= 1; ctx.font = 'bold ' + fs + 'px sans-serif'; }
+            ctx.fillText(v, cx + cols[ci] / 2, y + alto / 2 + 10);
           } else {
-            const font = (ci === 0 || ci === 2 ? 'bold ' : '') + '27px sans-serif';
+            const font = (ci === 2 ? 'bold ' : '') + '27px sans-serif';
             ctx.font = font;
             const lines = wrap(v, cols[ci] - 16, font);
-            lines.forEach((ln, li) => ctx.fillText(ln, cx + cols[ci] / 2, y + hh / 2 + 10 + (li - (lines.length - 1) / 2) * 34));
+            lines.forEach((ln, li) => ctx.fillText(ln, cx + cols[ci] / 2, y + alto / 2 + 10 + (li - (lines.length - 1) / 2) * 34));
           }
           ctx.textAlign = 'left';
           cx += cols[ci];

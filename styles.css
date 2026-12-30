@@ -1582,3 +1582,16 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
 .sp-x th:nth-child(3),.sp-x td:nth-child(3){width:112px}
 .sp-x th:nth-child(4),.sp-x td:nth-child(4){width:112px}
 .sp-x th:nth-child(5),.sp-x td:nth-child(5){width:112px}
+
+/* v97 SP: celda del día unida (rowspan Miércoles/Jueves) como el Excel.
+   Anchos por clase porque la fila unida no lleva celda de día y
+   nth-child se correría. */
+.sp-x td{vertical-align:middle}
+.sp-x .sp-c1{width:86px}
+.sp-x .sp-c2{width:92px;white-space:nowrap}
+.sp-x .sp-c3{width:112px}
+.sp-x .sp-c4{width:112px}
+.sp-x .sp-c5{width:112px}
+.sp-x .sp-c6{width:76px}
+/* «Miércoles» completo y centrado en su celda unida, sin salirse. */
+.sp-x td.sp-x-dia{vertical-align:middle;text-align:center;font-size:12px;letter-spacing:-.02em;white-space:nowrap;padding-left:2px;padding-right:2px}
