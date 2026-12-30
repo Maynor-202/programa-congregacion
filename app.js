@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v80';
+const VERSION = 'v81';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2030,8 +2030,8 @@ function groupPageHTML(g) {
       : '');
 }
 
-/* Hoja de informes del grupo (2026-12-29): Pub./Pre. Aux./Pre. Reg. arriba de su cinta pastel, sin cinta blanca; Nombre, Participó, Estudios (y Horas en Aux./Reg.) dentro de la cinta. En los 3 puntos de Secretario
-   (y desde cada grupo). Pub. sin Horas; la cinta Pre. Aux. / Pre. Reg.
+/* Hoja de informes del grupo (2026-12-29): Pub./Pre. Aux./Pre. Reg. arriba de su cinta pastel, sin cinta blanca; Nombre, Participó, Estudios (y Horas en Aux./Reg.) dentro de la cinta. Solo desde los 3 puntos de cada grupo:
+   cada grupo con sus informes, sin mezclarse con los demás. Pub. sin Horas; la cinta Pre. Aux. / Pre. Reg.
    lleva «Horas». Sin conteo en la cinta. Resumen del mes separado:
    Pub. participaron/estudios, Aux. horas/estudios, Reg. horas/estudios.
    Se guarda por mes en el teléfono (state.informes, campo n = Notas) y baja en PDF/PNG.
@@ -2090,57 +2090,60 @@ function informesResumenHTML(members, key) {
   if (t.esp) h += fila('Pre. Especial', 'Horas <b>' + t.esp.horas + '</b> · Estudios <b>' + t.esp.estudios + '</b>');
   return h;
 }
-/* Historial de informes (2026-12-29): en los 3 puntos de Secretario, solo
-   el grupo trabajado (con informes guardados o enviado ese mes); los demás
-   grupos no salen. Una tarjeta por mes y grupo, con los totales de ese
-   grupo y ✓ al bajar el PDF/PNG (state.informesEnviados). Tocar el grupo
-   abre su hoja de ese mes. Sin descripciones de uso. */
+/* Historial de informes (2026-12-29): solo desde los 3 puntos de cada
+   grupo y solo de ese grupo (uiInformeGrupo); los demás grupos no salen
+   ni se mezclan. Una tarjeta por mes de ese grupo, con sus totales y ✓
+   al bajar el PDF/PNG (state.informesEnviados). Tocar la fecha abre su
+   hoja de ese mes. Sin descripciones de uso. */
 function informesMarcarEnviado() {
   const key = informeMesKey();
   if (!state.informesEnviados || typeof state.informesEnviados !== 'object') state.informesEnviados = {};
   if (!state.informesEnviados[key]) state.informesEnviados[key] = {};
   const d = new Date();
-  state.informesEnviados[key][uiInformeGrupo || ''] =
+  state.informesEnviados[key][uiInformeGrupo] =
     d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   save();
 }
 function historialHTML() {
+  /* Independiente por grupo: solo el grupo abierto (uiInformeGrupo).
+     Nunca se recorren ni se muestran los demás grupos. */
+  const g = uiInformeGrupo;
+  const members = groupMembers(g || '');
   const enviados = state.informesEnviados || {};
   const meses = {};
   Object.keys(state.informes || {}).forEach((k) => {
-    if (/^\d{4}-\d{2}$/.test(k) && state.informes[k] && Object.keys(state.informes[k]).length) meses[k] = true;
+    if (!/^\d{4}-\d{2}$/.test(k)) return;
+    const trabajado = members.some((p) => {
+      const inf = informeDe(p.id, k);
+      return inf && Object.keys(inf).length;
+    });
+    if (trabajado) meses[k] = true;
   });
-  Object.keys(enviados).forEach((k) => { if (/^\d{4}-\d{2}$/.test(k)) meses[k] = true; });
+  Object.keys(enviados).forEach((k) => {
+    if (!/^\d{4}-\d{2}$/.test(k)) return;
+    const env = enviados[k] || {};
+    if (env[g] || (g === 0 && env[''])) meses[k] = true;
+  });
   const claves = Object.keys(meses).sort().reverse();
   const fecha = (iso) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
   };
-  /* Solo el grupo trabajado: con informes guardados ese mes o ya enviado.
-     Los demás grupos no salen en el Historial. */
-  const tarjetas = [];
-  claves.forEach((key) => {
+  const tarjetas = claves.map((key) => {
     const env = enviados[key] || {};
-    [1,2,3,4,5,6,7,''].forEach((g) => {
-      const members = groupMembers(g);
-      const trabajado = members.some((p) => {
-        const inf = informeDe(p.id, key);
-        return inf && Object.keys(inf).length;
-      });
-      if (!trabajado && !env[g]) return;
-      const mesesCortos = ['Ene.','Feb.','Mar.','Abr.','May.','Jun.','Jul.','Ago.','Sep.','Oct.','Nov.','Dic.'];
-      const mk = /^(\d{4})-(\d{2})$/.exec(key);
-      const titulo = (mk ? mesesCortos[+mk[2] - 1] + ' de ' + mk[1] : informeMesLabel(key)) +
-        ' | ' + (g ? 'Grupo ' + g : 'Sin grupo');
-      /* Sin botón verde: la fecha abre la hoja de ese mes y grupo. */
-      tarjetas.push('<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head">' +
-        '<button type="button" class="hist-fecha" data-hist="' + key + ':' + g + '"><strong>' + titulo + '</strong></button>' +
-        '<span>' + (env[g] ? 'Enviado ✓ ' + fecha(env[g]) : 'Sin enviar') + '</span></div>' +
-        informesResumenHTML(members, key) + '</div>');
-    });
+    const enviado = env[g] || (g === 0 ? env[''] : '');
+    const mesesCortos = ['Ene.','Feb.','Mar.','Abr.','May.','Jun.','Jul.','Ago.','Sep.','Oct.','Nov.','Dic.'];
+    const mk = /^(\d{4})-(\d{2})$/.exec(key);
+    const titulo = mk ? mesesCortos[+mk[2] - 1] + ' de ' + mk[1] : informeMesLabel(key);
+    /* Sin botón verde: la fecha abre la hoja de ese mes, de este grupo. */
+    return '<div class="resumen-grupo resumen-3 inf-resumen hist-card"><div class="resumen-head">' +
+      '<button type="button" class="hist-fecha" data-hist="' + key + ':' + g + '"><strong>' + titulo + '</strong></button>' +
+      '<span>' + (enviado ? 'Enviado ✓ ' + fecha(enviado) : 'Sin enviar') + '</span></div>' +
+      informesResumenHTML(members, key) + '</div>';
   });
   return '<div class="hist-foto"><img src="img/historial-jesus.jpg" alt="" aria-hidden="true">' +
-    '<div class="hist-texto"><h2 class="grupo-title hist-title">Historial de informes</h2>' +
+    '<div class="hist-texto"><h2 class="grupo-title hist-title">Historial de informes' +
+    (g ? ' · Grupo ' + g : ' · Sin grupo') + '</h2>' +
     '<p class="hist-verso">«Porque Dios no es un Dios de desorden, sino de paz». <span>1 Corintios 14:33</span></p></div></div>' +
     (tarjetas.length ? tarjetas.join('') : '<div class="card"><p class="empty">—</p></div>');
 }
@@ -2919,8 +2922,16 @@ function renderDots() {
   if (!visible) puntosAbierto = false;
   const menu = document.getElementById('dotsMenu');
   if (menu) {
-    const items = FUNCIONES_PUNTOS[uiTab] || [];
-    menu.innerHTML = '<div class="dots-head">' + esc(NOMBRES_SECCION[uiTab] || '') + '</div>' +
+    /* Informes e Historial viven en cada grupo, independientemente:
+       fuera de un grupo no salen en el menú de Secretario. */
+    const enGrupo = uiTab === 'secretario' && uiGroup >= 0;
+    const items = uiTab === 'secretario'
+      ? (enGrupo ? [
+          { id: 'informes', label: uiGroup ? 'Informes del grupo ' + uiGroup : 'Informes · Sin grupo' },
+          { id: 'historial', label: uiGroup ? 'Historial del grupo ' + uiGroup : 'Historial · Sin grupo' }
+        ] : [])
+      : (FUNCIONES_PUNTOS[uiTab] || []);
+    menu.innerHTML = '<div class="dots-head">' + esc(enGrupo ? (uiGroup ? 'Grupo ' + uiGroup : 'Sin grupo') : (NOMBRES_SECCION[uiTab] || '')) + '</div>' +
       (items.length ? items.map((f) => '<button type="button" class="dots-item" data-puntos-fn="' + esc(f.id) + '">' + esc(f.label) + '</button>').join('')
         : '<div class="dots-empty">Próximamente</div>');
     menu.hidden = !puntosAbierto;
@@ -3224,12 +3235,10 @@ document.addEventListener('click', (e) => {
   const puntosFn = e.target.closest('[data-puntos-fn]');
   if (puntosFn) {
     puntosAbierto = false;
-    if (puntosFn.dataset.puntosFn === 'informes') {
-      uiInformes = true;
-      if (uiGroup >= 0) uiInformeGrupo = uiGroup;
-      renderAll(); window.scrollTo(0, 0);
-    } else if (puntosFn.dataset.puntosFn === 'historial') {
-      uiHistorial = true; uiInformes = false;
+    if ((puntosFn.dataset.puntosFn === 'informes' || puntosFn.dataset.puntosFn === 'historial') && uiGroup >= 0) {
+      uiInformeGrupo = uiGroup;
+      uiInformes = puntosFn.dataset.puntosFn === 'informes';
+      uiHistorial = puntosFn.dataset.puntosFn === 'historial';
       renderAll(); window.scrollTo(0, 0);
     } else renderDots();
     return;
@@ -3237,7 +3246,7 @@ document.addEventListener('click', (e) => {
   const histBtn = e.target.closest('[data-hist]');
   if (histBtn) {
     const hp = histBtn.dataset.hist.split(':');
-    uiInformeMes = hp[0]; uiInformeGrupo = Number(hp[1]); uiInformes = true;
+    uiInformeMes = hp[0]; uiInformes = true; /* uiInformeGrupo queda: es el grupo abierto */
     renderAll(); window.scrollTo(0, 0); return;
   }
   const infGrupo = e.target.closest('[data-inf-grupo]');
@@ -3287,7 +3296,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   const groupOpen = e.target.closest('[data-group-open]');
-  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); renderAll(); window.scrollTo(0,0); return; }
+  if (groupOpen) { uiGroup = Number(groupOpen.dataset.groupOpen); uiInformes = false; uiHistorial = false; renderAll(); window.scrollTo(0,0); return; }
   const groupLeader = e.target.closest('[data-group-leader]');
   if (groupLeader) { const [g, which] = groupLeader.dataset.groupLeader.split(':'); const task = state.groupLeaders[g] && state.groupLeaders[g][which]; if (task) openPicker({ prog: program(), task, kind: 'tasks', field: 'personId' }); return; }
   const mechPick = e.target.closest('[data-mech-pick]');
@@ -3352,7 +3361,7 @@ document.addEventListener('click', (e) => {
   }
   else if (a === 'inf-pdf') informesPDF();
   else if (a === 'inf-png') informesPNG();
-  else if (a === 'group-back') { uiGroup = -1; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }
+  else if (a === 'group-back') { uiGroup = -1; uiInformes = false; uiHistorial = false; dbEditId=''; dbAddOpen=false; dbAddPos=null; renderAll(); window.scrollTo(0,0); }
   else if (a === 'db-add-open') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = true; dbAddPos = null; dbEditId=''; dbEditPos=null; renderAll(); }
   else if (a === 'db-add-close') { const nameEl = document.getElementById('dbNewName'); if (nameEl) dbNewNameVal = nameEl.value; dbAddOpen = false; dbAddPos = null; renderAll(); }
   else if (a === 'backup') exportBackup();
