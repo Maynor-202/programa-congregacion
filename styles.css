@@ -1104,7 +1104,7 @@ html[data-mode="oscuro"] .inf-foto-title{color:#fff}
    las manos, que abarca hasta Superintendente/Auxiliar. */
 body.en-grupo .topbar{display:none}
 body.en-grupo main{padding-top:10px}
-.grupo-hero{position:relative;border-radius:18px;overflow:visible;margin:0 0 12px;min-height:182px;
+.grupo-hero{position:relative;border-radius:18px;overflow:visible;margin:0 0 6px;min-height:166px;
   background:#d8d2c4;box-shadow:0 6px 18px rgba(20,35,28,.16)}
 .grupo-hero-sin{min-height:138px}
 .grupo-hero>img{position:absolute;inset:0;border-radius:18px;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
@@ -1120,15 +1120,18 @@ html[data-mode="oscuro"] .grupo-hero-title{color:#fff}
 .grupo-hero .dots-btn{width:40px;height:40px;padding:0;border-radius:50%;color:#fff;
   background:rgba(10,25,20,.28);text-shadow:0 1px 6px rgba(0,0,0,.5)}
 .grupo-hero-leaders{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;
-  margin:48px 12px 12px;padding:10px 14px;border-radius:14px;
+  margin:48px 12px 8px;padding:10px 14px;border-radius:14px;
   background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 html[data-mode="oscuro"] .grupo-hero-leaders{background:rgba(34,41,38,.93)}
 html[data-mode="oscuro"] .grupo-hero-leaders .name-btn{color:#bfe3cf}
-@media (max-width:380px){.grupo-hero{min-height:172px}.grupo-hero-leaders{margin-top:40px}}
+@media (max-width:380px){.grupo-hero{min-height:158px}.grupo-hero-leaders{margin-top:40px}}
+/* Superintendente/Auxiliar cerca de Pub. (2026-12-29): la cinta Pub. va
+   pegada a la tarjeta del grupo, sin el margen de 12px de los demás bloques. */
+.grupo-hero + .bloque-cinta{margin-top:0}
 
 /* Menú ⋮ del grupo sin tapar Superintendente/Auxiliar (2026-12-29):
    abre debajo de la tarjeta, opciones siempre visibles. */
-.grupo-hero .dots-menu{top:calc(100% + 142px);right:0;min-width:224px;z-index:80;background:#fff;color:#1f2a36}
+.grupo-hero .dots-menu{top:calc(100% + 126px);right:0;min-width:224px;z-index:80;background:#fff;color:#1f2a36}
 .grupo-hero .dots-head{color:#66758a}
 .grupo-hero .dots-item{color:#1f2a36;background:#fff;font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:44px}
 .grupo-hero .dots-item:active{background:#eef3f8}
@@ -1136,4 +1139,4 @@ html[data-mode="oscuro"] .grupo-hero .dots-menu{background:#222926;color:#eef2ec
 html[data-mode="oscuro"] .grupo-hero .dots-item{background:#222926;color:#eef2ec}
 .grupo-hero-leaders .name-btn.empty{color:#5f6f63;font-weight:600}
 html[data-mode="oscuro"] .grupo-hero-leaders .name-btn.empty{color:#c8d4c9}
-@media (max-width:380px){.grupo-hero .dots-menu{top:calc(100% + 134px)}}
+@media (max-width:380px){.grupo-hero .dots-menu{top:calc(100% + 120px)}}
