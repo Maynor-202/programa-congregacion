@@ -2991,6 +2991,7 @@ function renderAll() {
   if (!el) return;
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
   document.body.classList.toggle('en-libro', !!uiLibro);
+  document.body.classList.toggle('en-inicio', !uiLibro && uiTab === 'inicio'); /* v94: solo en Inicio la tuerca visible acompaña a los ⋮ */
   document.body.classList.toggle('en-grupo', !uiLibro && uiTab === 'secretario' && uiGroup >= 0 && !uiInformes && !uiHistorial);
   document.body.classList.toggle('en-historial', !uiLibro && uiTab === 'secretario' && !!uiHistorial);
   const gs = document.getElementById('guideStatus');

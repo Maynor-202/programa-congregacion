@@ -1473,3 +1473,49 @@ html[data-mode="oscuro"] .sp-picker-opt.active{background:#2c3a33}
   .sp-cuaderno{padding-left:46px}
   .sp-cuad-aux{margin-left:14px}
 }
+
+/* v94 (2026-12-30): foto del teléfono en SP: los ⋮ quedaban a la izquierda
+   en la barra azul y su ventana pegada al borde izquierdo, cortada.
+   Raíz: .topbar .gear + .dots-wrap{margin-left:0} (3 clases) ganaba a
+   .topbar .dots-wrap{margin-left:auto} (2 clases) de v91, aunque la
+   tuerca estuviera oculta fuera de Inicio. Ahora los ⋮ van siempre a
+   la derecha; solo en Inicio, con la tuerca visible, van junto a ella.
+   La ventana abre completa dentro de la pantalla, debajo del botón. */
+.topbar .dots-wrap{margin-left:auto}
+body.en-inicio .topbar .gear + .dots-wrap{margin-left:0}
+.dots-menu{right:0;left:auto;width:min(280px,calc(100vw - 16px));max-width:calc(100vw - 16px);
+  min-width:0;max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;z-index:90}
+.dots-item{white-space:normal;overflow-wrap:break-word}
+/* v94: Cartel Excel completo en el ancho del teléfono, sin deslizar de
+   lado: las 6 columnas DÍA/HORA/TERRITORIO/SALIDA/CAPITÁN/AUXILIAR
+   caben a 360-412px con letra y relleno ajustados y nombres que envuelven. */
+.sp-programa{max-width:100%;overflow:hidden;padding:14px 6px 18px}
+.sp-x-scroll{overflow-x:hidden}
+.sp-x{width:100%;min-width:0;table-layout:fixed;font-size:12px}
+.sp-x th,.sp-x td{padding:6px 2px;overflow-wrap:break-word;word-break:break-word;hyphens:auto}
+.sp-x th{font-size:10px;letter-spacing:-.02em;line-height:1.15}
+.sp-x th:nth-child(1),.sp-x td:nth-child(1){width:15%}
+.sp-x th:nth-child(2),.sp-x td:nth-child(2){width:14%}
+.sp-x th:nth-child(3),.sp-x td:nth-child(3){width:18%}
+.sp-x th:nth-child(4),.sp-x td:nth-child(4){width:20%}
+.sp-x th:nth-child(5),.sp-x td:nth-child(5){width:19%}
+.sp-x th:nth-child(6),.sp-x td:nth-child(6){width:14%}
+.sp-x .sp-name{max-width:100%;overflow-wrap:break-word}
+.sp-semana{flex-wrap:wrap}
+.sp-cong,.sp-lugar{overflow-wrap:break-word}
+/* v94: los otros 5 estilos tampoco se cortan de lado en el teléfono. */
+.sp-card,.sp-lista-row,.sp-cuaderno,.sp-tiempo-row,.sp-bloque{max-width:100%;overflow-wrap:break-word}
+.sp-card-row{flex-wrap:wrap}
+.sp-chip{white-space:normal;text-align:center}
+.sp-lista-top{flex-wrap:wrap}
+.sp-cuad-aux{margin-left:14px}
+.sp-tiempo-body{min-width:0}
+@media (max-width:380px){
+  .sp-x{font-size:11.5px}
+  .sp-x th{font-size:9.5px;padding:6px 1px}
+  .sp-x td{padding:6px 1px}
+  .sp-programa{padding:12px 4px 16px}
+  .sp-tiempo-row{gap:10px}
+  .sp-tiempo-circulo{flex-basis:56px;width:56px;height:56px}
+  .sp-tiempo-row::before{left:27px}
+}
