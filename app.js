@@ -3715,6 +3715,12 @@ function spSubTitulo(x) {
   /* En fin de semana el día ya va en el encabezado: solo grupos. */
   return x.sec === 'finde' && x.r.grupos ? 'Grupos ' + x.r.grupos : '';
 }
+/* v100: en temas sin columna TERRITORIO se etiqueta completo,
+   para que quien vea el programa sepa que #3 es un territorio. */
+function spTerritorioLabel(r) {
+  const t = String(r.territorio || '');
+  return (t.indexOf('#') === 0 || /^x$/i.test(t)) ? 'Territorio ' + t : 'Territorio: ' + t;
+}
 function spTarjetasHTML(w) {
   let h = '', n = 0;
   spDiasAgrupados(w).forEach((sec) => {
@@ -3728,7 +3734,7 @@ function spTarjetasHTML(w) {
         h += '<div class="sp-card-sub">' +
           '<div class="sp-card-top"><strong class="sp-hora-grande">' + esc(x.r.hora) + '</strong>' +
           (sub ? '<span class="sp-card-grupos">' + esc(sub) + '</span>' : '') +
-          '<span class="sp-chip" style="background:' + c + '">' + esc(x.r.territorio) + '</span></div>' +
+          '<span class="sp-chip" style="background:' + c + '">' + esc(spTerritorioLabel(x.r)) + '</span></div>' +
           '<div class="sp-card-datos">Salida: ' + esc(x.r.salida) + '<br>Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + ' · Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div>';
       });
       h += '</article>';
@@ -3746,7 +3752,7 @@ function spListaHTML(w) {
       d.rows.forEach((x) => {
         const sub = spSubTitulo(x);
         h += '<div class="sp-sub-fila"><div class="sp-lista-top"><span>' + esc(sub) + '</span><span class="sp-lista-hora">' + esc(x.r.hora) + '</span></div>' +
-          '<div class="sp-lista-sub">' + esc(x.r.territorio) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
+          '<div class="sp-lista-sub">' + esc(spTerritorioLabel(x.r)) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
           '<div class="sp-lista-sub">Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + '&nbsp;&nbsp;Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div>';
       });
       h += '</div>';
@@ -3763,7 +3769,7 @@ function spCuadernoHTML(w) {
       d.rows.forEach((x) => {
         const sub = spSubTitulo(x);
         h += '<div class="sp-sub-fila"><div><strong>' + esc(x.r.hora) + '</strong>' + (sub ? '&nbsp;&nbsp;' + esc(sub) : '') +
-          '&nbsp;&nbsp;&nbsp;' + (x.r.territorio.indexOf('#') === 0 ? 'Territorio ' : '') + esc(x.r.territorio) + '</div>' +
+          '&nbsp;&nbsp;&nbsp;' + esc(spTerritorioLabel(x.r)) + '</div>' +
           '<div class="sp-cuad-sub">Salida: ' + esc(x.r.salida) + '</div>' +
           '<div>Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + '<span class="sp-cuad-aux">Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</span></div></div>';
       });
@@ -3785,7 +3791,7 @@ function spTiempoHTML(w) {
         h += '<div class="sp-tiempo-row"><div class="sp-tiempo-circulo" style="background:' + c + '"><strong>' + esc(hora) + '</strong><small>' + ampm + '</small></div>' +
           '<div class="sp-tiempo-body">' + (ri === 0 && sec.sec === 'entre' ? '<strong>' + esc(d.dia) + '</strong>' : '') +
           (sub ? '<div class="sp-lista-sub"><strong>' + esc(sub) + '</strong></div>' : '') +
-          '<div class="sp-lista-sub">' + esc(x.r.territorio) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
+          '<div class="sp-lista-sub">' + esc(spTerritorioLabel(x.r)) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
           '<div class="sp-lista-sub">Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + ' · Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div></div>';
       });
     });
@@ -3802,7 +3808,7 @@ function spBloquesHTML(w) {
       d.rows.forEach((x) => {
         const sub = spSubTitulo(x);
         h += '<div class="sp-sub-fila"><div class="sp-lista-top"><span>' + esc(sub) + '</span><span>' + esc(x.r.hora) + '</span></div>' +
-          '<div class="sp-lista-sub">' + esc(x.r.territorio) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
+          '<div class="sp-lista-sub">' + esc(spTerritorioLabel(x.r)) + ' · Salida: ' + esc(x.r.salida) + '</div>' +
           '<div class="sp-lista-sub">Capitán: ' + spCapHTML(w, x.r, x.sec, x.i) + ' · Auxiliar: ' + spAuxHTML(x.r, x.sec, x.i) + '</div></div>';
       });
       h += '</div>';
@@ -3960,7 +3966,7 @@ function spTextoPrograma(key, w) {
       if (sec.sec === 'entre') lineas.push(d.dia);
       d.rows.forEach((x) => {
         const sub = spSubTitulo(x);
-        lineas.push('  ' + (sub ? sub + ' · ' : '') + x.r.hora + ' · ' + x.r.territorio + ' · Salida: ' + x.r.salida + ' · Capitán: ' + x.r.capitan + ' · Auxiliar: ' + x.r.auxiliar);
+        lineas.push('  ' + (sub ? sub + ' · ' : '') + x.r.hora + ' · ' + spTerritorioLabel(x.r) + ' · Salida: ' + x.r.salida + ' · Capitán: ' + x.r.capitan + ' · Auxiliar: ' + x.r.auxiliar);
       });
     });
     lineas.push('');
@@ -4172,7 +4178,7 @@ async function spCanvas() {
       let sy = y + headH;
       d.rows.forEach((x, ri) => {
         const r = x.r; const sub = spSubTitulo(x);
-        const lineaTerr = r.territorio + ' · Salida: ' + r.salida;
+        const lineaTerr = spTerritorioLabel(r) + ' · Salida: ' + r.salida;
         const lineaCap = 'Capitán: ' + capTxt(r) + ' · Auxiliar: ' + r.auxiliar;
         if (ri > 0 && estilo !== 'tiempo') {
           ctx.strokeStyle = estilo === 'cuaderno' ? 'rgba(160,130,70,.4)' : '#e3e8ef'; ctx.lineWidth = 1.5;
@@ -4182,10 +4188,11 @@ async function spCanvas() {
         if (estilo === 'tarjetas') {
           /* Chip completo a la derecha; territorio SOLO en el chip. */
           ctx.font = 'bold 25px sans-serif';
-          const tw = ctx.measureText(r.territorio).width + 44;
+          const chipTxt = spTerritorioLabel(r);
+          const tw = ctx.measureText(chipTxt).width + 44;
           ctx.fillStyle = c; rr(x0 + wIn - tw - 24, sy + 14, tw, 46, 23); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-          ctx.fillText(r.territorio, x0 + wIn - tw / 2 - 24, sy + 46);
+          ctx.fillText(chipTxt, x0 + wIn - tw / 2 - 24, sy + 46);
           ctx.textAlign = 'left';
           ctx.font = 'bold 42px sans-serif'; ctx.fillStyle = '#1d2521';
           ctx.fillText(r.hora, x0 + 40, sy + 52);
@@ -4202,7 +4209,7 @@ async function spCanvas() {
           ctx.fillText(lineaCap, x0 + 32, sy + 102);
         } else if (estilo === 'cuaderno') {
           ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#33404f';
-          ctx.fillText(r.hora + (sub ? '    ' + sub : '') + '    ' + (r.territorio.indexOf('#') === 0 ? 'Territorio ' : '') + r.territorio, x0, sy + 42);
+          ctx.fillText(r.hora + (sub ? '    ' + sub : '') + '    ' + spTerritorioLabel(r), x0, sy + 42);
           ctx.font = '28px sans-serif'; ctx.fillStyle = '#5a6a78'; ctx.fillText('Salida: ' + r.salida, x0, sy + 80);
           ctx.fillStyle = '#33404f'; ctx.fillText('Capitán: ' + capTxt(r) + '        Auxiliar: ' + r.auxiliar, x0, sy + 116);
         } else if (estilo === 'tiempo') {
