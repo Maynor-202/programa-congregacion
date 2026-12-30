@@ -1331,3 +1331,34 @@ body.en-historial .card{margin:12px 8px 0}
   .hist-grupo{font-size:30px}
   .hist-foto img{height:210px}
 }
+
+/* v92 (2026-12-29): la tarjeta de arriba de cada grupo, difuminada y a
+   todo el ancho. Causa raíz de que se viera tarjeta separada: main dejaba
+   10px laterales y 10px arriba, .grupo-estilo volvía a meter 10px de
+   padding, y .grupo-hero tenía radio 18px (22px en Color vivo) y sombra.
+   Ahora la cabecera llega a los bordes de la pantalla, sin márgenes,
+   sin esquinas redondeadas, sin borde ni sombra, y su borde inferior se
+   difumina hacia el fondo de la página en los 3 estilos. Flecha, Grupo,
+   ⋮ y Superintendente/Auxiliar quedan encima, legibles y tocables. */
+body.en-grupo main{padding-top:0}
+.grupo-estilo{margin:0 -10px -24px;padding:0 10px 28px}
+.grupo-estilo-1{--grupo-hero-fade:#f1f6ec}
+.grupo-estilo-2{--grupo-hero-fade:#faf3e6}
+.grupo-estilo-3{--grupo-hero-fade:#edf8f5}
+html[data-mode="oscuro"] .grupo-estilo-1{--grupo-hero-fade:#18251d}
+html[data-mode="oscuro"] .grupo-estilo-2{--grupo-hero-fade:#242019}
+html[data-mode="oscuro"] .grupo-estilo-3{--grupo-hero-fade:#13262a}
+.grupo-estilo .grupo-hero{width:100vw;margin:0 0 0 calc(50% - 50vw);
+  border:0;border-radius:0;box-shadow:none}
+.grupo-estilo .grupo-hero>img{border-radius:0;filter:blur(.6px)}
+.grupo-estilo .grupo-hero::after{border-radius:0;
+  background:linear-gradient(to top,var(--grupo-hero-fade) 0,rgba(255,255,255,0) 38px),
+    linear-gradient(to bottom,rgba(10,25,20,.34),rgba(10,25,20,0) 46%),
+    linear-gradient(to top,rgba(255,255,255,.30),rgba(255,255,255,0) 42%)}
+.grupo-estilo .grupo-hero-top{padding:12px 18px 0}
+.grupo-estilo .grupo-hero-leaders{margin-left:18px;margin-right:18px}
+.grupo-estilo .grupo-hero .dots-menu{right:18px}
+.grupo-estilo .grupo-hero + .bloque-cinta{margin-top:2px}
+@media (max-width:380px){
+  .grupo-estilo-2 .grupo-hero-leaders,.grupo-estilo-3 .grupo-hero-leaders{margin-top:20px}
+}
