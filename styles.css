@@ -1283,3 +1283,20 @@ html[data-mode="oscuro"] .grupo-estilo .grupo-resumen{background:#222926;color:#
   .hist-foto img{height:218px}
   .hist-card .inf-res-row strong{flex-basis:88px}
 }
+
+/* v90 (2026-12-29): 3 puntos arriba a la derecha dentro de la cabecera
+   esmeralda del Historial, donde marcó en su foto. Sin barra superior en
+   el Historial; el menú abre debajo del botón, sin recortarse. */
+body.en-historial .topbar{display:none}
+body.en-historial main{padding-top:10px}
+.hist-foto{overflow:visible}
+#historialDotsSlot{position:absolute;top:12px;right:12px;z-index:5}
+.hist-texto{padding-right:66px}
+.hist-foto .dots-btn{width:40px;height:40px;padding:0;border-radius:50%;color:#fff;
+  background:rgba(255,255,255,.16);text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.hist-foto .dots-btn:active{background:rgba(255,255,255,.30)}
+.hist-foto .dots-menu{top:calc(100% + 8px);right:0;min-width:224px;z-index:80;background:#fff;color:#1f2a36}
+.hist-foto .dots-item{color:#1f2a36;background:#fff;font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:44px}
+.hist-foto .dots-item:active{background:#eef3f8}
+html[data-mode="oscuro"] .hist-foto .dots-menu{background:#222926;color:#eef2ec}
+html[data-mode="oscuro"] .hist-foto .dots-item{background:#222926;color:#eef2ec}

@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v89';
+const VERSION = 'v90';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2186,7 +2186,7 @@ function historialHTML() {
   /* Estilo de su foto (2026-12-29): cabecera esmeralda oscura, línea
      pequeña «Historial de informes» sin repetir el grupo, «Grupo N» grande en blanco, verso blanco con cita azul,
      ilustración difuminada debajo y tarjeta marfil con borde dorado. */
-  return '<div class="hist-foto"><div class="hist-texto">' +
+  return '<div class="hist-foto"><span id="historialDotsSlot"></span><div class="hist-texto">' +
     '<p class="hist-linea">Historial de informes</p>' +
     '<h2 class="hist-grupo">' + (g ? 'Grupo ' + g : 'Sin grupo') + '</h2>' +
     '<p class="hist-verso">«Porque Dios no es un Dios de desorden, sino de paz». <span>1 Corintios 14:33</span></p></div>' +
@@ -2964,7 +2964,7 @@ function ensureDots() {
 }
 function renderDots() {
   const wrap = ensureDots(); if (!wrap) return;
-  const slot = document.getElementById('grupoDotsSlot');
+  const slot = document.getElementById('grupoDotsSlot') || document.getElementById('historialDotsSlot');
   const destino = slot || document.querySelector('.topbar');
   if (destino && wrap.parentNode !== destino) destino.appendChild(wrap);
   const visible = !uiLibro && Object.prototype.hasOwnProperty.call(FUNCIONES_PUNTOS, uiTab);
@@ -2995,6 +2995,7 @@ function renderAll() {
   el.innerHTML = uiLibro ? viewLibro() : (VIEWS[uiTab] || viewInicio)();
   document.body.classList.toggle('en-libro', !!uiLibro);
   document.body.classList.toggle('en-grupo', !uiLibro && uiTab === 'secretario' && uiGroup >= 0 && !uiInformes && !uiHistorial);
+  document.body.classList.toggle('en-historial', !uiLibro && uiTab === 'secretario' && !!uiHistorial);
   const gs = document.getElementById('guideStatus');
   if (gs) { gs.hidden = true; gs.textContent = ''; }
   const gear = document.getElementById('btnGear');
