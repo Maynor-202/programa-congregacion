@@ -1595,3 +1595,8 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
 .sp-x .sp-c6{width:76px}
 /* «Miércoles» completo y centrado en su celda unida, sin salirse. */
 .sp-x td.sp-x-dia{vertical-align:middle;text-align:center;font-size:12px;letter-spacing:-.02em;white-space:nowrap;padding-left:2px;padding-right:2px}
+
+/* v98 SP: fin de semana como el Excel — encabezados celestes,
+   SÁBADO/GRUPOS y DOMINGO: azul oscuro; entre semana salmón. */
+.sp-x-finde th{background:#cfe3f5;border-color:#a9c6e2}
+.sp-x-finde th.sp-x-diahead{background:#1f4e79;color:#fff}

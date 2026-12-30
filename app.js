@@ -3647,7 +3647,7 @@ function spHeadHTML(key) {
 /* --- Estilo 1: Cartel Excel --- */
 function spExcelHTML(w) {
   const tabla = (titulo, sec, rows, finde) => {
-    let h = '<div class="sp-x-band">' + titulo + '</div><div class="sp-x-scroll"><table class="sp-x">';
+    let h = '<div class="sp-x-band">' + titulo + '</div><div class="sp-x-scroll"><table class="sp-x' + (finde ? ' sp-x-finde' : '') + '">';
     h += '<thead><tr><th class="sp-c1">' + (finde ? 'GRUPOS' : 'DÍA') + '</th><th class="sp-c2">HORA</th><th class="sp-c3">TERRITORIO</th><th class="sp-c4">SALIDA</th><th class="sp-c5">CAPITÁN</th><th class="sp-c6">AUXILIAR</th></tr></thead><tbody>';
     /* Celda del día UNIDA como el Excel: Miércoles/Jueves abarcan
        sus filas de mañana y tarde con rowspan, texto centrado. */
@@ -3674,7 +3674,7 @@ function spExcelHTML(w) {
   ['Sábado', 'Domingo'].forEach((dia) => {
     const rows = w.finde.map((r, i) => ({ r, i })).filter((x) => x.r.dia === dia);
     if (!rows.length) return;
-    finde += '<div class="sp-x-scroll"><table class="sp-x"><thead><tr><th class="sp-x-diahead sp-c1">' + dia.toUpperCase() + (dia === 'Sábado' ? '<br>GRUPOS' : '') + '</th><th class="sp-c2">HORA</th><th class="sp-c3">TERRITORIO</th><th class="sp-c4">SALIDA</th><th class="sp-c5">CAPITÁN</th><th class="sp-c6">AUXILIAR</th></tr></thead><tbody>' +
+    finde += '<div class="sp-x-scroll"><table class="sp-x sp-x-finde"><thead><tr><th class="sp-x-diahead sp-c1">' + (dia === 'Sábado' ? 'SÁBADO<br>GRUPOS' : 'DOMINGO:') + '</th><th class="sp-c2">HORA</th><th class="sp-c3">TERRITORIO</th><th class="sp-c4">SALIDA</th><th class="sp-c5">CAPITÁN</th><th class="sp-c6">AUXILIAR</th></tr></thead><tbody>' +
       rows.map(({ r, i }) => '<tr><td class="sp-x-dia sp-c1">' + esc(r.grupos || '') + '</td><td class="sp-c2">' + esc(r.hora) + '</td><td class="sp-x-terr sp-c3">' + esc(r.territorio) + '</td><td class="sp-c4">' + esc(r.salida) + '</td><td class="sp-x-cap sp-c5">' + spCapHTML(w, r, 'finde', i) + '</td><td class="sp-c6">' + spAuxHTML(r, 'finde', i) + '</td></tr>').join('') +
       '</tbody></table></div>';
   });
@@ -3943,7 +3943,7 @@ async function spCanvas() {
       const rows = w.finde.filter((r) => r.dia === dia);
       if (!rows.length) return;
       tablas.push({ band: bandFinde ? 'PREDICACIÓN PARA EL FIN DE SEMANA' : '',
-        head0: dia.toUpperCase(), head0sub: dia === 'Sábado' ? 'GRUPOS' : '',
+        head0: dia === 'Sábado' ? 'SÁBADO' : 'DOMINGO:', head0sub: dia === 'Sábado' ? 'GRUPOS' : '',
         sec: 'finde', dia: dia, rows });
       bandFinde = false;
     });
@@ -3970,7 +3970,9 @@ async function spCanvas() {
       let x = M;
       heads.forEach((hd, ci) => {
         const azul = t.sec === 'finde' && ci === 0;
-        ctx.fillStyle = azul ? '#173a6b' : '#f0b294';
+        /* Fin de semana como el Excel: SÁBADO/GRUPOS y DOMINGO:
+           azul oscuro; HORA..AUXILIAR celestes. Entre semana salmón. */
+        ctx.fillStyle = azul ? '#1f4e79' : t.sec === 'finde' ? '#cfe3f5' : '#f0b294';
         ctx.fillRect(x, y, cols[ci], 52);
         ctx.strokeStyle = '#cbb9a6'; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, cols[ci], 52);
         ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = azul ? '#fff' : '#222';
