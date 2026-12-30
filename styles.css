@@ -1240,3 +1240,46 @@ html[data-mode="oscuro"] .grupo-estilo-2 .grupo-leader{background:#2b2820}
 html[data-mode="oscuro"] .grupo-estilo-2 .grupo-hero-leaders .name-btn{color:#eef2ec}
 html[data-mode="oscuro"] .grupo-estilo-3{background:linear-gradient(180deg,#12242c,#14261f)}
 html[data-mode="oscuro"] .grupo-estilo .grupo-resumen{background:#222926;color:#eef2ec}
+
+/* v88 (2026-12-29): nombre de la aplicación sin icono, solo en la tuerca.
+   La cabecera ya no muestra nombre ni icono en ninguna sección; la barra
+   queda fina, solo con la tuerca (Inicio) y los 3 puntos a la derecha. */
+.topbar .brand{display:none}
+.topbar{padding:4px 10px;min-height:44px}
+.cfg-nombre{margin:2px 0 14px;padding:18px;border-radius:18px;color:#fff;
+  background:linear-gradient(160deg,#063d2b,#0a5c3f 70%,#0e7a55);
+  border-bottom:4px solid #c9a227;box-shadow:0 6px 18px rgba(6,61,43,.25)}
+.cfg-nombre-app{font-size:15px;font-weight:800;letter-spacing:.34em}
+.cfg-nombre-cong{margin:5px 0 0;font-family:Georgia,serif;font-size:27px;font-weight:700;line-height:1.15}
+
+/* v88: Historial de informes con el estilo de su foto: cabecera esmeralda
+   oscura, línea pequeña blanca, «Grupo N» grande, verso blanco con la cita
+   azul, ilustración difuminada y tarjeta marfil con borde dorado arriba. */
+.hist-foto{margin:2px 0 14px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,#063d2b 0,#0a5c3f 34%,#dcebe2 72%,#f4f6f1 100%);
+  box-shadow:0 8px 22px rgba(6,61,43,.20)}
+.hist-foto::after{content:none}
+.hist-texto{position:static;padding:18px 18px 4px}
+.hist-linea{margin:0;color:#fff;font-size:16.5px;font-weight:500}
+.hist-grupo{margin:2px 0 6px;color:#fff;font-family:Georgia,serif;
+  font-size:40px;font-weight:700;line-height:1.08}
+.hist-verso{margin:0;max-width:none;color:#fff;font-size:17px;font-weight:600;
+  line-height:1.35;text-shadow:none}
+.hist-verso span{color:#6ec1ff;white-space:nowrap}
+.hist-foto img{display:block;width:100%;height:248px;object-fit:cover;object-position:50% 30%;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 84%,transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 84%,transparent 100%)}
+.hist-card{margin-top:14px;border-radius:18px;padding:18px;border-top:5px solid #c9a227;
+  background:#fffaf0;color:#0b4d36;box-shadow:0 6px 18px rgba(20,35,28,.10)}
+.hist-card .resumen-head{margin-bottom:8px}
+.hist-card .resumen-head strong{color:#0b4d36;font-size:calc(20px * var(--fscale,1))}
+.hist-card .resumen-head span{background:#e6f2ea;color:#0b5a43;border:1px solid #bcd8c6;
+  font-size:13px;padding:5px 12px}
+.hist-card .inf-res-row{border-top:1px solid #e7dfc8;padding:9px 0;color:#0b4d36;
+  font-size:calc(16px * var(--fscale,1))}
+.hist-card .inf-res-row strong{flex:0 0 104px}
+@media (max-width:380px){
+  .hist-grupo{font-size:34px}
+  .hist-foto img{height:218px}
+  .hist-card .inf-res-row strong{flex-basis:88px}
+}

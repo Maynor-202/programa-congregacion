@@ -1678,7 +1678,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v87';
+const VERSION = 'v88';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -2183,10 +2183,14 @@ function historialHTML() {
       '<span>' + (enviado ? 'Enviado ✓ ' + fecha(enviado) : 'Sin enviar') + '</span></div>' +
       informesResumenHTML(members, key) + '</div>';
   });
-  return '<div class="hist-foto"><img src="img/historial-jesus.jpg" alt="" aria-hidden="true">' +
-    '<div class="hist-texto"><h2 class="grupo-title hist-title">Historial de informes' +
-    (g ? ' · Grupo ' + g : ' · Sin grupo') + '</h2>' +
-    '<p class="hist-verso">«Porque Dios no es un Dios de desorden, sino de paz». <span>1 Corintios 14:33</span></p></div></div>' +
+  /* Estilo de su foto (2026-12-29): cabecera esmeralda oscura, línea
+     pequeña, «Grupo N» grande en blanco, verso blanco con cita azul,
+     ilustración difuminada debajo y tarjeta marfil con borde dorado. */
+  return '<div class="hist-foto"><div class="hist-texto">' +
+    '<p class="hist-linea">Historial de informes' + (g ? ' · Grupo ' + g : ' · Sin grupo') + '</p>' +
+    '<h2 class="hist-grupo">' + (g ? 'Grupo ' + g : 'Sin grupo') + '</h2>' +
+    '<p class="hist-verso">«Porque Dios no es un Dios de desorden, sino de paz». <span>1 Corintios 14:33</span></p></div>' +
+    '<img src="img/historial-jesus.jpg" alt="" aria-hidden="true"></div>' +
     (tarjetas.length ? tarjetas.join('') : '<div class="card"><p class="empty">—</p></div>');
 }
 function informesHTML() {
@@ -2581,7 +2585,11 @@ function applyTheme() {
   document.documentElement.dataset.mode = state.uiMode || 'claro';
 }
 function viewConfig() {
-  return '<h2 class="view-title">Configuración</h2>' +
+  /* Nombre de la aplicación solo aquí, en la tuerca, sin icono
+     (2026-12-29): en ningún otro lugar se ve la cabecera con nombre. */
+  return '<div class="cfg-nombre"><div class="cfg-nombre-app">PROGRAMA</div>' +
+    '<p class="cfg-nombre-cong">Pueblo Nuevo Autopan</p></div>' +
+    '<h2 class="view-title">Configuración</h2>' +
     '<div class="card"><h3>Congregación</h3>' +
     '<label class="field"><span>Nombre</span><input id="cfgCong" type="text" value="' + esc(congName()) + '"></label>' +
     '<label class="field"><span>Hora de inicio de la reunión</span><input id="cfgStart" type="time" value="' + esc(startTime()) + '"></label>' +
@@ -3023,7 +3031,7 @@ function importBackup(e) {
     ensureSeedMembers(datos); applyRoles(datos); applyPrecursores(datos); ensureState(datos);
     state = datos; save(); renderAll();
     alert('Copia restaurada: ' + state.publishers.length + ' publicadores.');
-  }).catch(() => alert('Ese archivo no es una copia válida de Programa Congregación.'));
+  }).catch(() => alert('Ese archivo no es una copia válida.'));
 }
 function meetingCanvas(prog, start, includeTasks) {
   if (prog.template === 'vida') includeTasks = false; /* VYMC: cero tareas del Coordinador */
