@@ -44,7 +44,6 @@ const SEED_MEMBERS = [
   ['Cristian Zavala', 1, false],
   ['Araceli Romero', 1, false],
   ['David Zárate', 2, true],
-  ['Raúl Morales', 2, true],
   ['Silvia de Morales', 2, true],
   ['Andrea Cuatzin', 2, false],
   ['Gloria Roman', 2, false],
@@ -115,22 +114,29 @@ const SEED_MEMBERS = [
   ['Ana Maria García', 5, false],
   ['Carlota García', 5, false],
   ['Anatolia Vazquez', 5, false],
-  ['Mainor Calero', 6, true],
-  ['Hipolito Rosales', 6, true],
-  ['Josué Rodríguez', 6, false],
-  ['Ana Domínguez', 6, false],
-  ['Samuel Vega', 6, false],
-  ['Veronica de Vega', 6, false],
-  ['Ursula de Calero', 6, true],
-  ['Roberto Fuentes', 6, false],
-  ['Fabiola de Fuentes', 6, false],
-  ['Roberto Carlos F', 6, false],
-  ['Estela González', 6, false],
-  ['Tomasa de Jesús', 6, false],
-  ['Herminia Ortega', 6, false],
-  ['Mayra Mercado', 6, false],
-  ['Veronica Martínez', 6, false],
-  ['Octavio Dominguez', 6, false],
+  /* Grupo 6 exacto de la hoja Informe Mensual Grupo6 (2026-12-30):
+     Pub. en orden de la hoja, luego Pre. Reg. y Pre. Aux. Raúl Morales
+     es el superintendente (Reg): va en la semilla del grupo pero la
+     migración lo deja solo como superintendente, sin bloque, para que
+     el grupo sume los 17 de la hoja. */
+  ['Calero, R. Maynor', 6, false],
+  ['De Jesús, Tomasa', 6, false],
+  ['Domínguez M. José', 6, false],
+  ['Domínguez, M. Octavio', 6, false],
+  ['Fuente, A. Carlos', 6, false],
+  ['Fuente, Roberto', 6, false],
+  ['Gutierrez, Estela', 6, false],
+  ['Martínez, Verónica', 6, false],
+  ['Mercado, Mayra', 6, false],
+  ['Ortega, V. Erminia', 6, false],
+  ['Rodriguez, Josue', 6, false],
+  ['Rodríguez, Ana', 6, false],
+  ['Rosales, Hipólito', 6, false],
+  ['Vega, M. Verónica', 6, false],
+  ['Calero, M. Úrsula', 6, true],
+  ['Fuente, A. Fabiola', 6, false, 'pre-aux'],
+  ['Vega, M. Samuel', 6, false, 'pre-aux'],
+  ['Raúl Morales', 6, true],
   ['Israel López', 7, true],
   ['Jadiel López', 7, true],
   ['Marta de López', 7, true],
@@ -209,7 +215,7 @@ function applyPrecursores(st) {
   st.precursoresV1 = true;
   return true;
 }
-function isHipolito(pub) { return !!pub && normName(pub.name) === 'hipolito rosales'; }
+function isHipolito(pub) { const n = pub ? normName(pub.name) : ''; return n === 'hipolito rosales' || n === 'rosales, hipolito'; }
 function canPreside(pub) { return !!pub && (pub.category === 'Ancianos' || pub.category === 'Siervos ministeriales') && pub.canPreside !== false; }
 
 /* «¿Qué asignaciones puede hacer?» (2026-12-29): lista deslizable con TODAS
@@ -502,7 +508,7 @@ document.addEventListener('click', (e) => {
 function ensureSeedMembers(st) {
   if (!st || st[SEED_FLAG]) return false;
   if (!Array.isArray(st.publishers)) st.publishers = [];
-  SEED_MEMBERS.forEach(([name, group, marked], i) => {
+  SEED_MEMBERS.forEach(([name, group, marked, servicio], i) => {
     const key = normName(name);
     const sameName = st.publishers.filter((x) => normName(x.name) === key);
     const exact = sameName.find((x) => Number(x.group) === group);
@@ -517,13 +523,118 @@ function ensureSeedMembers(st) {
       if (noGroup.marked === undefined) noGroup.marked = marked;
       return;
     }
-    st.publishers.push({ id: 'pn-' + (i + 1), name, category: 'Publicadores', group, marked, precursorRegular: !!marked });
+    st.publishers.push({ id: 'pn-' + (i + 1), name, category: 'Publicadores', group, marked, precursorRegular: !!marked, servicio: servicio || '' });
   });
   (st.programs || []).forEach((pr) => { if (!pr.congregation) pr.congregation = 'Pueblo Nuevo'; });
   st[SEED_FLAG] = true;
   return true;
 }
 
+
+/* v103 Grupo 6 exacto de la hoja Informe Mensual Grupo6 (2026-12-30),
+   donde está el usuario. Se aplica UNA vez a los datos guardados del
+   teléfono (flag grupo6InformeV1) y no revierte cambios futuros.
+   Empareja cada nombre de la hoja con la persona ya existente de nombre
+   parecido para conservar su id, informes y asignaciones, y la renombra
+   tal cual la hoja. Quien estaba en el Grupo 6 y no está en la hoja no
+   se borra: pasa a Sin grupo con sus informes. Superintendente Raúl
+   Morales (Reg): se mueve al Grupo 6 pero no entra en los bloques ni en
+   el resumen, porque la hoja lista 17 y él va en el encabezado; así el
+   resumen suma Pub. 17, Pre. Aux. 2, Pre. Reg. 1 (Calero, M. Úrsula). */
+const GRUPO6_HOJA = [
+  /* [nombre exacto, bloque, sexo, nombres parecidos ya en la app] */
+  ['Calero, R. Maynor', '', 'hombre', ['Mainor Calero', 'Maynor Calero']],
+  ['De Jesús, Tomasa', '', 'mujer', ['Tomasa de Jesús']],
+  ['Domínguez M. José', '', 'hombre', ['José Domínguez', 'Josué Domínguez']],
+  ['Domínguez, M. Octavio', '', 'hombre', ['Octavio Dominguez', 'Octavio Domínguez']],
+  ['Fuente, A. Carlos', '', 'hombre', ['Roberto Carlos F', 'Carlos Fuente']],
+  ['Fuente, Roberto', '', 'hombre', ['Roberto Fuentes']],
+  ['Gutierrez, Estela', '', 'mujer', ['Estela González']],
+  ['Martínez, Verónica', '', 'mujer', ['Veronica Martínez', 'Verónica Martínez']],
+  ['Mercado, Mayra', '', 'mujer', ['Mayra Mercado']],
+  ['Ortega, V. Erminia', '', 'mujer', ['Herminia Ortega']],
+  ['Rodriguez, Josue', '', 'hombre', ['Josué Rodríguez']],
+  ['Rodríguez, Ana', '', 'mujer', ['Ana Domínguez']],
+  ['Rosales, Hipólito', '', 'hombre', ['Hipolito Rosales']],
+  ['Vega, M. Verónica', '', 'mujer', ['Veronica de Vega']],
+  ['Calero, M. Úrsula', 'pre-reg', 'mujer', ['Ursula de Calero']],
+  ['Fuente, A. Fabiola', 'pre-aux', 'mujer', ['Fabiola de Fuentes']],
+  ['Vega, M. Samuel', 'pre-aux', 'hombre', ['Samuel Vega']]
+];
+function applyGrupo6Informe(st) {
+  if (!st || st.grupo6InformeV1) return false;
+  if (!Array.isArray(st.publishers)) st.publishers = [];
+  if (!st.groupLeaders || typeof st.groupLeaders !== 'object') st.groupLeaders = {};
+  const usados = new Set();
+  const buscar = (nombres) => {
+    for (const nombre of nombres) {
+      const key = normName(nombre);
+      const cand = st.publishers.filter((x) => !usados.has(x.id) && normName(x.name) === key);
+      const elegido = cand.find((x) => Number(x.group) === 6) || cand[0];
+      if (elegido) return elegido;
+    }
+    return null;
+  };
+  const enHoja = [];
+  GRUPO6_HOJA.forEach(([nombre, bloque, sexo, alias], i) => {
+    let pub = buscar([nombre].concat(alias));
+    if (!pub) {
+      pub = { id: 'g6-' + (i + 1), name: nombre, category: sexo === 'mujer' ? 'Publicadoras' : 'Publicadores' };
+      st.publishers.push(pub);
+    }
+    usados.add(pub.id);
+    pub.name = nombre;
+    pub.group = 6;
+    pub.ordenGrupo = i + 1;
+    pub.sex = sexo;
+    pub.verified = true;
+    pub.servicio = bloque;
+    pub.precursorRegular = bloque === 'pre-reg';
+    pub.marked = bloque === 'pre-reg';
+    delete pub.superintendenteSinBloque;
+    /* El auxiliar de la hoja va como Pub.; los demás conservan su
+       categoría base (p. ej. Rosales, Hipólito sigue anciano). */
+    if (nombre === 'Calero, R. Maynor') pub.category = 'Publicadores';
+    else if (!pub.category || pub.category === 'Hermanas')
+      pub.category = sexo === 'mujer' ? 'Publicadoras' : 'Publicadores';
+    enHoja.push(pub);
+  });
+  /* Superintendente: Raúl Morales (Reg), antes en el Grupo 2. */
+  let raul = buscar(['Raúl Morales']);
+  if (!raul) {
+    raul = { id: 'g6-super', name: 'Raúl Morales', category: 'Ancianos' };
+    st.publishers.push(raul);
+  }
+  usados.add(raul.id);
+  raul.name = 'Raúl Morales';
+  raul.group = 6;
+  raul.sex = 'hombre';
+  raul.verified = true;
+  raul.category = 'Ancianos';
+  raul.servicio = 'pre-reg';
+  raul.precursorRegular = true;
+  raul.marked = true;
+  raul.superintendenteSinBloque = true;
+  delete raul.ordenGrupo;
+  /* Quien estaba en el Grupo 6 y no está en la hoja: Sin grupo, sin borrar. */
+  st.publishers.forEach((pub) => {
+    if (Number(pub.group) === 6 && !usados.has(pub.id)) { pub.group = ''; delete pub.ordenGrupo; }
+  });
+  /* Encabezado del grupo: superintendente Raúl, auxiliar el usuario. */
+  [1,2,3,4,5,6,7].forEach((g) => {
+    if (!st.groupLeaders[g]) st.groupLeaders[g] = {};
+    ['sup', 'aux'].forEach((which) => {
+      const t = st.groupLeaders[g][which];
+      if (t && t.personId === raul.id && !(g === 6 && which === 'sup')) { t.personId = ''; t.freeName = ''; }
+    });
+  });
+  if (!st.groupLeaders[6].sup) st.groupLeaders[6].sup = { id: uid(), title: 'Superintendente del Grupo 6', personId: '', group: '', freeName: '' };
+  if (!st.groupLeaders[6].aux) st.groupLeaders[6].aux = { id: uid(), title: 'Auxiliar del Grupo 6', personId: '', group: '', freeName: '' };
+  st.groupLeaders[6].sup.personId = raul.id; st.groupLeaders[6].sup.freeName = '';
+  st.groupLeaders[6].aux.personId = enHoja[0].id; st.groupLeaders[6].aux.freeName = '';
+  st.grupo6InformeV1 = true;
+  return true;
+}
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -674,6 +785,7 @@ function load() {
         applyRoles(s);
         applyPrecursores(s);
         ensureState(s);
+        applyGrupo6Informe(s);
         try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {}
         return s;
       }
@@ -684,6 +796,7 @@ function load() {
   ensureSeedMembers(fresh);
   applyRoles(fresh);
   applyPrecursores(fresh);
+  applyGrupo6Informe(fresh);
   return fresh;
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
@@ -1964,7 +2077,12 @@ function roleTasksHTML(key) {
     '<button type="button" class="icon-btn" data-role-del="' + key + ':' + t.id + '" aria-label="Borrar tarea">×</button></div>').join('') +
     '<button type="button" class="btn" data-role-add="' + key + '">+ Agregar tarea</button></div>';
 }
-function groupMembers(g) { return state.publishers.filter((p) => String(p.group || '') === String(g || '')).slice().sort((a,b)=>a.name.localeCompare(b.name,'es')); }
+function groupMembers(g) {
+  const lead = (state.groupLeaders || {})[g] || {};
+  return state.publishers.filter((p) => String(p.group || '') === String(g || '') &&
+    !(p.superintendenteSinBloque && lead.sup && lead.sup.personId === p.id))
+    .slice().sort((a, b) => ((a.ordenGrupo || 999) - (b.ordenGrupo || 999)) || a.name.localeCompare(b.name, 'es'));
+}
 function groupsHTML() {
   const sin = groupMembers('').length;
   return '<div class="card"><h3>Grupos de predicación</h3>' +
@@ -3428,7 +3546,7 @@ function importBackup(e) {
     const datos = JSON.parse(txt);
     if (!datos || !Array.isArray(datos.programs) || !Array.isArray(datos.publishers)) throw new Error('formato');
     if (!confirm('¿Restaurar esta copia? Se reemplazan los datos de este teléfono.')) return;
-    ensureSeedMembers(datos); applyRoles(datos); applyPrecursores(datos); ensureState(datos);
+    ensureSeedMembers(datos); applyRoles(datos); applyPrecursores(datos); ensureState(datos); applyGrupo6Informe(datos);
     state = datos; save(); renderAll();
     alert('Copia restaurada: ' + state.publishers.length + ' publicadores.');
   }).catch(() => alert('Ese archivo no es una copia válida.'));
