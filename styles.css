@@ -1659,3 +1659,21 @@ body.en-inicio .topbar .gear + .dots-wrap{margin-left:0 !important}
 .s21-total{text-align:center;font-weight:700;background:#e2f2e4}
 .s21-pie{margin:14px 0 2px;font-size:13px;color:#111}
 @media (max-width:480px){.s21-head-der{padding-top:0}.s21-sheet-title{font-size:16px}}
+
+/* v104 Limpieza ligera */
+.limp-title{text-align:center;margin-bottom:2px}
+.limp-sub{text-align:center;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:0 0 10px;font-size:.85em}
+.limp-tabla-wrap{overflow-x:auto}
+.limp-tabla{width:100%;border-collapse:collapse;font-size:.92em}
+.limp-tabla th{text-align:left;padding:8px 6px;border-bottom:2px solid var(--line);font-size:.78em;letter-spacing:.04em}
+.limp-tabla td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.limp-grupo{font-weight:700;white-space:nowrap}
+.limp-actual td{background:var(--accent);color:#fff;font-weight:700}
+.limp-pasada{opacity:.45}
+.limp-evento{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.limp-evento-fecha{font-weight:700;white-space:nowrap}
+.limp-grupo-edit{border-top:1px solid var(--line);padding:10px 0 2px}
+.limp-h3{margin-top:18px}
+.limp-evento-edit{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.limp-evento-edit input,.limp-evento-edit select{flex:1 1 140px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+.bottom-nav button span{font-size:11px}

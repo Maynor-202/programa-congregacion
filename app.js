@@ -1,6 +1,22 @@
 'use strict';
 
 const STORE_KEY = 'programaCongregacion_v1';
+const LIMP_ORDEN = [7, 1, 2, 3, 4, 5, 6];
+const LIMP_DEF = {
+  7: ['Israel López', 'Jadhiel López'], 1: ['Mario Alarcón', 'José Ramírez'],
+  2: ['David Zárate', 'Raúl Morales'], 3: ['Ricardo Martínez', 'Salvador Morales'],
+  4: ['Leví González', 'Josué López'], 5: ['Isaías Vázquez', 'Rodolfo Rosales'],
+  6: ['Maynor Calero', 'Hipólito Rosales']
+};
+const LIMP_EVENTOS_DEF = [
+  { fecha: '2027-03-13', texto: 'Asamblea de circuito con el representante de la sucursal' },
+  { fecha: '2027-03-22', texto: 'CONMEMORACIÓN' },
+  { fecha: '2027-07-02', texto: 'ASAMBLEA REGIONAL' }
+];
+const LIMP_OPCIONES = ['Asamblea de circuito con el superintendente de circuito',
+  'Visita a la congregación del superintendente de circuito',
+  'Asamblea de circuito con el representante de la sucursal', 'CONMEMORACIÓN', 'ASAMBLEA REGIONAL'];
+
 /* Página limpia de un mes guardado: vista normal sin configuración ni
    botones de edición; editar es un modo aparte que se activa a propósito. */
 let cleanMonthStart = '';
@@ -760,6 +776,7 @@ function ensureState(st) {
     if (!st.groupLeaders[g].aux) st.groupLeaders[g].aux = { id: uid(), title: 'Auxiliar del Grupo ' + g, personId: '', group: '', freeName: '' }; });
   if (!Array.isArray(st.mechanicalTasks) || !st.mechanicalTasks.length) st.mechanicalTasks = ['Acomodadores — entrada','Acomodadores — auditorio','Micrófono 1','Micrófono 2','Audio y video','Plataforma','Limpieza del Salón','Recepción / literatura'].map((title) => ({ id: uid(), title, detail: '', personId: '', group: '', freeName: '', done: false }));
   if (!st.showWeeks) st.showWeeks = { w1: true, w2: false };
+  ensureLimpieza(st);
   if (!st.viewOpts) st.viewOpts = { aux: true, main: true, desc: true, times: true, fmt: '12', start: '19:30' };
   (st.programs || []).forEach((pr) => {
     if (!Array.isArray(pr.tasks)) pr.tasks = defaultTasks(pr.template);
@@ -1793,7 +1810,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v93';
+const VERSION = 'v104';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -3008,7 +3025,7 @@ function viewInicio() {
   return '<h2 class="view-title">Inicio</h2>' +
     monthPickerHTML(info) +
     '<p class="hint">' + esc(info.label) + ': ' + info.weeks.length + ' semanas · asignadas ' + status.filled + ' de ' + status.total + '.</p>' +
-    SESIONES.map(sesionCardHTML).join('');
+    SESIONES.map(sesionCardHTML).join('') + limpiezaCardHTML();
 }
 function viewSecretario() {
   if (uiS21) return s21HTML();
@@ -3053,6 +3070,129 @@ function autoAssignSP() {
   save(); renderAll();
   alert(filled ? 'Listo: ' + filled + ' tarea(s) de servicio asignada(s).' : 'Las tareas de servicio ya tienen nombre.');
 }
+
+/* ===== v104 Limpieza ligera (PGM-ASEO LIGERO): 26 semanas desde un
+   viernes inicial, rotación automática 7,1,2,3,4,5,6. Cada grupo
+   limpia viernes y domingo de su semana. Eventos no mueven rotación. */
+function ensureLimpieza(st) {
+  if (!st.limpieza || typeof st.limpieza !== 'object') st.limpieza = {};
+  const L = st.limpieza;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(L.fechaInicial || '')) L.fechaInicial = '2026-12-04';
+  if (!L.grupos || typeof L.grupos !== 'object') L.grupos = {};
+  LIMP_ORDEN.forEach((g) => {
+    if (!L.grupos[g] || typeof L.grupos[g] !== 'object') L.grupos[g] = { resp: LIMP_DEF[g][0], aux: LIMP_DEF[g][1] };
+    if (L.grupos[g].resp === undefined) L.grupos[g].resp = LIMP_DEF[g][0];
+    if (L.grupos[g].aux === undefined) L.grupos[g].aux = LIMP_DEF[g][1];
+  });
+  if (!Array.isArray(L.eventos)) L.eventos = LIMP_EVENTOS_DEF.map((e) => ({ fecha: e.fecha, texto: e.texto }));
+  L.eventos = L.eventos.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.fecha || '') && e.texto);
+  return L;
+}
+function limpiezaData() { return ensureLimpieza(state); }
+function limpFecha(iso) { const p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
+function limpAdd(d, dias) { const x = new Date(d); x.setDate(x.getDate() + dias); return x; }
+const LIMP_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const LIMP_MESES_C = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function limpRango(vie, dom) {
+  const d1 = String(vie.getDate()).padStart(2, '0'), d2 = String(dom.getDate()).padStart(2, '0');
+  if (vie.getMonth() === dom.getMonth() && vie.getFullYear() === dom.getFullYear())
+    return d1 + ' y ' + d2 + ' de ' + LIMP_MESES[vie.getMonth()];
+  return d1 + ' de ' + LIMP_MESES_C[vie.getMonth()] + ' y ' + d2 + ' de ' + LIMP_MESES_C[dom.getMonth()];
+}
+function limpiezaSemanas() {
+  const L = limpiezaData();
+  const ini = limpFecha(L.fechaInicial);
+  const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+  const semanas = [];
+  for (let i = 0; i < 26; i++) {
+    const vie = limpAdd(ini, i * 7), dom = limpAdd(vie, 2);
+    const g = LIMP_ORDEN[i % 7];
+    semanas.push({ i, vie, dom, grupo: g, resp: L.grupos[g].resp, aux: L.grupos[g].aux,
+      fecha: limpRango(vie, dom), pasada: dom < hoy });
+  }
+  const actual = semanas.find((s) => !s.pasada) || semanas[semanas.length - 1];
+  semanas.forEach((s) => { s.actual = s === actual; });
+  return semanas;
+}
+function limpiezaCardHTML() {
+  const s = limpiezaSemanas().find((x) => x.actual);
+  return '<article class="sesion-card sesion-jworg"><img class="sesion-img" src="img/grupo-manos.jpg" alt="">' +
+    '<div class="sesion-body"><p class="sesion-kicker">Recordatorio</p><h3>Limpieza ligera</h3>' +
+    '<p class="sesion-rec">Esta semana limpia el Grupo ' + s.grupo + ': ' + esc(s.resp) + ' y ' + esc(s.aux) +
+    ', viernes y domingo después de la reunión.</p>' +
+    '<button type="button" class="btn btn-primary" data-limpieza-open="1">Abrir</button></div></article>';
+}
+function limpEventoFecha(iso) {
+  const d = limpFecha(iso);
+  const dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  return dias[d.getDay()] + ', ' + d.getDate() + ' de ' + LIMP_MESES_C[d.getMonth()].toLowerCase() + ' de ' + d.getFullYear();
+}
+function viewLimpieza() {
+  const L = limpiezaData();
+  const semanas = limpiezaSemanas();
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const eventos = L.eventos.slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const proximos = eventos.filter((e) => limpFecha(e.fecha) >= hoy);
+  const filas = semanas.map((s) =>
+    '<tr class="' + (s.actual ? 'limp-actual' : s.pasada ? 'limp-pasada' : '') + '">' +
+    '<td>' + esc(s.fecha) + '</td><td class="limp-grupo">Grupo ' + s.grupo + '</td>' +
+    '<td>' + esc(s.resp) + '</td><td>' + esc(s.aux) + '</td></tr>').join('');
+  const evHTML = (proximos.length ? proximos : eventos).map((e) =>
+    '<div class="limp-evento"><span class="limp-evento-fecha">' + esc(limpEventoFecha(e.fecha)) + '</span>' +
+    '<span>' + esc(e.texto) + '</span></div>').join('');
+  const gruposEdit = LIMP_ORDEN.map((g) =>
+    '<div class="limp-grupo-edit"><strong>Grupo ' + g + '</strong>' +
+    '<label class="field"><span>Responsable</span><input type="text" data-limp-resp="' + g + '" value="' + esc(L.grupos[g].resp) + '"></label>' +
+    '<label class="field"><span>Auxiliar</span><input type="text" data-limp-aux="' + g + '" value="' + esc(L.grupos[g].aux) + '"></label></div>').join('');
+  const eventosEdit = eventos.map((e, i) =>
+    '<div class="limp-evento-edit"><input type="date" data-limp-ev-fecha="' + i + '" value="' + esc(e.fecha) + '">' +
+    '<input type="text" data-limp-ev-texto="' + i + '" value="' + esc(e.texto) + '">' +
+    '<button type="button" class="btn btn-small btn-danger" data-limp-ev-del="' + i + '">Borrar</button></div>').join('');
+  return '<h2 class="view-title limp-title">LIMPIEZA LIGERA</h2>' +
+    '<p class="limp-sub">DESPUÉS DE CADA REUNIÓN</p>' +
+    '<div class="card limp-card"><div class="limp-tabla-wrap"><table class="limp-tabla">' +
+    '<thead><tr><th>FECHA ASIGNADA</th><th>GRUPO</th><th>RESPONSABLE</th><th>AUXILIAR</th></tr></thead>' +
+    '<tbody>' + filas + '</tbody></table></div></div>' +
+    '<div class="card"><h3>PRÓXIMOS EVENTOS</h3>' + (evHTML || '<p class="hint">Sin eventos.</p>') + '</div>' +
+    '<div class="card"><h3>Configuración</h3>' +
+    '<label class="field"><span>Fecha inicial (viernes)</span><input id="limpFechaInicial" type="date" value="' + esc(L.fechaInicial) + '"></label>' +
+    gruposEdit +
+    '<h3 class="limp-h3">Eventos especiales</h3>' + eventosEdit +
+    '<div class="limp-evento-edit"><input type="date" id="limpEvNuevaFecha">' +
+    '<select id="limpEvNuevaOpcion"><option value="">Opción rápida…</option>' +
+    LIMP_OPCIONES.map((o) => '<option value="' + esc(o) + '">' + esc(o) + '</option>').join('') + '</select></div>' +
+    '<div class="limp-evento-edit"><input type="text" id="limpEvNuevoTexto" placeholder="Texto del evento">' +
+    '<button type="button" class="btn btn-primary" id="limpEvAgregar">Agregar evento</button></div>' +
+    '</div>';
+}
+function bindLimpieza() {
+  const L = limpiezaData();
+  const fi = document.getElementById('limpFechaInicial');
+  if (fi) fi.addEventListener('change', () => { if (fi.value) { L.fechaInicial = fi.value; save(); renderAll(); } });
+  document.querySelectorAll('[data-limp-resp]').forEach((el) => el.addEventListener('change', () => {
+    L.grupos[el.dataset.limpResp].resp = el.value.trim(); save(); renderAll(); }));
+  document.querySelectorAll('[data-limp-aux]').forEach((el) => el.addEventListener('change', () => {
+    L.grupos[el.dataset.limpAux].aux = el.value.trim(); save(); renderAll(); }));
+  const eventosOrd = () => L.eventos.slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  document.querySelectorAll('[data-limp-ev-fecha]').forEach((el) => el.addEventListener('change', () => {
+    const ev = eventosOrd()[+el.dataset.limpEvFecha]; if (ev && el.value) { ev.fecha = el.value; save(); renderAll(); } }));
+  document.querySelectorAll('[data-limp-ev-texto]').forEach((el) => el.addEventListener('change', () => {
+    const ev = eventosOrd()[+el.dataset.limpEvTexto]; if (ev) { ev.texto = el.value.trim(); save(); renderAll(); } }));
+  document.querySelectorAll('[data-limp-ev-del]').forEach((el) => el.addEventListener('click', () => {
+    const ev = eventosOrd()[+el.dataset.limpEvDel];
+    if (ev && confirm('¿Borrar este evento?')) { L.eventos = L.eventos.filter((x) => x !== ev); save(); renderAll(); } }));
+  const sel = document.getElementById('limpEvNuevaOpcion');
+  const txt = document.getElementById('limpEvNuevoTexto');
+  if (sel && txt) sel.addEventListener('change', () => { if (sel.value) txt.value = sel.value; });
+  const add = document.getElementById('limpEvAgregar');
+  if (add) add.addEventListener('click', () => {
+    const f = document.getElementById('limpEvNuevaFecha').value;
+    const t = (txt.value || '').trim();
+    if (!f || !t) { alert('Pon la fecha y el texto del evento.'); return; }
+    L.eventos.push({ fecha: f, texto: t }); save(); renderAll();
+  });
+}
+
 function viewVYMC() {
   const info = currentMonthInfo();
   const sheets = monthSheetsHTML(info, 'vymc');
@@ -3114,7 +3254,7 @@ function viewConfig() {
     '<button type="button" class="btn" data-act="restore">Importar copia</button>' +
     '<input id="backupFile" type="file" accept="application/json" hidden></div>';
 }
-const VIEWS = { inicio: viewInicio, secretario: viewSecretario, coordinador: viewCoordinador, sp: viewSP, vymc: viewVYMC, config: viewConfig };
+const VIEWS = { inicio: viewInicio, secretario: viewSecretario, coordinador: viewCoordinador, sp: viewSP, vymc: viewVYMC, limpieza: viewLimpieza, config: viewConfig };
 
 /* v33 textos bíblicos tocables: ventana flotante wol/JW Notes, texto y
    audio original jw.org solo de los versículos citados. */
@@ -3526,6 +3666,7 @@ function renderAll() {
   if (dbSearch) dbSearch.addEventListener('input', (e) => { dbQuery = e.target.value; const pos = e.target.selectionStart; renderAll(); const s = document.getElementById('dbSearch'); s.focus(); s.setSelectionRange(pos, pos); });
   const cfgFont = document.getElementById('cfgFont');
   if (cfgFont) cfgFont.addEventListener('input', (e) => { state.uiFont = Number(e.target.value); save(); applyTheme(); });
+  if (!uiLibro && uiTab === 'limpieza') { const act = document.querySelector('.limp-actual'); if (act) setTimeout(() => act.scrollIntoView({ block: 'center' }), 60); bindLimpieza(); }
   const backupFile = document.getElementById('backupFile');
   if (backupFile) backupFile.addEventListener('change', importBackup);
   const s21Search = document.getElementById('s21Search');
@@ -3835,6 +3976,7 @@ document.addEventListener('click', (e) => {
   const nav = e.target.closest('.bottom-nav button[data-tab]');
   if (nav) { uiTab = nav.dataset.tab; uiLibro = ''; uiLibroCap = -1; dbAddOpen=false; dbAddPos=null; uiInformes = false; uiHistorial = false; uiS21 = ''; spVista = ''; spPick = null; if (uiTab !== 'secretario') uiGroup = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   if (e.target.closest('#btnGear')) { uiTab = 'config'; uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
+  if (e.target.closest('[data-limpieza-open]')) { uiTab = 'limpieza'; uiLibro = ''; uiLibroCap = -1; renderAll(); navPush(); return; }
   const sesOpen = e.target.closest('[data-sesion-open]');
   if (sesOpen) { uiLibro = sesOpen.dataset.sesionOpen; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); navPush(); return; }
   if (e.target.closest('[data-libro-back]')) { navBackOr(() => { uiLibro = ''; uiLibroCap = -1; renderAll(); window.scrollTo(0, 0); }); return; }
