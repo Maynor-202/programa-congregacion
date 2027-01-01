@@ -1810,7 +1810,7 @@ function maybeLoadCurrentGuide() {
    Roles v15: reunión pública y tareas/limpieza en Coordinador;
    VYMC solo Vida y Ministerio Cristiano (entre semana).
    Los datos viven en el mismo localStorage de siempre: nada se pierde. */
-const VERSION = 'v104';
+const VERSION = 'v105';
 let uiGroup = -1;
 let uiInformes = false;
 let uiHistorial = false;
@@ -3583,8 +3583,8 @@ function placeDbAdd(){
 
 /* Menú de 3 puntos (⋮) arriba a la derecha en todas las secciones de
    programación, para ir añadiendo funciones por sección. */
-const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }, { id: 'historial', label: 'Historial de informes' }], coordinador: [], sp: [{ id: 'sp-editar', label: 'Editar programa' }, { id: 'sp-auto', label: 'Asignar en automático' }, { id: 'sp-db', label: 'Base de datos' }, { id: 'sp-historial', label: 'Historial de semanas' }, { id: 'sp-temas', label: 'Tema visual del programa' }, { id: 'sp-pdf', label: 'Descargar PDF' }, { id: 'sp-png', label: 'Descargar PNG' }, { id: 'sp-compartir', label: 'Compartir programa' }], vymc: [] };
-const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC' };
+const FUNCIONES_PUNTOS = { inicio: [], secretario: [{ id: 'informes', label: 'Informes del grupo' }, { id: 'historial', label: 'Historial de informes' }], coordinador: [], sp: [{ id: 'sp-editar', label: 'Editar programa' }, { id: 'sp-auto', label: 'Asignar en automático' }, { id: 'sp-db', label: 'Base de datos' }, { id: 'sp-historial', label: 'Historial de semanas' }, { id: 'sp-temas', label: 'Tema visual del programa' }, { id: 'sp-pdf', label: 'Descargar PDF' }, { id: 'sp-png', label: 'Descargar PNG' }, { id: 'sp-compartir', label: 'Compartir programa' }], vymc: [], limpieza: [] };
+const NOMBRES_SECCION = { inicio: 'Inicio', secretario: 'Secretario', coordinador: 'Coordinador', sp: 'SP', vymc: 'VYMC', limpieza: 'Limpieza' };
 let puntosAbierto = false;
 /* v95: «Deja el programa deslizable» — las tablas del Cartel Excel
    (entre semana y fin de semana) se deslizan juntas hacia los lados. */
